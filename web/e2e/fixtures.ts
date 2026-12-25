@@ -263,7 +263,7 @@ export class Board {
   }
 
   /** The row of choices below the toolbar: "Pen choices", "Shapes" or "Connector choices"
-   * (tool-selection spec, "A row of choices for the active tool"), or "Diagram types". */
+   * (tool-selection spec, "The tool option bar"), or "Diagram types". */
   toolRow(name: "Pen choices" | "Shapes" | "Connector choices" | "Diagram types") {
     return this.page.getByRole("toolbar", { name, exact: true });
   }
@@ -273,10 +273,16 @@ export class Board {
     return this.page.getByRole("complementary", { name: "Inspector" });
   }
 
-  /** The inspector's Keep proportions checkbox for the selection (inspector spec, "Keep
-   * proportions in the inspector"). */
+  /** The lock for the proportions of the selection, in the inspector; `aria-pressed` says whether it is on
+   * (inspector spec, "Keep proportions in the inspector"). */
   keepProportions() {
-    return this.inspector().getByRole("checkbox", { name: "Keep proportions" });
+    return this.inspector().getByRole("button", { name: "Keep proportions" });
+  }
+
+  /** The field for the position or the size of the selection, in the inspector (inspector spec, "Position and
+   * size"). */
+  placeField(name: "X" | "Y" | "Width" | "Height") {
+    return this.inspector().getByRole("group", { name: "Position and size" }).getByRole("spinbutton", { name, exact: true });
   }
 
   /** A colour or width in the inspector: of the selection, or for new objects of the active
@@ -331,7 +337,7 @@ export class Board {
   }
 
   /** Opens the menu at the top left and chooses `item` (page-layout spec, "The menu"). */
-  async menu(item: "Open" | "Save" | "Export" | "Insert legend" | "What shapes mean" | "New board" | "New room"): Promise<void> {
+  async menu(item: "Open" | "Save" | "Export" | "Insert legend" | "What shapes mean" | "Keyboard shortcuts" | "New board" | "New room"): Promise<void> {
     await openMenu(this.page, item);
   }
 
@@ -404,7 +410,7 @@ export interface FreshBrowser {
   freshBrowser: boolean;
 }
 
-/** Runs in the page before its scripts: Keep the tool is on, once per tab, so that a test's own
+/** Runs in the page before its scripts: the tool selection lock is on, once per tab, so that a test's own
  * choice outlives a reload. */
 function keptTool(key: string): void {
   if (sessionStorage.getItem("malzeit.test.tool")) return;
@@ -412,8 +418,8 @@ function keptTool(key: string): void {
   localStorage.setItem(key, "on");
 }
 
-/** The option whether a test starts with Keep the tool on, so that it can draw several objects in a
- * row. With false it is off, as in a new browser (tool-selection spec, "Keep the tool"). */
+/** The option whether a test starts with the tool selection lock on, so that it can draw several objects in a
+ * row. With false it is off, as in a new browser (tool-selection spec, "Tool selection lock"). */
 export interface KeepTool {
   keepTool: boolean;
 }

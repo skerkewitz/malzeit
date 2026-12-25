@@ -5,12 +5,14 @@ import { isFrame } from "../frames";
 import { FRAME_TEXT_COLOR, MAX_FRAME_NAME, TITLE_HEIGHT, TITLE_SIZE } from "../objects/frame";
 import { LINE_HEIGHT } from "../text";
 import type { FrameObject } from "../types";
-import { EditField } from "./field";
+import { EditField, type FieldOwner } from "./field";
 import type { Tool, ToolContext } from "./tool";
 
-export class FrameNamer implements Tool {
+export class FrameNamer implements Tool, FieldOwner {
   readonly cursor = "text";
   private editing: { field: EditField; id: string } | null = null;
+  /** What was written in last. */
+  private written: string | null = null;
 
   constructor(private readonly ctx: ToolContext) {}
 
@@ -61,6 +63,7 @@ export class FrameNamer implements Tool {
     if (!this.editing) return;
     const { field, id } = this.editing;
     this.editing = null;
+    this.written = id;
     field.close();
     this.ctx.editing.delete(id);
     const before = this.frame(id);
@@ -68,6 +71,10 @@ export class FrameNamer implements Tool {
     const name = field.value.replace(/\s+/g, " ").trim();
     if (before && name && name !== before.name) this.ctx.commit({ kind: "update", items: [{ before, after: { ...before, name } }] });
     this.ctx.sceneChanged();
+  }
+
+  ended(): void {
+    if (this.written !== null) this.ctx.written(this.written);
   }
 
   private frame(id: string): FrameObject | null {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BoardObject } from "../src/engine/types";
-import { objectsStyle, toolStyle } from "../src/ui/styleChoice";
+import { barStyle, objectsStyle, toolStyle } from "../src/ui/styleChoice";
 
 const red = "#e03131";
 const black = "#1e1e1e";
@@ -45,17 +45,41 @@ describe("objectsStyle (quick-bar spec, 'What the quick bar holds')", () => {
     expect(objectsStyle([image, thick])).toMatchObject({ kind: "line", color: red, width: 6 });
   });
 
-  it("offers nothing for a note and a rectangle, only diagrams and images, or nothing selected", () => {
-    expect(objectsStyle([note, rect]).kind).toBeNull();
-    expect(objectsStyle([note, diagram]).kind).toBeNull();
+  it("offers no colours for a note and a rectangle, only diagrams and images, or nothing selected", () => {
+    expect(objectsStyle([note, rect])).toMatchObject({ kind: null, widths: false, width: null });
     expect(objectsStyle([diagram]).kind).toBeNull();
     expect(objectsStyle([diagram, image]).kind).toBeNull();
     expect(objectsStyle([]).kind).toBeNull();
   });
+
+  it("offers every other setting that one of the objects has (inspector spec, 'Settings of a mixed selection')", () => {
+    const written: BoardObject = { ...rect, text: "API", textColor: "#ffffff", markdown: true, font: "sans" };
+    const line: BoardObject = { id: "l", type: "connector", x1: 0, y1: 0, x2: 9, y2: 0, color: black, width: 3, endHead: "arrow" };
+    expect(objectsStyle([note, written, text, line])).toMatchObject({
+      markdown: { on: null },
+      font: { value: null },
+      texts: { size: null },
+      textWidth: { value: "auto" },
+      shape: { kind: "rect", fill: "none", outline: "solid", textColor: { value: "#ffffff" }, corners: [0, 0, 0, 0] },
+      connector: { endHead: "arrow", route: "straight" },
+    });
+    expect(objectsStyle([{ ...note, font: "mono", markdown: true }, { ...text, font: "mono", markdown: true }])).toMatchObject({ font: { value: "mono" }, markdown: { on: true } });
+    const code = "```\na\n```";
+    expect(objectsStyle([{ ...note, text: code, markdown: true }, { ...written, text: code, cutCode: true }]).wrapCode).toEqual({ on: null });
+  });
+
+  it("offers note colours beside a diagram or an image, but not in the quick bar", () => {
+    for (const other of [diagram, image]) {
+      expect(objectsStyle([note, other])).toMatchObject({ kind: "note", color: "#ffec99" });
+      expect(barStyle([note, other]).kind).toBeNull();
+    }
+    expect(barStyle([note]).kind).toBe("note");
+    expect(barStyle([rect, diagram]).kind).toBe("line");
+  });
 });
 
 describe("toolStyle (inspector spec, 'Style in the inspector')", () => {
-  const style = { color: red, width: 6, textSize: 36, font: "serif", noteColor: "#a5d8ff", noteMarkdown: false, textMarkdown: true, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" } } as const;
+  const style = { color: red, width: 6, textSize: 36, shapeTextSize: 64, connectorTextSize: 30, font: "serif", noteColor: "#a5d8ff", noteMarkdown: false, textMarkdown: true, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" } } as const;
 
   it("gives a drawing tool its line colour and width", () => {
     expect(toolStyle({ tool: "pen", ...style })).toMatchObject({ kind: "line", color: red, width: 6 });
@@ -69,6 +93,12 @@ describe("toolStyle (inspector spec, 'Style in the inspector')", () => {
   it("gives the note tool whether new notes read Markdown (formatted-text spec, 'Markdown switch')", () => {
     expect(toolStyle({ tool: "note", ...style }).markdown).toEqual({ on: false });
     expect(toolStyle({ tool: "note", ...style, noteMarkdown: true }).markdown).toEqual({ on: true });
+  });
+
+  it("gives each kind the size of its own text, and no fit or alignment for new shapes", () => {
+    expect(toolStyle({ tool: "shape", ...style })).toMatchObject({ texts: null, shape: { textSize: 64, text: null } });
+    for (const tool of ["line", "arrow"] as const) expect(toolStyle({ tool, ...style })).toMatchObject({ texts: { size: 30 }, shape: null });
+    expect(toolStyle({ tool: "pen", ...style }).texts).toBeNull();
   });
 
   it("gives the font to what can hold text", () => {
@@ -104,16 +134,16 @@ describe("connectors in the quick bar and the inspector (quick-bar and inspector
   });
 
   it("shows the style of new connectors for the connector tool", () => {
-    const style = { color: red, width: 3, textSize: 24, font: "sans", noteColor: "#ffec99", noteMarkdown: true, textMarkdown: false, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "none", dash: "dashed", route: "elbow" } } as const;
+    const style = { color: red, width: 3, textSize: 24, shapeTextSize: 24, connectorTextSize: 16, font: "sans", noteColor: "#ffec99", noteMarkdown: true, textMarkdown: false, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "none", dash: "dashed", route: "elbow" } } as const;
     expect(toolStyle({ tool: "line", ...style })).toMatchObject({ onlyConnectors: true, connector: { endHead: "none", dash: "dashed", route: "elbow" } });
     expect(toolStyle({ tool: "pen", ...style }).connector).toBeNull();
   });
 
   it("shows the size that shapes share with the texts and connectors selected with them", () => {
     const box: BoardObject = { id: "b", type: "shape", shape: "rect", x: 0, y: 0, w: 9, h: 9, color: red, width: 3 };
-    expect(objectsStyle([box, text]).shape?.text?.size).toBe(24);
-    expect(objectsStyle([box, { ...text, size: 64 }]).shape?.text?.size).toBeNull();
-    expect(objectsStyle([box, straight]).shape?.text?.size).toBeNull();
+    expect(objectsStyle([box, text]).shape?.textSize).toBe(24);
+    expect(objectsStyle([box, { ...text, size: 64 }]).shape?.textSize).toBeNull();
+    expect(objectsStyle([box, straight]).shape?.textSize).toBeNull();
   });
 
   it("shows the size and Markdown of connectors' texts, 16 without one of their own", () => {
@@ -124,7 +154,7 @@ describe("connectors in the quick bar and the inspector (quick-bar and inspector
   });
 });
 
-describe("what the inspector's groups need (inspector spec, 'Groups in the inspector')", () => {
+describe("what the inspector's sections need (inspector spec, 'Sections in the inspector')", () => {
   const stroke: BoardObject = { id: "s", type: "stroke", points: [0, 0, 9, 9], color: red, width: 3 };
 
   it("tells whether lines are among the objects or are what the tool draws", () => {
@@ -132,9 +162,11 @@ describe("what the inspector's groups need (inspector spec, 'Groups in the inspe
     expect(objectsStyle([rect, text, image]).lines).toBe(false);
   });
 
-  it("shares Keep proportions of shapes, images and notes, also where no style is offered", () => {
-    expect(objectsStyle([note, { ...rect, keepRatio: true }])).toMatchObject({ kind: null, keepRatio: { on: null } });
-    expect(objectsStyle([{ ...image, keepRatio: true }, stroke]).keepRatio).toEqual({ on: true });
-    expect(objectsStyle([stroke, text]).keepRatio).toBeNull();
+  it("shares Keep proportions, also where no style is offered, with texts and diagrams always on", () => {
+    expect(objectsStyle([note, { ...rect, keepRatio: true }])).toMatchObject({ kind: null, keepRatio: { on: null, always: false } });
+    expect(objectsStyle([{ ...image, keepRatio: true }, stroke]).keepRatio).toEqual({ on: true, always: false });
+    expect(objectsStyle([stroke, text]).keepRatio).toEqual({ on: true, always: true });
+    expect(objectsStyle([rect, text]).keepRatio).toEqual({ on: null, always: false });
+    expect(objectsStyle([stroke]).keepRatio).toBeNull();
   });
 });

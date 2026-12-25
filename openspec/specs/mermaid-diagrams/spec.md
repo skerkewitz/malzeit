@@ -108,17 +108,17 @@ named in "Source editor panel", Edit source in the quick bar (see `quick-bar`) S
 - **THEN** the editor opens in the middle of the page
 
 ### Requirement: Insert a diagram of another type
-A type picked in the row of diagram types (see `tool-selection`) SHALL add a diagram with a short
+A type picked among the diagram types of the tool option bar (see `tool-selection`) SHALL add a diagram with a short
 example of that type as its source, placed and selected as with `M`. The source editor SHALL open,
 for a mind map the mind map editor (see `mindmap-editor`). A new mind map SHALL have only the root
 "Topic" and be coloured by depth.
 
 #### Scenario: Insert a sequence diagram
-- **WHEN** the user clicks the Mermaid button and then Sequence in its row
+- **WHEN** the user clicks the Mermaid button and then Sequence in the tool option bar
 - **THEN** a sequence diagram appears in the middle of the board, it is selected, and the source editor is open
 
 #### Scenario: Insert a mind map
-- **WHEN** the user clicks the Mermaid button and then Mind map in its row
+- **WHEN** the user clicks the Mermaid button and then Mind map in the tool option bar
 - **THEN** a mind map with only the root "Topic" appears in the middle of the board, coloured by depth, and the mind map editor is open with the root selected
 
 ### Requirement: The look of mind maps
@@ -218,7 +218,7 @@ coding agent. A diagram saved without a look SHALL be Plain, as it was before lo
 
 ### Requirement: Source editor panel
 The source editor SHALL open from the inspector's button, by double-clicking a diagram that is no
-mind map, and on inserting one. It SHALL hold the source with the cursor in it, show the error line,
+mind map, by Enter on it, and on inserting one. It SHALL hold the source with the cursor in it, show the error line,
 and be movable by its title bar and resizable. Its Close button, Escape, a click on the board beside
 the diagram and picking a tool, also the active one, SHALL close it. Only one editor SHALL be open at
 a time; a double-click on another diagram SHALL switch to that one.
@@ -253,9 +253,9 @@ keys SHALL go on into the editor. No key pressed in the editor SHALL do what it 
 - **THEN** the view changes, the editor stays open, and the letters go into the source
 
 ### Requirement: Typed text is never lost
-Text typed into the source editor or the inspector's source box SHALL reach the board whatever comes
-next, also when it comes before the pause after the last key is over. A copy of the diagram SHALL have
-the source as typed.
+Text of up to 50,000 characters typed into the source editor or the inspector's source box SHALL reach
+the board whatever comes next, also when it comes before the pause after the last key is over. A copy of
+the diagram SHALL have the source as typed. For a longer text see "A source that is too long".
 
 #### Scenario: Save while editing
 - **WHEN** the user types in the source editor and at once presses Ctrl+S
@@ -443,3 +443,34 @@ and no editor SHALL open for it.
 #### Scenario: Draw while a new diagram is on its way
 - **WHEN** the user presses `M` and is drawing a stroke when the diagram is ready
 - **THEN** the diagram is added when the stroke ends, the pen stays active, and no source editor opens
+
+### Requirement: A source that is too long
+A source SHALL have at most 50,000 characters. As soon as the text in the source editor or in the inspector's source box
+is longer, the editor SHALL say so with the limit and the present length, and keep the text; the diagram SHALL keep its last
+source that fits.
+
+#### Scenario: Paste a source that is too long
+- **WHEN** the user pastes a source of 53,000 characters into the source editor and then shortens it
+- **THEN** the editor names 53,000 and 50,000 at once and keeps the text, the diagram stays as it was, and the shortened source reaches the board
+
+### Requirement: What becomes of a source that is too long
+When the source editor closes on a text that is too long, or another object is selected after one was typed in the inspector, a
+message SHALL say what the diagram kept. The text SHALL be there again when the source is opened next, as long as the page is
+open; a mind map SHALL open in the source editor then, as one with an error does. Discard SHALL drop the text and show the
+diagram's source.
+
+#### Scenario: Close the editor on a source that is too long
+- **WHEN** the source editor has a text that is too long and the user presses Escape or clicks beside the diagram, and then opens the editor again
+- **THEN** a message says that the diagram keeps its last source that fits, and the editor has the long text and says that it is too long
+
+#### Scenario: Discard a source that is too long
+- **WHEN** the source editor has a text that is too long and the user clicks Discard
+- **THEN** the editor shows the diagram's source, and closing it shows no message
+
+#### Scenario: A source that is too long in the inspector
+- **WHEN** the user pastes a source that is too long into the inspector, clicks the empty board and selects the diagram again
+- **THEN** the inspector says that it is too long, a message says what the diagram kept, and the inspector has the long text again
+
+#### Scenario: Someone changes the source while mine is too long
+- **WHEN** Anna has a text that is too long in the source editor and Stefan changes the source
+- **THEN** Anna's editor keeps her text, and Discard shows Stefan's source

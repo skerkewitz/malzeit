@@ -1,4 +1,4 @@
-// The dots around a shape, connection points and what is added from the dots, without a browser
+// The connect dots around a shape, connection points and what is added from the dots, without a browser
 // (connect-from-dots and connectors specs).
 import { describe, expect, it } from "vitest";
 import { connectorLike, connectionPoint, copyBeside, dotsOf, dotSource, stickAt, type Side } from "../src/engine/tools/dots";
@@ -70,6 +70,41 @@ describe("stickAt (connectors spec, 'Ends snap to connection points')", () => {
   });
 });
 
+describe("stickAt near several objects (connectors spec, 'Ends snap to connection points')", () => {
+  const large = shape("large", 0, 0, 600, 400);
+
+  it("goes onto the point of a small object in a large one, whichever was drawn last", () => {
+    for (const objects of [[large, shape("small", 200, 100)], [shape("small", 200, 100), large]]) {
+      expect(stickAt(fakeToolContext(objects), { x: 192, y: 130 }, false)).toMatchObject({ point: { x: 200, y: 130 }, target: { id: "small" }, near: { id: "small" }, spot: "left" });
+    }
+  });
+
+  it("goes onto the nearer of two points beside each other", () => {
+    const ctx = fakeToolContext([shape("a", 0, 0), shape("b", 128, 0)]);
+    expect(stickAt(ctx, { x: 108, y: 30 }, false)).toMatchObject({ point: { x: 100, y: 30 }, target: { id: "a" } });
+    expect(stickAt(ctx, { x: 118, y: 30 }, false)).toMatchObject({ point: { x: 128, y: 30 }, target: { id: "b" } });
+    const close = fakeToolContext([shape("a", 0, 0), shape("b", 110, 0)]);
+    expect(stickAt(close, { x: 103, y: 30 }, false).target?.id).toBe("a");
+    expect(stickAt(close, { x: 107, y: 30 }, false).target?.id).toBe("b");
+  });
+
+  it("goes, where two points are at one place, to the object the end is on, else to the one drawn last", () => {
+    const around = shape("around", 0.1, 0.1, 300.3, 200.7);
+    const inner = shape("inner", 100.1, 70.1, 100.3, 60.7);
+    expect(stickAt(fakeToolContext([around, inner]), { x: 152, y: 98 }, false)).toMatchObject({ target: { id: "inner" }, spot: "centre" });
+    const touching = [shape("a", 0, 0), shape("b", 100, 0)];
+    expect(stickAt(fakeToolContext(touching), { x: 91, y: 30 }, false).target?.id).toBe("a");
+    expect(stickAt(fakeToolContext(touching), { x: 109, y: 30 }, false).target?.id).toBe("b");
+    expect(stickAt(fakeToolContext([...touching].reverse()), { x: 100, y: 38 }, false).target?.id).toBe("a");
+  });
+
+  it("sticks as before without a point in reach", () => {
+    const ctx = fakeToolContext([large, shape("small", 200, 100)]);
+    expect(stickAt(ctx, { x: 180, y: 130 }, false)).toMatchObject({ point: { x: 180, y: 130 }, target: { id: "large" }, spot: null });
+    expect(stickAt(ctx, { x: 192, y: 130 }, true)).toMatchObject({ target: { id: "large" }, spot: null });
+  });
+});
+
 describe("stickAt at a frame (connectors spec, 'Ends stick to a frame's edge')", () => {
   const frame: FrameObject = { id: "f", type: "frame", x: 100, y: 100, w: 400, h: 200, name: "Frame" };
   const ctx = fakeToolContext([frame]);
@@ -90,9 +125,19 @@ describe("stickAt at a frame (connectors spec, 'Ends stick to a frame's edge')",
     expect(stickAt(ctx, { x: 115, y: 88 }, true).target).toBeNull();
   });
 
-  it("goes first to the points of what lies beside the edge", () => {
+  it("goes to the nearer of its own points and those of what lies beside the edge", () => {
     const beside = fakeToolContext([frame, shape("a", 110, 170)]);
-    expect(stickAt(beside, { x: 102, y: 201 }, false)).toMatchObject({ target: { id: "a" }, spot: "left" });
+    expect(stickAt(beside, { x: 106, y: 201 }, false)).toMatchObject({ target: { id: "a" }, spot: "left" });
+    expect(stickAt(beside, { x: 102, y: 201 }, false)).toMatchObject({ target: { id: "f" }, spot: "left" });
+  });
+
+  it("does not go onto a point a frame hides, from inside the frame or beside it", () => {
+    const above: FrameObject = { ...frame, layer: true };
+    const hidden = fakeToolContext([shape("a", 4, 120), above]);
+    expect(stickAt(hidden, { x: 93, y: 150 }, false)).toMatchObject({ point: { x: 93, y: 150 }, target: { id: "a" }, spot: null });
+    expect(stickAt(hidden, { x: 112, y: 150 }, false)).toMatchObject({ target: null, spot: null });
+    const flush = fakeToolContext([shape("a", 0, 120), above]);
+    expect(stickAt(flush, { x: 94, y: 150 }, false)).toMatchObject({ target: { id: "a" }, spot: "right" });
   });
 
   it("keeps the angle of a line from the other end, and lets one beside the edge go", () => {
@@ -119,7 +164,15 @@ describe("the connector tool at connection points", () => {
   });
 });
 
-describe("dotSource (connect-from-dots spec, 'Dots around the selected object')", () => {
+describe("the connector tool near several objects", () => {
+  it("binds the start to the object whose point it goes onto, also under another one", () => {
+    const ctx = fakeToolContext([shape("small", 200, 100), shape("large", 0, 0, 600, 400)]);
+    drag(new ShapeTool(ctx, "arrow"), [{ x: 308, y: 130 }, { x: 700, y: 500 }]);
+    expect(ctx.board.objects[2]).toMatchObject({ x1: 300, y1: 130, start: { id: "small", fx: 1, fy: 0.5 } });
+  });
+});
+
+describe("dotSource (connect-from-dots spec, 'Connect dots around the selected object')", () => {
   it("is a single shape or note that is neither locked nor tiny", () => {
     const line: ConnectorObject = { id: "l", type: "connector", x1: 0, y1: 0, x2: 50, y2: 50, color: "#1e1e1e", width: 3 };
     const objects: BoardObject[] = [shape("a", 0, 0), note, text, image, line, { ...shape("k", 0, 0), locked: true }];
@@ -181,6 +234,7 @@ describe("connectorLike (connect-from-dots spec, 'Looks like the last connector'
 
   it("follows the style of new connectors without one", () => {
     expect(connectorLike(null, DEFAULT_STYLE, "new", from, to)).toEqual({ id: "new", type: "connector", x1: 0, y1: 0, x2: 100, y2: 50, color: DEFAULT_STYLE.color, width: DEFAULT_STYLE.width, endHead: "arrow", markdown: true, font: "sans" });
+    expect(connectorLike(null, { ...DEFAULT_STYLE, connectorTextSize: 36 }, "new", from, to).textSize).toBe(36);
   });
 });
 
@@ -244,5 +298,33 @@ describe("SelectTool with dots", () => {
     tool.move([{ x: 300, y: 200 }], pointer());
     tool.cancel();
     expect([tool.busy(), tool.previewObjects(), ctx.ops]).toEqual([false, [], []]);
+  });
+
+  describe("released on the object it came from", () => {
+    const small = shape("small", 200, 100);
+    const large = shape("large", 0, 0, 600, 400);
+    const frame: FrameObject = { id: "f", type: "frame", x: 100, y: 50, w: 193, h: 300, name: "F" };
+    /** What a drag from the right dot of "small" to `to` leaves: the lines, and whether the menu waits. */
+    function after(objects: BoardObject[], to: { x: number; y: number }) {
+      const ctx = fakeToolContext(objects);
+      ctx.selection.pick(new Set(["small"]));
+      const tool = new SelectTool(ctx, false);
+      drag(tool, [{ x: 318, y: 130 }, { x: 350, y: 130 }, to]);
+      return { ends: ctx.board.objects.flatMap((o) => (o.type === "connector" ? [o.end?.id] : [])), waits: tool.connectingAt() !== null };
+    }
+    const nothing = { ends: [], waits: false };
+
+    it("adds nothing, whatever lies under, around or beside it", () => {
+      expect(after([large, small], { x: 230, y: 120 })).toEqual(nothing);
+      expect(after([small, large], { x: 230, y: 120 })).toEqual(nothing);
+      expect(after([frame, small], { x: 291, y: 115 })).toEqual(nothing);
+      expect(after([small, shape("beside", 304, 100)], { x: 297, y: 130 })).toEqual(nothing);
+    });
+
+    it("sticks to what lies on it, and to the large one beside it", () => {
+      expect(after([small, shape("on", 220, 110, 30, 30)], { x: 226, y: 118 })).toEqual({ ends: ["on"], waits: false });
+      expect(after([large, small], { x: 400, y: 300 })).toEqual({ ends: ["large"], waits: false });
+      expect(after([small, shape("beside", 304, 100)], { x: 306, y: 115 })).toEqual({ ends: ["beside"], waits: false });
+    });
   });
 });

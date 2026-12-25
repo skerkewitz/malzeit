@@ -3,11 +3,13 @@
 // was. Mermaid's own parser says where the nodes are; it is large, so only what edits a mind
 // map imports this file, and index.ts does not.
 import { parseMindmap } from "@mermaid-js/diagram-mindmap/language";
-import { shown, written } from "./mindmapNames";
+import { cooked } from "./entities";
+import { rewritten, shown, written } from "./mindmapNames";
 
 /** Mermaid's node shapes, with what is written around the text. */
 const BRACKETS = { default: ["", ""], rect: ["[", "]"], rounded: ["(", ")"], circle: ["((", "))"], hexagon: ["{{", "}}"], cloud: [")", "("], bang: ["))", "(("] } as const;
 export type MindmapShape = keyof typeof BRACKETS;
+const SHAPES = Object.keys(BRACKETS) as MindmapShape[];
 
 export interface MindmapNode {
   /** The id Mermaid also writes into the drawing (`data-ast`). It changes with the name, so a
@@ -24,6 +26,8 @@ export interface MindmapNode {
 }
 
 interface Placed extends MindmapNode {
+  /** Its text as Mermaid reads it. */
+  read: string;
   range: { start: number; end: number };
   indent: number;
   /** The blanks before it. */
@@ -41,8 +45,23 @@ export interface Edit {
 
 const isRemark = (line: string) => /^\s*(?:%%.*)?$/.test(line);
 
+type Parsed = ReturnType<typeof parseMindmap>["ast"]["children"][number];
+
+/** `n` as it is written. Mermaid refuses a blank between the closing quote and the bracket, and its node then ends
+ * before the quote, without its bracket and maybe with another shape. */
+function whole(source: string, n: Parsed): Parsed {
+  const { start, end } = n.range;
+  const [, open, quote] = /^[^([\n){}]*(\(\(|\)\)|\{\{|[([)])("`?)[^"]*$/.exec(source.slice(start, end)) ?? [];
+  const shape = SHAPES.find((s) => BRACKETS[s][0] === open);
+  if (!shape) return n;
+  const closing = /^`?"\s+/.exec(source.slice(end))?.[0];
+  const close = BRACKETS[shape][1];
+  if (!closing || closing.trim().length !== quote.length || !source.startsWith(close, end + closing.length)) return n;
+  return { ...n, shape, range: { start, end: end + closing.length + close.length } };
+}
+
 function read(source: string): Placed[] {
-  const nodes = parseMindmap(source).ast.children;
+  const nodes = parseMindmap(source).ast.children.map((n) => whole(source, n));
   const lines = source.split("\n");
   const lineAt = (offset: number) => source.slice(0, offset).split("\n").length - 1;
   const starts = nodes.map((n) => lineAt(n.range.start));
@@ -58,7 +77,7 @@ function read(source: string): Placed[] {
     const before = source.slice(source.lastIndexOf("\n", n.range.start - 1) + 1, n.range.start);
     // The root may stand on the line of the keyword.
     const blanks = before.trim() ? " ".repeat(n.indent) : before;
-    return { id: n.id, label: shown(n.label), shape: n.shape, parent, end, range: n.range, indent: n.indent, blanks, line: starts[i], until };
+    return { id: n.id, label: shown(n.label), read: n.label, shape: n.shape, parent, end, range: n.range, indent: n.indent, blanks, line: starts[i], until };
   });
 }
 
@@ -101,9 +120,27 @@ function put(source: string, n: Placed, text: string, shape: MindmapShape): stri
   return source.slice(0, n.range.start) + name + nodeText(text, shape) + source.slice(n.range.end);
 }
 
+/** The text between the brackets of node `n` as it is written, the quotes around it and the blanks behind them. */
+function ownText(source: string, n: Placed): { quote: string; text: string; inner: string; blanks: string } {
+  const own = source.slice(n.range.start, n.range.end);
+  const [open, close] = BRACKETS[n.shape];
+  const inner = own.slice(n.shape === "default" ? 0 : own.indexOf(open) + open.length, own.length - close.length);
+  const quoted = inner.trimEnd();
+  for (const [quote, end] of n.shape === "default" ? [] : [['"`', '`"'], ['"', '"']]) {
+    const text = quoted.slice(quote.length, -end.length);
+    if (quoted.startsWith(quote) && quoted.endsWith(end) && cooked(text).label === n.read) return { quote, text, inner, blanks: inner.slice(quoted.length) };
+  }
+  return { quote: "", text: inner, inner, blanks: "" };
+}
+
+/** Gives node `i` the name `text`; what of the old name is still in it stays as it was written. */
 export function rename(source: string, i: number, text: string): string {
   const n = read(source)[i];
-  return put(source, n, written(text), n.shape);
+  const own = ownText(source, n);
+  const next = rewritten(n.read, own.text, text);
+  // A backtick behind the quote would open a Markdown string, and one inside of it would end it.
+  if (own.quote && (own.quote === '"' ? next.startsWith("`") : next.includes("`"))) return put(source, n, `" ${next}"${own.blanks}`, n.shape);
+  return put(source, n, own.quote + next + [...own.quote].reverse().join("") + own.blanks, n.shape);
 }
 
 /** Gives node `i` another shape. Its text stays as it was written where it can, so that a line
@@ -111,11 +148,9 @@ export function rename(source: string, i: number, text: string): string {
 export function setShape(source: string, i: number, shape: MindmapShape): Edit {
   const n = read(source)[i];
   if (n.shape === shape) return { source, select: i };
-  const own = source.slice(n.range.start, n.range.end);
-  const [open, close] = BRACKETS[n.shape];
-  const inner = own.slice(n.shape === "default" ? 0 : own.indexOf(open) + open.length, own.length - close.length);
-  const fits = shape !== "default" || !/[()[\]{}"`\n]|^\s|^:|^mindmap\b/.test(inner);
-  return { source: put(source, n, fits ? inner : written(n.label), shape), select: i };
+  const { text, inner } = ownText(source, n);
+  const fits = shape !== "default" || !/[()[\]{}"`\n]|^\s|^:|^%%|^mindmap\b/.test(inner);
+  return { source: put(source, n, fits ? inner : rewritten(n.read, text, n.label, true), shape), select: i };
 }
 
 /** Removes the node with its branch; the root stays. */

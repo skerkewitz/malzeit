@@ -2,11 +2,12 @@
 // and what a double-click opens (selection, move-and-resize and connectors specs).
 import { describe, expect, it } from "vitest";
 import { connectorGeometry, controlPoints } from "../src/engine/connectorPath";
+import { connectorTexts } from "../src/engine/connectorText";
 import { selectionFrame } from "../src/engine/tools/handles";
 import { LOCKED } from "../src/engine/tools/pointers";
 import { SelectTool } from "../src/engine/tools/select";
 import type { Point } from "../src/engine/tools/tool";
-import type { BoardObject, ConnectorObject } from "../src/engine/types";
+import type { BoardObject, ConnectorObject, ShapeObject, TextPlace } from "../src/engine/types";
 import { box, countingContext, drag, fakeToolContext, measure, pointer, segment, type FakeToolContext } from "./fakeToolContext";
 
 const note: BoardObject = { id: "n", type: "note", x: 400, y: 0, w: 100, h: 100, text: "hi", color: "#ffec99" };
@@ -15,7 +16,7 @@ const text: BoardObject = { id: "t", type: "text", x: 400, y: 300, text: "hello"
 const stuckLine: BoardObject = { ...(segment("l", 300, 50, 100, 50) as ConnectorObject), end: { id: "a", fx: 1, fy: 0.5 } };
 const diagram: BoardObject = { id: "m", type: "mermaid", x: 0, y: 300, w: 100, h: 100, source: "graph TD; A-->B" };
 
-/** The corner handles of the selection's frame, clockwise from the top left. */
+/** The corner handles of the selection border, clockwise from the top left. */
 function handles(ctx: FakeToolContext): Point[] {
   const f = selectionFrame(ctx.board.objects, ctx.selection, measure, ctx.view().zoom)!;
   return [
@@ -100,6 +101,22 @@ describe("SelectTool: picking", () => {
     const lasso = fakeToolContext(objects);
     drag(new SelectTool(lasso, true), loop);
     expect(selected(lasso)).toEqual(["a"]);
+  });
+
+  it("picks a group that frames hide in part, and nothing of one they hide wholly", () => {
+    const frame = { id: "f", type: "frame", x: 0, y: 0, w: 200, h: 200, name: "" } as BoardObject;
+    // A key that puts an object behind the frames.
+    const under = "A" + "0".repeat(25) + "1";
+    const pair = (group: string, x: number): BoardObject[] => [20, x].map((at, i) => ({ ...box(`${group}${i + 1}`, at, 20, 30, 30), groups: [group], order: under }));
+    const ctx = fakeToolContext([...pair("p", 300), ...pair("q", 100), frame]);
+    const loop = [{ x: 10, y: 10 }, { x: 400, y: 10 }, { x: 400, y: 100 }, { x: 10, y: 100 }];
+    drag(new SelectTool(ctx, true), loop);
+    expect(selected(ctx)).toEqual(["p1", "p2"]);
+    expect(ctx.opened).toEqual(["used null"]);
+    // A loop that picks nothing keeps the Lasso.
+    const none = fakeToolContext([...pair("q", 100), frame]);
+    drag(new SelectTool(none, true), loop);
+    expect([selected(none), none.opened]).toEqual([[], []]);
   });
 
   it("starts a loop with the Lasso tool also on an object that is not selected", () => {
@@ -206,6 +223,46 @@ describe("SelectTool: moving and resizing", () => {
     ]);
     expect(texted.ops.map((o) => o.op.kind)).toEqual(["update"]);
     expect(controlPoints(texted.at("l") as ConnectorObject)).toEqual([]);
+  });
+
+  it("takes the nearest handle of a line, so that both ends of the shortest one can be moved (move-and-resize spec, 'The start of a short arrow')", () => {
+    const moved = (line: Partial<ConnectorObject>, from: Point, zoom = 1) => {
+      const ctx = fakeToolContext([{ ...segment("l", 300, 50, 310, 50), ...line } as BoardObject], { x: 0, y: 0, zoom });
+      ctx.selection.add("l");
+      const tool = new SelectTool(ctx, false);
+      tool.hover(from);
+      const hot = tool.hotHandle();
+      drag(tool, [from, { x: from.x, y: from.y + 60 / zoom }]);
+      const { x1, y1, x2, y2 } = ctx.at("l") as ConnectorObject;
+      return { start: x1 !== 300 || y1 !== 50, end: x2 !== (line.x2 ?? 310) || y2 !== 50, points: controlPoints(ctx.at("l") as ConnectorObject), hot };
+    };
+    const start = { start: true, end: false };
+    const end = { start: false, end: true };
+    expect(moved({}, { x: 300, y: 50 })).toMatchObject({ ...start, hot: { x: 300, y: 50 } });
+    expect(moved({}, { x: 304, y: 50 })).toMatchObject(start);
+    expect(moved({}, { x: 306, y: 50 })).toMatchObject({ ...end, hot: { x: 310, y: 50 } });
+    // One pixel long: from either side.
+    expect(moved({ x2: 301 }, { x: 295, y: 50 })).toMatchObject(start);
+    expect(moved({ x2: 301 }, { x: 306, y: 50 })).toMatchObject(end);
+    // Longer, and seen from afar.
+    expect(moved({ x2: 340 }, { x: 300, y: 50 }, 0.25)).toMatchObject(start);
+    // A control point nearer than both ends goes first, and one further off does not.
+    const via = [{ t: 0.5, dx: 0, dy: 0 }];
+    expect(moved({ via }, { x: 305, y: 51 })).toMatchObject({ start: false, end: false });
+    expect(moved({ via }, { x: 299, y: 50 })).toMatchObject(start);
+  });
+
+  it("takes the nearer of two control points close together, also to remove it", () => {
+    const line = { ...segment("l", 0, 0, 100, 0), via: [{ t: 0.5, dx: 0, dy: 0 }, { t: 0.54, dx: 0, dy: 0 }] } as BoardObject;
+    const ctx = fakeToolContext([line]);
+    ctx.selection.add("l");
+    const tool = new SelectTool(ctx, false);
+    drag(tool, [{ x: 54, y: 0 }, { x: 54, y: 40 }]);
+    expect(controlPoints(ctx.at("l") as ConnectorObject)).toEqual([{ x: 50, y: 0 }, { x: 54, y: 40 }]);
+    const other = fakeToolContext([line]);
+    other.selection.add("l");
+    new SelectTool(other, false).doubleClick({ x: 54, y: 0 });
+    expect(controlPoints(other.at("l") as ConnectorObject)).toEqual([{ x: 50, y: 0 }]);
   });
 
   it("moves a free line as a whole (connectors spec, 'Drag a free arrow')", () => {
@@ -315,6 +372,36 @@ describe("SelectTool: moving and resizing", () => {
     expect(a.h).toBeGreaterThan(0);
   });
 
+  it("moves something tiny by its middle at every zoom, and makes it larger without a jump (move-and-resize spec, 'Something tiny')", () => {
+    const polygon = { ...(box("a", 10, 10, 1, 1) as ShapeObject), shape: "polygon", points: [0, 0, 1, 0, 1, 1] } as BoardObject;
+    for (const zoom of [0.25, 1, 4]) {
+      for (const o of [box("a", 10, 10, 1, 1), { ...box("a", 10, 10, 1, 1), keepRatio: true } as BoardObject, { ...note, id: "a", x: 10, y: 10, w: 1, h: 1, text: "" } as BoardObject, polygon]) {
+        const ctx = fakeToolContext([o], { x: 0, y: 0, zoom });
+        ctx.selection.add("a");
+        const tool = new SelectTool(ctx, false);
+        const middle = { x: 10.5, y: 10.5 };
+        tool.hover(middle);
+        expect(tool.cursor, `${zoom}`).toBe("move");
+        drag(tool, [middle, { x: 110.5, y: 60.5 }], { ctrlKey: true });
+        expect(ctx.at("a")).toMatchObject({ x: 110, y: 60, w: 1, h: 1 });
+        const corner = handles(ctx)[2]!;
+        drag(tool, [corner, { x: corner.x + 2, y: corner.y + 2 }], { ctrlKey: true });
+        expect(ctx.at("a")).toMatchObject({ x: 110, y: 60, w: 3, h: 3 });
+      }
+    }
+  });
+
+  it("takes a narrow text by its middle, and its sides beside that", () => {
+    const narrow = { ...text, text: "a b c d e f g h i j k l", size: 2, w: 2 } as BoardObject;
+    const ctx = fakeToolContext([narrow]);
+    ctx.selection.add("t");
+    const tool = new SelectTool(ctx, false);
+    tool.hover({ x: 401, y: 312 });
+    expect(tool.cursor).toBe("move");
+    tool.hover({ x: 406, y: 312 });
+    expect(tool.cursor).toBe("ew-resize");
+  });
+
   it("moves an end of the only selected line and sticks it to what it is dropped on", () => {
     const ctx = fakeToolContext([box("a", 300, 0), segment("l", 0, 50, 100, 50)]);
     ctx.selection.add("l");
@@ -347,19 +434,34 @@ describe("SelectTool: moving and resizing", () => {
 });
 
 describe("SelectTool: double-click", () => {
-  it("opens a note for writing through its middle, and a press finishes it", () => {
-    const ctx = fakeToolContext([note]);
+  it("opens a note for writing, and a press finishes it and does what it does elsewhere", () => {
+    const ctx = fakeToolContext([note, box("s", 0, 200)]);
     ctx.selection.add("n");
     const tool = new SelectTool(ctx, false);
     tool.doubleClick({ x: 450, y: 50 });
-    expect(ctx.opened).toEqual(["note at 450,50"]);
+    expect(ctx.opened).toEqual(["note n"]);
     expect(selected(ctx)).toEqual([]);
     ctx.editing.add("n");
     tool.viewChanged();
     drag(tool, [{ x: 0, y: 0 }]);
-    expect(ctx.opened).toEqual(["note at 450,50", "finished"]);
-    // The press only finished the note.
-    expect(ctx.calls.preview).toBe(0);
+    expect(ctx.opened).toEqual(["note n", "finished"]);
+    expect(selected(ctx)).toEqual([]);
+    ctx.editing.clear();
+    tool.doubleClick({ x: 450, y: 50 });
+    ctx.editing.add("n");
+    tool.hover({ x: 0, y: 250 });
+    expect(tool.cursor).toBe("move");
+    drag(tool, [{ x: 0, y: 250 }]);
+    expect(ctx.opened.slice(2)).toEqual(["note n", "finished"]);
+    expect(selected(ctx)).toEqual(["s"]);
+  });
+
+  it("opens the note that is meant, also when another one lies on its middle", () => {
+    const ctx = fakeToolContext([note, { ...note, id: "high", x: 420 } as BoardObject]);
+    const tool = new SelectTool(ctx, false);
+    tool.doubleClick({ x: 410, y: 50 });
+    tool.writeText("n");
+    expect(ctx.opened.filter((o) => o !== "finished")).toEqual(["note n", "note n"]);
   });
 
   it("forgets a field that closed by itself", () => {
@@ -369,14 +471,14 @@ describe("SelectTool: double-click", () => {
     // Escape closed the field: nothing is being written any more.
     drag(tool, [{ x: 450, y: 0 }]);
     expect(selected(ctx)).toEqual(["n"]);
-    expect(ctx.opened).toEqual(["note at 450,50"]);
+    expect(ctx.opened).toEqual(["note n"]);
   });
 
   it("opens a text, the editor of a diagram, and the text of a shape", () => {
     const ctx = fakeToolContext([text, diagram, box("s", 0, 0)]);
     const tool = new SelectTool(ctx, false);
     tool.doubleClick({ x: 410, y: 310 });
-    expect(ctx.opened[0]).toMatch(/^text at /);
+    expect(ctx.opened[0]).toBe("text t");
     tool.doubleClick({ x: 50, y: 350 });
     expect(ctx.opened[1]).toBe("diagram m");
     expect(selected(ctx)).toEqual(["m"]);
@@ -404,7 +506,7 @@ describe("SelectTool: double-click", () => {
     const tool = new SelectTool(ctx, false);
     tool.doubleClick({ x: 430, y: 350 });
     tool.doubleClick({ x: 500, y: 350 });
-    expect(ctx.opened.filter((o) => o !== "finished")).toEqual(["note at 500,350", "text of l"]);
+    expect(ctx.opened.filter((o) => o !== "finished")).toEqual(["note n", "text of l"]);
   });
 
   it("opens a line inside a shape without fill, and the shape beside the line", () => {
@@ -510,7 +612,7 @@ describe("SelectTool: boxes in notes (formatted-text spec, \"Ticking a box\")", 
     drag(tool, [first, { x: 90, y: 82 }], { ctrlKey: true });
     expect(text(ctx)).toBe("- [ ] a\n- [x] b");
     tool.doubleClick(first);
-    expect(ctx.opened).toEqual(["note at 150,100"]);
+    expect(ctx.opened).toEqual(["note k"]);
   });
 
   // One line in the middle of the shape, and one at the top left corner of the text.
@@ -580,5 +682,130 @@ describe("SelectTool: the text on a connector (connector-text spec, \"Slide the 
     const free = fakeToolContext([off]);
     drag(new SelectTool(free, false), [{ x: 300, y: 0 }, { x: 203, y: 0 }], { ctrlKey: true });
     expect(free.at("l")).toEqual({ ...line, textAt: expect.closeTo(203 / 400, 5) });
+  });
+
+  /** Where the text at `place` lies. */
+  const middleOf = (o: BoardObject, place: TextPlace) => {
+    const { x, y, w, h } = connectorTexts(o as ConnectorObject, measure).labels.find((l) => l.place === place)!.box;
+    return { x: x + w / 2, y: y + h / 2 };
+  };
+
+  it("does nothing on a drag of a text at an end of a stuck line, and shows no other pointer (connector-text spec, 'Drag a text at an end')", () => {
+    for (const route of ["straight", "curved", "elbow"] as const) {
+      for (const place of ["startText", "endText"] as const) {
+        const stuck = { ...stuckLine, route, [place]: "one" } as BoardObject;
+        const ctx = fakeToolContext([box("a", 0, 0), stuck]);
+        ctx.selection.add("l");
+        const tool = new SelectTool(ctx, false);
+        const from = middleOf(stuck, place);
+        tool.hover(from);
+        expect(tool.cursor, `${route} ${place}`).toBe("default");
+        drag(tool, [from, { x: from.x, y: from.y - 60 }]);
+        expect(ctx.at("l"), `${route} ${place}`).toEqual(stuck);
+        expect(ctx.ops).toEqual([]);
+        expect(selected(ctx)).toEqual(["l"]);
+        // A double-click still opens it.
+        tool.doubleClick(from);
+        expect(ctx.opened).toEqual([`${place} of l`]);
+      }
+    }
+  });
+
+  it("moves a free line by a text at its end, as by the line", () => {
+    const free = { ...segment("l", 0, 0, 400, 0), startText: "one" } as BoardObject;
+    const ctx = fakeToolContext([free]);
+    ctx.selection.add("l");
+    const tool = new SelectTool(ctx, false);
+    const from = middleOf(free, "startText");
+    tool.hover(from);
+    expect(tool.cursor).toBe("move");
+    drag(tool, [from, { x: from.x + 50, y: from.y + 30 }]);
+    expect(ctx.at("l")).toEqual({ ...free, x1: 50, y1: 30, x2: 450, y2: 30 });
+  });
+
+  it("ticks a box in each of the three texts, where it shows Markdown and is not locked (connector-text spec, 'A box on an arrow')", () => {
+    const list = { ...segment("l", 0, 0, 600, 0), startText: "- [ ] a", text: "- [ ] a", endText: "- [x] a", markdown: true } as BoardObject;
+    const boxOf = (o: BoardObject, place: TextPlace) => {
+      const { box: at } = connectorTexts(o as ConnectorObject, measure).labels.find((l) => l.place === place)!;
+      return { x: at.x + 7, y: at.y + at.h / 2 };
+    };
+    for (const [place, after] of [["startText", "- [x] a"], ["text", "- [x] a"], ["endText", "- [ ] a"]] as const) {
+      const at = boxOf(list, place);
+      const ctx = fakeToolContext([list]);
+      const tool = new SelectTool(ctx, false);
+      tool.hover(at, { shift: false, ctrl: true });
+      expect(tool.cursor).toBe("pointer");
+      drag(tool, [at], { ctrlKey: true });
+      expect(ctx.at("l")).toEqual({ ...list, [place]: after });
+      expect(selected(ctx)).toEqual([]);
+      const locked = { ...list, locked: true } as BoardObject;
+      const kept = fakeToolContext([locked]);
+      drag(new SelectTool(kept, false), [at], { ctrlKey: true });
+      expect(kept.at("l")).toEqual(locked);
+    }
+  });
+});
+
+describe("SelectTool: the arrow keys", () => {
+  it("moves the selection by the sum of the steps and records them once, at the end", () => {
+    const ctx = fakeToolContext([box("a", 0, 0), box("b", 200, 0)]);
+    ctx.selection.add("a");
+    const tool = new SelectTool(ctx, false);
+    for (const [dx, dy] of [[1, 0], [1, 0], [0, 10]] as const) expect(tool.nudge(dx, dy)).toBe(true);
+    expect(ctx.at("a")).toMatchObject({ x: 2, y: 10 });
+    expect([tool.busy(), tool.nudging(), ctx.ops.length]).toEqual([true, true, 0]);
+    tool.endNudge();
+    expect([tool.busy(), ctx.ops.length]).toEqual([false, 1]);
+    expect(ctx.board.sharedObject("a")).toMatchObject({ x: 2, y: 10 });
+    expect(ctx.at("b")).toMatchObject({ x: 200, y: 0 });
+    ctx.board.undo();
+    expect(ctx.at("a")).toMatchObject({ x: 0, y: 0 });
+  });
+
+  it("records nothing for steps that come to nothing", () => {
+    const ctx = fakeToolContext([box("a", 0, 0)]);
+    ctx.selection.add("a");
+    const tool = new SelectTool(ctx, false);
+    tool.nudge(1, 0);
+    tool.nudge(-1, 0);
+    tool.finish();
+    expect(ctx.board.canUndo).toBe(false);
+    expect(ctx.board.live().objects).toEqual([]);
+  });
+
+  it("moves neither a locked object nor a connector alone with an end that sticks, but a loose one", () => {
+    const loose = segment("k", 0, 300, 100, 300);
+    const ctx = fakeToolContext([{ ...box("a", 0, 0), locked: true } as BoardObject, stuckLine, loose]);
+    const tool = new SelectTool(ctx, false);
+    for (const [id, moves] of [["a", false], ["l", false], ["k", true]] as const) {
+      ctx.selection.clear();
+      ctx.selection.add(id);
+      expect(tool.nudge(1, 0), id).toBe(moves);
+      expect(tool.busy(), id).toBe(moves);
+      tool.finish();
+    }
+    ctx.selection.clear();
+    expect(tool.nudge(1, 0)).toBe(false);
+  });
+
+  it("takes a stuck end along, and the end at what moves with it", () => {
+    const ctx = fakeToolContext([box("a", 0, 0), stuckLine]);
+    ctx.selection.add("a");
+    const tool = new SelectTool(ctx, false);
+    tool.nudge(0, 10);
+    tool.endNudge();
+    expect(ctx.at("l")).toMatchObject({ x1: 300, y1: 50, x2: 100, y2: 60, end: { id: "a" } });
+  });
+
+  it("goes on with a new move when somebody locks a part of the selection", () => {
+    const ctx = fakeToolContext([box("a", 0, 0), box("b", 200, 0)]);
+    ctx.selection.add("a").add("b");
+    const tool = new SelectTool(ctx, false);
+    tool.nudge(1, 0);
+    ctx.selection.delete("b");
+    tool.nudge(1, 0);
+    expect(ctx.ops).toHaveLength(1);
+    tool.endNudge();
+    expect([ctx.at("a"), ctx.at("b")]).toMatchObject([{ x: 2 }, { x: 201 }]);
   });
 });

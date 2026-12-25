@@ -75,7 +75,7 @@ SHALL have no gap and the text SHALL stand beside it.
 ### Requirement: Texts at the ends stand beside the line
 The text at an end SHALL stand beside the line near that end, without a gap in the line, clear of the
 arrow head and of the object the end sticks to (of its outline only, where the end is drawn at its place inside), above a horizontal line and to the right of a
-vertical one where there is room. It SHALL NOT be dragged.
+vertical one where there is room.
 
 #### Scenario: Clear of the box and the head
 - **WHEN** an arrow between two rectangles carries "1" at its start and "n" at its end
@@ -114,8 +114,8 @@ text.
 
 ### Requirement: How a connector's texts look
 A connector's texts SHALL be drawn in its colour, centred, in one size for all three, from 4 to
-400 board units, chosen as `drawing-style` says. New connectors SHALL have 16. Lines SHALL wrap at spaces at a
-width of 12.5 times the size, and a word longer than that SHALL be broken.
+400 board units, chosen as `drawing-style` says. New connectors SHALL have 16, or the size
+picked last for a connector. Lines SHALL wrap at spaces at a width of 12.5 times the size, and a word longer than that SHALL be broken.
 
 #### Scenario: Colour and size of a connector's text
 - **WHEN** an arrow with the text "reads" is selected and the user picks blue and the text size 36
@@ -141,7 +141,8 @@ as typed.
 
 ### Requirement: Links and boxes in a connector's texts
 A link in a connector's text SHALL open as any other (see "Opening a link" in `formatted-text`).
-A checklist's box in a connector's text SHALL be drawn but SHALL NOT be ticked by a click.
+A checklist's box in each of a connector's three texts SHALL be ticked and unticked as in a note, and the pointer
+SHALL show the same on it (see "Ticking a box" in `formatted-text`). A tick SHALL change only the text it is in.
 
 #### Scenario: A link on an arrow
 - **WHEN** an arrow shows "plan" from "[plan](https://example.com/plan)" on its line, Select is active and the user Ctrl+clicks "plan"
@@ -149,21 +150,25 @@ A checklist's box in a connector's text SHALL be drawn but SHALL NOT be ticked b
 
 #### Scenario: A box on an arrow
 - **WHEN** an arrow's text is "- [ ] slides" and the user Ctrl+clicks the box
+- **THEN** the box is ticked, the arrow's text holds "- [x] slides", and the selection does not change
+
+#### Scenario: A box on a locked arrow
+- **WHEN** an arrow with the text "- [ ] slides" is locked and the user Ctrl+clicks the box
 - **THEN** the box stays empty
 
 ### Requirement: Words for a new arrow
-While Keep the tool is on, malzeit SHALL offer the words yes, no, calls, reads, writes, sends and depends
+While the tool selection lock is on, malzeit SHALL offer the words yes, no, calls, reads, writes, sends and depends
 on for a new connector with a head whose ends both stick to objects (see "Words in the connector tool's
-row" in `tool-selection`). Picking one SHALL make it the text on the arrow's line, as one change of its own,
+tool option bar" in `tool-selection`). Picking one SHALL make it the text on the arrow's line, as one change of its own,
 and the tool SHALL stay active. Other new connectors SHALL get no offer. Others in a room SHALL see the word
 and not the offer.
 
 #### Scenario: Pick a word
-- **WHEN** Keep the tool is on and the user draws an arrow from one rectangle to another and clicks "reads"
+- **WHEN** the tool selection lock is on and the user draws an arrow from one rectangle to another and clicks "reads"
 - **THEN** the arrow shows "reads" on its line, the connector tool is still active, and Ctrl+Z takes away the word and leaves the arrow
 
 #### Scenario: Several arrows in a row
-- **WHEN** Keep the tool is on and the user draws three arrows between rectangles, one after the other, without picking a word
+- **WHEN** the tool selection lock is on and the user draws three arrows between rectangles, one after the other, without picking a word
 - **THEN** the board has three arrows without a text, and a click on "calls" then labels only the third
 
 #### Scenario: Arrows and lines without an offer
@@ -171,7 +176,7 @@ and not the offer.
 - **THEN** no words are offered after either
 
 #### Scenario: A word in a room
-- **WHEN** Anna, with Keep the tool on, draws an arrow between two rectangles in a room and picks "sends"
+- **WHEN** Anna, with the tool selection lock on, draws an arrow between two rectangles in a room and picks "sends"
 - **THEN** Ben's board shows the arrow with "sends", and Ben was offered no words
 
 ### Requirement: When the offer ends
@@ -199,10 +204,24 @@ writing and start the next connector.
 - **WHEN** the user draws an arrow between two rectangles, presses Enter, types "asks" and then drags from one rectangle to a third
 - **THEN** the first arrow shows "asks", and a second arrow is drawn
 
-### Requirement: Words for a new arrow without the row
-While Keep the tool is off, a new connector is selected once it is drawn (see "Back to Select after use" in
+### Requirement: Words for a new arrow without the tool option bar
+While the tool selection lock is off, a new connector is selected once it is drawn (see "Back to Select after use" in
 `tool-selection`), and its quick bar SHALL offer the same words under Word.
 
 #### Scenario: Word for a new arrow
-- **WHEN** Keep the tool is off, and the user draws an arrow between two rectangles and picks "reads" under Word in the quick bar
+- **WHEN** the tool selection lock is off, and the user draws an arrow between two rectangles and picks "reads" under Word in the quick bar
 - **THEN** the arrow shows "reads" on its line
+
+### Requirement: A drag on a text at an end
+A drag that starts on a text at the start or end of a connector SHALL neither move that text along the line nor bend
+the connector. When no end of the connector sticks, it SHALL move the connector as a whole. When one does, it SHALL
+change nothing, and the pointer over the text SHALL be the plain arrow while the connector is selected alone. A handle
+in reach goes first (see `move-and-resize`).
+
+#### Scenario: Drag a text at an end
+- **WHEN** an arrow between two rectangles carries "one" at its start, and the user selects the arrow and drags "one" 80 pixels up
+- **THEN** the arrow runs as before, without a control point, "one" is where it was, and the pointer over "one" was the plain arrow
+
+#### Scenario: Drag a text at an end of a free arrow
+- **WHEN** an arrow whose ends stick to nothing carries "one" at its start, and the user drags "one" 90 pixels down
+- **THEN** the whole arrow is 90 pixels lower

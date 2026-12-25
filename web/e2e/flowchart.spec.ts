@@ -125,6 +125,14 @@ test("A box with two colours: a gold outline and white text, and no message", as
   await expect(board.page.getByRole("alert")).toHaveCount(0);
 });
 
+test("Dashes from styles: each becomes the nearest line, without a message", async ({ board }) => {
+  const made = await convert(board, "flowchart LR\n  A[a] --> B[b]\n  style A stroke-dasharray:8 4\n  linkStyle 0 stroke-dasharray:2 2");
+  expect(byText(made, "a").outline).toBe("dashed");
+  expect(byText(made, "b").outline).toBeUndefined();
+  expect(made.find((o) => o.type === "connector")!.dash).toBe("dotted");
+  await expect(notice(board)).toHaveCount(0);
+});
+
 test("HTML in a label: it is text, and nothing is requested, a picture in a box neither", async ({ board, page }) => {
   await open(board, 'flowchart LR\n  A["one<br>&lt;img src=x&gt; <b>two</b>"]\n  B@{ img: "/picture-x", label: "pic", w: 60, h: 60 }');
   const requests: string[] = [];
@@ -198,4 +206,11 @@ test("there and back: a flowchart made into shapes and those into a flowchart ke
   const first = await back(source, [700, 1900]);
   expect(lines(first)).toEqual(lines(source));
   expect(lines(await back(first, [1400, 3800], "Replace"))).toEqual(lines(first));
+});
+
+test("Signs in a label: a box, an arrow and a subgraph have the signs Mermaid drew", async ({ board }) => {
+  const made = await convert(board, "flowchart LR\n  subgraph s [#sect; 1]\n    A[x #copy; y] -->|a &mdash; b| B[#nope; #8594;]\n  end");
+  expect(made.find((o) => o.type === "frame")!.name).toBe("§ 1");
+  expect(made.find((o) => o.type === "connector")!.text).toBe("a — b");
+  expect(made.filter((o) => o.type === "shape").map((o) => o.text)).toEqual(["x © y", "#nope; →"]);
 });

@@ -5,17 +5,20 @@ import { reversedTexts } from "./connectorText";
 import { newId } from "./ids";
 import { isPlainLine, reversedVia } from "./connectorPath";
 import { headEnd, recognize, type RecognitionSettings, type Recognized } from "./recognize";
-import type { NewText } from "./style";
+import type { newTextOn } from "./style";
 import type { Arranged, BoardObject, ConnectorObject, ShapeObject, Stroke } from "./types";
+
+/** How the text in a new shape or on a new connector is set. */
+type TextOn = (type: "shape" | "connector") => ReturnType<typeof newTextOn>;
 
 /** The object a recognized shape becomes, in a stroke's colour and width; a rectangle or
  * ellipse without fill, with a solid outline (shape-recognition spec, "Strokes become shapes"),
  * and with its text set as in any new shape. */
-export function shapeObject(shape: Recognized, id: string, color: string, width: number, text: NewText): ConnectorObject | ShapeObject {
-  if (shape.type === "corners") return { ...cornerLine(shape.points, id, color, width), ...text };
+export function shapeObject(shape: Recognized, id: string, color: string, width: number, text: TextOn): ConnectorObject | ShapeObject {
+  if (shape.type === "corners") return { ...cornerLine(shape.points, id, color, width), ...text("connector") };
   return "x1" in shape
-    ? { id, type: "connector", x1: shape.x1, y1: shape.y1, x2: shape.x2, y2: shape.y2, color, width, ...(shape.type === "arrow" ? { endHead: "arrow" as const } : {}), ...text }
-    : { id, type: "shape", shape: shape.type, x: shape.x, y: shape.y, w: shape.w, h: shape.h, color, width, ...text };
+    ? { id, type: "connector", x1: shape.x1, y1: shape.y1, x2: shape.x2, y2: shape.y2, color, width, ...(shape.type === "arrow" ? { endHead: "arrow" as const } : {}), ...text("connector") }
+    : { id, type: "shape", shape: shape.type, x: shape.x, y: shape.y, w: shape.w, h: shape.h, color, width, ...text("shape") };
 }
 
 /** The groups and the place in the drawing order of `o`, for what takes its place. */
@@ -74,33 +77,34 @@ export function tidy(
   zoom: number,
   settings: RecognitionSettings,
   stick: (line: ConnectorObject) => ConnectorObject,
-  text: NewText = {},
+  text: TextOn = () => ({}),
 ): Tidied {
   /** What each changed index of `objects` becomes: an object, or nothing for a head stroke. */
   const result = new Map<number, BoardObject | null>();
-  const lines: { index: number; line: ConnectorObject }[] = [];
+  /** `drawn` is the line before its ends were stuck, which is what a head was drawn at. */
+  const lines: { index: number; line: ConnectorObject; drawn: ConnectorObject }[] = [];
   const heads: { index: number; stroke: Stroke }[] = [];
   objects.forEach((o, index) => {
     if (!selected.has(o.id)) return;
-    if (isPlainLine(o)) lines.push({ index, line: o });
+    if (isPlainLine(o)) lines.push({ index, line: o, drawn: o });
     if (o.type !== "stroke") return;
     const shape = recognize(o.points, zoom, settings);
     // A stroke that is no shape, or a V that is a line with one corner, may be a head.
     if (!shape || (shape.type === "corners" && shape.points.length === 3)) heads.push({ index, stroke: o });
     if (!shape) return;
-    let made = { ...shapeObject(shape, newId(), o.color, o.width, text), ...placeOf(o) };
-    if (made.type === "connector") made = stick(made);
+    const drawn = { ...shapeObject(shape, newId(), o.color, o.width, text), ...placeOf(o) };
+    const made = drawn.type === "connector" ? stick(drawn) : drawn;
     result.set(index, made);
-    if (isPlainLine(made)) lines.push({ index, line: made });
+    if (drawn.type === "connector" && isPlainLine(made)) lines.push({ index, line: made, drawn });
   });
   // Each line takes at most one head, the first that fits; a stroke used as a head is no line.
   const used = new Set<number>();
-  for (const { index, line } of lines.sort((a, b) => a.index - b.index)) {
+  for (const { index, line, drawn } of lines.sort((a, b) => a.index - b.index)) {
     if (used.has(index)) continue;
-    const head = heads.find((h) => h.index !== index && !used.has(h.index) && headEnd(h.stroke.points, line, zoom, settings));
+    const head = heads.find((h) => h.index !== index && !used.has(h.index) && headEnd(h.stroke.points, drawn, zoom, settings));
     if (!head) continue;
     used.add(head.index).add(index);
-    result.set(index, arrowFrom(line, headEnd(head.stroke.points, line, zoom, settings)!, newId()));
+    result.set(index, arrowFrom(line, headEnd(head.stroke.points, drawn, zoom, settings)!, newId()));
     result.set(head.index, null);
   }
   if (result.size === 0) return { op: null, selection: [...selected] };

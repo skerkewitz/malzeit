@@ -1,7 +1,7 @@
 {
   "name": "malzeit-web",
   "private": true,
-  "version": "0.13.1",
+  "version": "0.13.2",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -27,6 +27,7 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@mermaid-js/core": "13.0.0",
     "@mermaid-js/diagram-mindmap": "13.0.0",
     "@mermaid-js/language-service": "13.0.0",
     "@noble/hashes": "2.5.1",

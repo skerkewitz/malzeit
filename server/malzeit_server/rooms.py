@@ -27,9 +27,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 # and colours").
 COLOURS = ["#e03131", "#1971c2", "#2f9e44", "#e8590c", "#9c36b5", "#0c8599", "#c2255c", "#846358"]
 
-MAX_REQUEST = 4 * 1024 * 1024
-"""The largest request body, in bytes: far above a batch of a drawn board's changes."""
-MAX_PICTURE = MAX_REQUEST
+MAX_PICTURE = 4 * 1024 * 1024
 """The largest picture of an image, in bytes (room-server spec, "Limits on room pictures")."""
 MAX_PICTURE_PIXELS = 16_000_000
 """The most pixels a picture may declare in its header (room-server spec, "Limits on room
@@ -38,11 +36,17 @@ MAX_ROOM_PICTURES = 100 * 1024 * 1024
 """The most bytes of pictures one room holds."""
 MAX_BOARD = 20 * 1024 * 1024
 """The largest board, in bytes of JSON: far above what a drawn board needs."""
+MAX_REQUEST = MAX_BOARD + 4 * 1024 * 1024
+"""The largest request body with a new room or messages, in bytes: a board of MAX_BOARD, and what a change
+that puts it in place of another board needs besides, some 50 bytes for each object (ADR-6J34Q7W0)."""
+LARGE_REQUEST = 4 * 1024 * 1024
+"""The bytes above which requests are read as JSON and applied one at a time, over all rooms: read,
+JSON can take over twenty times its size in memory (ADR-6J34Q7W0)."""
 MAX_OBJECTS = 20_000
 """The most objects of a room's board (room-server spec, "Limits on a room's board"): five times the
 board malzeit is measured against, nine 4K screens of handwriting (ADR-6HPH4XF4)."""
-MAX_PATCHES = 20_000
-"""The most patches of one change: the largest real change touches each object once.
+MAX_PATCHES = 2 * MAX_OBJECTS
+"""The most patches of one change: the largest real change puts a full board in place of a full one.
 `--max-objects` and `--max-patches` set other numbers for a server (`Rooms`)."""
 MAX_DEPTH = 32
 """How deep the lists and objects of a request nest at most: far above what a board needs."""
@@ -77,10 +81,10 @@ so a loop that only makes rooms pushes out at most this many used rooms."""
 SHORT_LINK_RETRY = 60.0
 """Seconds after is.gd gave no short link in which a room does not ask again (room-server spec,
 "When is.gd gives no short link")."""
-MAX_WAITING = 2 * MAX_REQUEST
-"""The most characters of events that wait for one event stream (room-server spec, "A stream that
-does not keep up is closed"): twice the largest request, so that the largest change still
-fits behind another."""
+MAX_WAITING = 8 * 1024 * 1024
+"""The most characters of events that wait for one event stream besides the largest of them
+(room-server spec, "A stream that does not keep up is closed"). A change as large as a board fits
+that way, and a browser that stopped reading is still cut off after 8 MB of small events."""
 
 LOOK_TRY = 8.0
 """Seconds a page has to draw a picture of the board before the next one is asked (room-server spec,
@@ -104,6 +108,16 @@ OUTDATED = 409
 """The status for a browser whose version is lower than its room's (room-server spec, "A room's
 malzeit version"; ADR-6HR66APX)."""
 
+# Why the server refused, for programs: sent beside the status and the English text (room-server
+# spec, "A refusal says why for programs"; ADR-6J34Q8J8). A page or tool keeps to these words, so they
+# never change; new ones may come.
+REQUEST_TOO_LARGE = "request-too-large"
+TOO_MANY_PATCHES = "too-many-patches"
+TOO_MANY_OBJECTS = "too-many-objects"
+BOARD_TOO_LARGE = "board-too-large"
+ROOMS_IN_USE = "rooms-in-use"
+ROOMS_WAITING = "rooms-waiting"
+
 ROOM_ID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 CLIENT_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 QUERY_VERSION = re.compile(r"^[0-9]{1,10}$")
@@ -114,11 +128,13 @@ FIXED = ("id", "type")
 
 
 class MessageError(ValueError):
-    """A request the room refuses, with the HTTP status to answer it with."""
+    """A request the room refuses, with the HTTP status to answer it with and, where a program
+    needs to know more than the status says, the reason."""
 
-    def __init__(self, message: str, status: int = 400):
+    def __init__(self, message: str, status: int = 400, reason: Optional[str] = None):
         super().__init__(message)
         self.status = status
+        self.reason = reason
 
 
 def _refuse_constant(name: str) -> None:
@@ -372,7 +388,7 @@ def check_message(msg: Any, max_patches: int = MAX_PATCHES) -> Dict[str, Any]:
         if not _is_id(msg.get("id")) or not isinstance(msg.get("patches"), list):
             raise MessageError("a change needs an id and patches")
         if len(msg["patches"]) > max_patches:
-            raise MessageError("a change has more than %d patches" % max_patches, 413)
+            raise MessageError("a change has more than %d patches" % max_patches, 413, TOO_MANY_PATCHES)
         for patch in msg["patches"]:
             _check_patch(patch)
     elif kind == "progress":
@@ -547,16 +563,17 @@ class Stream:
     """The events that wait for one event stream, in order. The room puts them in; the request
     thread of the stream takes them out and writes them to the browser. A browser that stops
     reading, such as a laptop gone to sleep, would collect every event of the room: the stream
-    ends when more than `limit` characters would wait (room-server spec, "A stream that does not
-    keep up is closed"; design of support-shared-server).
+    ends when more than `limit` characters would wait besides the largest event (room-server spec, "A
+    stream that does not keep up is closed"; ADR-6J34Q7W0). One change can be as large as a board, and
+    the bound would end the stream of everyone in the room at once if it counted.
 
     The length of an event is counted in characters, which is what the memory holds up to the
     few characters outside ASCII.
 
     While the welcome is written to a slow line, the room goes on putting events. A line that
-    takes the board can take as much again in events, so the bound is the larger of `limit`
-    and the welcome until the welcome is out and no more than `limit` waits (room-server spec, "A
-    slow line and a large board")."""
+    takes the board can take as much again in events, so the bound is at least the welcome's
+    length until the welcome is out and no more than `limit` waits (room-server spec, "A slow line
+    and a large board")."""
 
     def __init__(self, limit: int = MAX_WAITING):
         self.limit = limit
@@ -568,6 +585,9 @@ class Stream:
         self.allowance = 0
         self._welcome_taken = False
         self._events: "deque[Tuple[str, int]]" = deque()
+        # The sizes that are, or will be once those before them are taken, the largest that waits:
+        # each is at least as large as the next. The first is the largest now.
+        self._largest: "deque[int]" = deque()
         self._ready = threading.Condition()
         self._hang_up: Optional[Callable[[], None]] = None
 
@@ -579,9 +599,12 @@ class Stream:
             if self.ended or self.finishing:
                 return False
             size = len(data) if counted else 0
-            if self.waiting + size > max(self.limit, self.allowance):
+            if self.waiting + size > max(self.limit + max(size, self._largest[0] if self._largest else 0), self.allowance):
                 self._end()
                 return False
+            while self._largest and self._largest[-1] < size:
+                self._largest.pop()
+            self._largest.append(size)
             self._events.append((data, size))
             self.waiting += size
             self._ready.notify()
@@ -606,6 +629,8 @@ class Stream:
             if self._events:
                 data, size = self._events.popleft()
                 self.waiting -= size
+                if self._largest[0] == size:
+                    self._largest.popleft()
                 if self.allowance and size == 0 and not self._welcome_taken:
                     self._welcome_taken = True
                 return data
@@ -642,6 +667,7 @@ class Stream:
             return
         self.ended = True
         self._events.clear()
+        self._largest.clear()
         self.waiting = 0
         self._ready.notify_all()
         if self._hang_up is not None:
@@ -1001,11 +1027,11 @@ class Room:
             return
         plan = self.board.plan(msg["patches"])
         if len(self.board) + plan.growth() > self.max_objects:
-            raise MessageError("the board would hold more than %d objects" % self.max_objects, 413)
+            raise MessageError("the board would hold more than %d objects" % self.max_objects, 413, TOO_MANY_OBJECTS)
         sizes = {i: _size(o) for i, o in plan.changed.items() if o is not None}
         size = self.size - sum(self.sizes.get(i, 0) for i in plan.changed) + sum(sizes.values())
         if size > MAX_BOARD:
-            raise MessageError("the board would be larger than %d bytes" % MAX_BOARD, 413)
+            raise MessageError("the board would be larger than %d bytes" % MAX_BOARD, 413, BOARD_TOO_LARGE)
         self.board.commit(plan)
         self.size = size
         for i in plan.changed:
@@ -1121,9 +1147,9 @@ class Rooms:
         if version is None:
             raise MessageError("this page is from an older malzeit and sends no version; reload the page", OUTDATED)
         if _size(objects) > MAX_BOARD:
-            raise MessageError("the board is larger than %d bytes" % MAX_BOARD, 413)
+            raise MessageError("the board is larger than %d bytes" % MAX_BOARD, 413, BOARD_TOO_LARGE)
         if len(objects) > self.max_objects:
-            raise MessageError("the board holds more than %d objects" % self.max_objects, 413)
+            raise MessageError("the board holds more than %d objects" % self.max_objects, 413, TOO_MANY_OBJECTS)
         room = Room(
             str(uuid.uuid4()), objects, version, self.grace, self.picture_limit, self.stream_limit, self.clock,
             self.max_objects, self.max_patches, self.shortener,
@@ -1136,10 +1162,17 @@ class Rooms:
                     "%d rooms on this server were made in the last minute and nobody has joined them; "
                     "try again in a minute" % self.max_unjoined,
                     503,
+                    ROOMS_WAITING,
                 )
             while len(self._rooms) >= self.max_rooms:
                 if not self._evict():
-                    raise MessageError("every room this server can hold is in use or was just made; try again in a minute", 503)
+                    # A room nobody has joined yet gives way within the minute; a room in use does not.
+                    waiting = any(not r.joined for r in self._rooms.values())
+                    raise MessageError(
+                        "every room this server can hold is in use or was just made; try again in a minute",
+                        503,
+                        ROOMS_WAITING if waiting else ROOMS_IN_USE,
+                    )
             self._rooms[room.id] = room
         return room
 

@@ -46,6 +46,18 @@ test("Bend a straight arrow: dragging the handle in its middle 80 pixels aside m
   expect(await board.ink(500, 500, 2)).toBe(0);
 });
 
+test("The start of a short arrow: a drag from it moves the start, and one from the head the end", async ({ board }) => {
+  const c = await arrow(board, 300, 500, 310, 500);
+  await board.press("v");
+  await board.click(305, 500);
+  expect(await board.selection()).toEqual([c.id]);
+  await board.drag([[300, 500], [300, 600]]);
+  expect(await at(board, c.id)).toMatchObject({ x1: 300, y1: 600, x2: 310, y2: 500 });
+  await board.press("Control+z");
+  await board.drag([[310, 500], [310, 600]]);
+  expect(await at(board, c.id)).toMatchObject({ x1: 300, y1: 500, x2: 310, y2: 600 });
+});
+
 test("Undo a bend: Ctrl+Z makes the arrow straight again", async ({ board }) => {
   const c = await bentArrow(board);
   await board.press("Control+z");
@@ -256,6 +268,26 @@ test("Move the arrow with another object: selected with a note and moved, it sto
   expect(moved).toMatchObject({ y1: 400, y2: 400 });
   expect(moved.start).toBeUndefined();
   expect(moved.end).toBeUndefined();
+});
+
+test("Resize the arrow with another object: selected with a note and resized, it stops sticking", async ({ board }) => {
+  const c = await connected(board);
+  expect(c).toMatchObject({ start: expect.anything(), end: expect.anything() });
+  await board.press("n");
+  await board.click(450, 600);
+  await board.press("Escape");
+  await board.press("v");
+  await board.click(450, 250);
+  await board.page.keyboard.down("Shift");
+  await board.click(450, 600);
+  await board.page.keyboard.up("Shift");
+  expect(await board.selection()).toHaveLength(2);
+  const box = (await board.selectionBox())!;
+  await board.drag([[box.x2 - 4, box.y2 - 4], [box.x2 + 60, box.y2 + 60]]);
+  const resized = await at(board, c.id);
+  expect(resized.x2 - resized.x1).toBeGreaterThan(c.x2 - c.x1);
+  expect(resized.start).toBeUndefined();
+  expect(resized.end).toBeUndefined();
 });
 
 // --- elbows (move-and-resize spec, "Shape an elbow by its segments"; ADR-6HS6GHSY) --------------

@@ -138,6 +138,6 @@ describe("switching a stuck end", () => {
   });
 
   it("is no style of new connectors", () => {
-    expect(styleAfter(DEFAULT_STYLE, { endExact: true }, false)).toBe(DEFAULT_STYLE);
+    expect(styleAfter(DEFAULT_STYLE, { endExact: true }, new Set(["connector"]))).toBe(DEFAULT_STYLE);
   });
 });

@@ -121,7 +121,7 @@ test.describe("The top of the board", () => {
     });
   }
 
-  test("The toolbar moves aside: right of the name with a small gap, the pen's row centred below it", async ({ board, page }) => {
+  test("The toolbar moves aside: right of the name with a small gap, the pen's tool option bar centred below it", async ({ board, page }) => {
     await page.setViewportSize({ width: 1100, height: 800 });
     await board.press("p");
     const [tools, menu, row] = [await apart(board), await box(page, NAME), await box(page, '[aria-label="Pen choices"]')];
@@ -134,7 +134,7 @@ test.describe("The top of the board", () => {
     expect((await apart(board)).x).toBeLessThan(tools.x);
   });
 
-  test("A long name gets shorter; The row at the board's edge: it ends in an ellipsis, and all of the shape row shows", async ({ board, page }) => {
+  test("A long name gets shorter; The tool option bar at the board's edge: it ends in an ellipsis, and all of the shape row shows", async ({ board, page }) => {
     await page.setViewportSize({ width: 1024, height: 800 });
     await name(board, LONG);
     const tools = await apart(board);
@@ -297,7 +297,7 @@ test.describe("Where a notice shows", () => {
     expect(overlap(await box(page, NOTICE), await box(page, '[aria-label="Pinned quick bar"]'))).toBe(false);
   });
 
-  test("A notice and the keys: no overlap with the line or the bottom left, and the notice stays", async ({ board, page }) => {
+  test("A notice and the hint bar: no overlap with the hint bar or the bottom left, and the notice stays", async ({ board, page }) => {
     await board.press("r");
     await board.drag([[430, 300], [530, 360]]);
     await board.press("v");
@@ -379,7 +379,7 @@ async function messageApart(person: Person): Promise<Box> {
 
 roomTest.describe("Where the message about a lost connection shows", () => {
   for (const width of [800, 1024, 1400]) {
-    roomTest(`The connection is lost while a row shows; The row changes: apart in a window ${width} wide, in every frame`, async ({ people }) => {
+    roomTest(`The connection is lost while the tool option bar shows; The tool option bar changes: apart in a window ${width} wide, in every frame`, async ({ people }) => {
       const anna = await lost(people, width);
       const seen = await watch(anna.page, LOST, TOOLS, NAME, ROW, FOLDED);
       for (const folded of [false, true]) {

@@ -41,6 +41,21 @@ test("A colleague adds a node: it shows in the open editor and can be selected",
   await expect(map.editor()).toBeVisible();
 });
 
+test("a box whose source a colleague left with a blank behind its quotes becomes underlined with its name alone", { tag: "@regression" }, async ({ people }) => {
+  const { stefan, anna, map } = await together(people);
+  await map.pick("Travel");
+  await selectMap(anna);
+  const broken = TRIP.replace("Travel", 'b["Travel" ]');
+  const source = anna.inspector().getByRole("textbox", { name: "Mermaid source" });
+  await source.fill(broken);
+  await source.blur();
+  await map.expectSource(broken);
+  await expect(map.editor()).toBeVisible();
+  await stefan.quickBar().getByRole("button", { name: "Underlined" }).click();
+  await map.expectSource(TRIP);
+  await map.selected("Travel");
+});
+
 test("A colleague deletes the map: the open editor closes", async ({ people }) => {
   const { stefan, anna, map } = await together(people);
   await selectMap(anna);
@@ -66,6 +81,8 @@ test("a colleague's change shows on a map whose editor was closed after a name w
   await stefan.press("Tab");
   await stefan.page.keyboard.type("Hotel");
   await expect(map.node("Hotel")).toBeVisible();
+  await stefan.press("Control+a");
+  await stefan.press("Backspace");
   await stefan.press("Escape");
   await map.expectSource(TRIP);
   await stefan.press("Escape");

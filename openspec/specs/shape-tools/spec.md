@@ -2,8 +2,8 @@
 
 ## Purpose
 
-Clean lines, arrows and shapes (rectangles, ellipses, diamonds, rounded boxes, cylinders and
-clouds): the parts sketches of ideas are made of, which a mouse cannot draw cleanly by hand.
+Clean lines, arrows and shapes (plain ones such as rectangles and clouds, those of flowcharts, and
+polygons): the parts sketches of ideas are made of, which a mouse cannot draw cleanly by hand.
 
 ## Requirements
 
@@ -59,14 +59,20 @@ rectangle becomes a square and an ellipse a circle.
 - **THEN** a diamond in a 120 by 120 box is drawn
 
 ### Requirement: A click draws no shape
-A drag that moves the pointer less than 3 screen pixels SHALL NOT add a shape. With the polygon a click sets a corner instead (see "Draw a polygon").
+A drag that moves the pointer less than 3 screen pixels SHALL NOT add a shape, a line or a frame. It SHALL be measured
+from where the pointer was pressed, also when the start went from there onto a connection point. A line whose ends both go onto one
+connection point SHALL NOT be added either. With the polygon a click sets a corner instead (see "Draw a polygon").
 
 #### Scenario: Click with the rectangle tool
 - **WHEN** the shape tool with the rectangle is active and the user clicks without moving
 - **THEN** nothing is added to the board
 
+#### Scenario: Click near a connection point
+- **WHEN** the arrow tool is active and the user clicks inside a rectangle, 10 pixels from the middle of its right side
+- **THEN** nothing is added to the board
+
 ### Requirement: Six shapes
-The shape tool SHALL draw one of six shapes, each filling the box spanned by the drag: a
+Each of the six plain shapes of the shape tool SHALL fill the box spanned by the drag: a
 rectangle; an ellipse touching the box's four sides; a diamond with its corners at the middles of
 the box's sides; a rounded box, a rectangle whose corners start with a radius of 16 canvas units
 whatever its size; a cylinder, upright, with an elliptic top and bottom; and a cloud, a closed
@@ -85,18 +91,18 @@ outline of bulges. A rounded box SHALL be a rectangle like any other.
 - **THEN** a rectangle with a radius of 16 on all four corners is on the board
 
 ### Requirement: Choose the shape
-The shape tool's button SHALL show the chosen shape. While the tool is active, its row below the
-toolbar SHALL show the shapes with a meaning (see `shape-meanings`), the six plain shapes, the
+The shape tool's button SHALL show the chosen shape. While the tool is active, the tool option bar
+SHALL show the shapes with a meaning (see `shape-meanings`), the six plain shapes, the
 presets Square and Circle, the eight further shapes (see "More shapes") and after them the polygon, with the chosen
 one pressed; picking one SHALL keep the tool active with it. The chosen shape SHALL be kept for the page visit; it starts as the rectangle. The inspector
 SHALL show the same choices.
 
 #### Scenario: Pick the cloud
-- **WHEN** the user picks the shape tool and clicks the cloud in its row
+- **WHEN** the user picks the shape tool and clicks the cloud in the tool option bar
 - **THEN** the shape tool is active, its button shows a cloud, and the next drag draws a cloud
 
 #### Scenario: The chooser does not draw
-- **WHEN** the shape tool is active and the user clicks the diamond in its row
+- **WHEN** the shape tool is active and the user clicks the diamond in the tool option bar
 - **THEN** nothing is drawn and the shape tool is still active, with the diamond
 
 ### Requirement: Change a shape's kind
@@ -117,25 +123,25 @@ other plain shape SHALL take the radius away. What picking a shape with a meanin
 
 ### Requirement: Choose Line or Arrow
 The connector tool's button SHALL show Line or Arrow, whichever was chosen last. While the
-connector tool is active, its row SHALL show Line, Arrow and the three routes for new
+connector tool is active, the tool option bar SHALL show Line, Arrow and the three routes for new
 connectors; picking Line or Arrow SHALL make the connector tool active with it. Arrow SHALL be
 chosen when the page loads. Choosing Line SHALL set the heads of new connectors to none at both
 ends, choosing Arrow to none at the start and an open arrow at the end.
 
 #### Scenario: Pick Line
-- **WHEN** the connector tool is active and the user clicks Line in its row
+- **WHEN** the connector tool is active and the user clicks Line in the tool option bar
 - **THEN** the connector tool is active, its button shows a line, and the next drag draws a connector without heads
 
 #### Scenario: Back to Arrow
 - **WHEN** the connector tool is active with Line and the user picks Arrow
 - **THEN** the next drag draws a connector with an open arrow at its end
 
-### Requirement: Routes in the connector's row
-Picking a route in the connector tool's row SHALL set the route of new connectors, as the same
+### Requirement: Routes in the tool option bar
+Picking a route in the tool option bar of the connector tool SHALL set the route of new connectors, as the same
 pick in the inspector does, and the chosen route SHALL look pressed in both.
 
-#### Scenario: An elbow from the row
-- **WHEN** the connector tool is active and the user clicks Elbow in its row and draws a connector
+#### Scenario: An elbow from the tool option bar
+- **WHEN** the connector tool is active and the user clicks Elbow in the tool option bar and draws a connector
 - **THEN** the connector is an elbow, and the inspector shows Elbow as the route
 
 ### Requirement: The shape a rectangle shows
@@ -236,7 +242,7 @@ The tooltip of a further shape SHALL say what it usually stands for in a flowcha
 shape SHALL NOT hold this as a meaning (see `shape-meanings`), and a legend SHALL NOT list it.
 
 #### Scenario: The tooltip of the hexagon
-- **WHEN** the user points at the hexagon in the shape tool's row
+- **WHEN** the user points at the hexagon in the tool option bar of the shape tool
 - **THEN** the tooltip says that it is often a preparation
 
 ### Requirement: Draw a polygon
@@ -271,7 +277,8 @@ a mark on each corner. A polygon has at most 100 corners; more clicks SHALL set 
 
 ### Requirement: Take back a corner or the whole drawing
 While a polygon is being drawn, Backspace and Ctrl+Z SHALL take back the corner set last and change nothing else.
-Escape, another tool or another shape SHALL give the drawing up. Enter SHALL do nothing while the corners enclose no
+Escape, another tool or another shape SHALL give the drawing up; Escape with the button held SHALL give up only the
+corner of that press (see `giving-up`). Enter SHALL do nothing while the corners enclose no
 area.
 
 #### Scenario: Take back the last corner
@@ -286,6 +293,10 @@ area.
 - **WHEN** the user sets two corners and presses Enter
 - **THEN** nothing is added, and a third corner and Enter add a triangle
 
+#### Scenario: Give up one corner
+- **WHEN** the user has set two corners, presses the button for a third, presses Escape and lets go
+- **THEN** the polygon has its two corners, and goes on with the next click
+
 ### Requirement: Turn a shape into a polygon
 Picking the polygon for a selected shape SHALL turn it into one whose corners are where the straight sides of its
 outline met, those of a rectangle without its rounding. A shape with curves SHALL become a pentagon that fills its
@@ -298,3 +309,12 @@ box. Picking another shape for a polygon SHALL drop its corners.
 #### Scenario: An ellipse becomes a polygon
 - **WHEN** an ellipse is selected, and the user picks Polygon and then Rectangle
 - **THEN** it is a pentagon in the same box, then a rectangle in that box
+
+### Requirement: Choosing Line or Arrow again
+Choosing Line or Arrow SHALL set the heads of new connectors each time, also when it was chosen before or the
+connector tool is active with it already. Its key, its place in the tool option bar and the tool's button SHALL all count as
+choosing. Heads picked after that SHALL hold until Line or Arrow is chosen again.
+
+#### Scenario: Choosing Arrow again
+- **WHEN** the connector tool is active with Arrow, the user picks no head for the end, draws a connector, presses `A` and draws another
+- **THEN** the first connector has no head, and the second an open arrow at its end

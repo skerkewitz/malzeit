@@ -38,6 +38,8 @@ jobs:
         env:
           OPENSPEC_TELEMETRY: "0"
         run: npx -y @fission-ai/openspec@2.4.1 validate --all --strict --no-interactive
+      - name: Names the glossary has replaced
+        run: python3 dev/check_names.py
       - name: Requirements cited in comments
         run: python3 dev/check_citations.py
       # The rules are in ruff.toml. The runner has pipx; the Python containers below do not.
@@ -100,7 +102,8 @@ jobs:
 
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The tests take 13 to 15 minutes.
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: web

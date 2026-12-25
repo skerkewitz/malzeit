@@ -22,7 +22,7 @@ nothing else. Below, `room.py` stands for `python3 <this folder>/room.py`, on Wi
 | `room.py change <file or -> [--free]` | Adds, sets and removes objects, as one step, and warns of what probably looks wrong now. `-` reads standard input |
 | `room.py change <file or -> --try` | Changes nothing. Says how large the texts of the list would be, and what it would warn of |
 | `room.py look [file] [--frame <name>] [--area X Y W H]` | Saves a picture of the board, of one frame or of an area, as a PNG and says where. Then open the file |
-| `room.py undo` | Takes back your last change, whole; again for the one before. What others changed since stays |
+| `room.py undo` | Takes back your last change; again for the one before. What others changed since stays, see "Taking back" |
 | `room.py leave` | Leaves the room; what you drew stays |
 
 ## Rules
@@ -133,6 +133,17 @@ frame's top left corner:
 ]
 ```
 
+### Taking back
+
+`undo` removes what your change added and puts back what it set or removed. What others did since stays, and
+`left_as_it_is` in the answer names it:
+
+- An object you added stays when somebody else changed its text, style, place, size, lock, group or frame. The answer says
+  which properties. Your own later changes to it do not count, nor does selecting it or its place in the drawing order.
+- It stays too when somebody else stuck a connector to it, or put something into it when it is a frame.
+- Everything else you added goes, also arrows to an object that stays and the frame it is in. Tell your user what stayed, and
+  remove it only when they say so.
+
 ### Places in a frame
 
 Let the tool do the sums: place what is in a frame relative to it, and move a frame by its own `x` and `y` alone.
@@ -159,7 +170,7 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
 
 | Type | Needs | Can have |
 |---|---|---|
-| `shape` | `shape`, `x y w h` | `text`, `textColor`, `textSize` (24), `font`, `textAlign` (`left`), `fit` (`shrink`, `grow`, `overflow`), `markdown`, `cutCode`, `fill` (`#rrggbb`), `outline` (`dashed`, `dotted`), `radius` (only `rect`), `corners` (only `polygon`), `color`, `width` |
+| `shape` | `shape`, `x y w h` | `text`, `textColor`, `textSize` (24), `font`, `textAlign` (`left`), `fit` (`shrink`, `grow`, `overflow`), `markdown`, `cutCode`, `fill`, `outline` (`dashed`, `dotted`), `radius` (only `rect`), `corners` (only `polygon`), `color`, `width` |
 | `connector` | `start` and `end`, or `x1 y1 x2 y2` | `startHead`, `endHead`, `route` (`elbow`, `curve`), `dash` (`dashed`, `dotted`), `text`, `startText`, `endText`, `textSize` (16), `font`, `markdown`, `cutCode`, `color`, `width` |
 | `text` | `x y`, `text` | `w`, `size` (24), `font`, `markdown`, `cutCode`, `color` |
 | `note` | `x y`, `text` | `w h` (200), `font`, `markdown`, `cutCode`, `color` |
@@ -176,12 +187,14 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
   a triangle. Let them touch all four sides of the box. Its text goes into the largest rectangle between the sides.
 - Heads: `arrow`, `triangle`, `hollow-triangle`, `diamond`, `hollow-diamond`, `circle`, `bar`, `cross`. Without one a
   connector is a plain line.
-- `color` is any `#rrggbb`, or `#rrggbbaa` to let things show through. Some have names: black, red, blue,
-  green, orange and grey; for a note yellow, orange, pink, purple, blue and green. `fill` takes no names.
+- `color`, `textColor` and `fill` are any `#rrggbb`, or `#rrggbbaa` to let things show through, or one of these names:
+  black, red, grey, yellow, pink, purple, blue, green and orange. The last three are strong for lines and text, and light
+  for `fill` and notes. Yellow, pink and purple are always light, black, red and grey always strong. A grid's `color` takes
+  the names as a line does, but no `#rrggbbaa`.
   A shape's text has the colour of its outline unless `textColor` gives it another: on a dark fill set
   `"textColor": "#ffffff"`, or it cannot be read. A note's text is white on dark paper by itself.
-- Good light fills are the colours of notes: `#ffec99`, `#ffd8a8`, `#fcc2d7`, `#d0bfff`, `#a5d8ff` and
-  `#b2f2bb`.
+- Good light fills are the colours of notes: `yellow` (`#ffec99`), `orange` (`#ffd8a8`), `pink` (`#fcc2d7`), `purple`
+  (`#d0bfff`), `blue` (`#a5d8ff`) and `green` (`#b2f2bb`). `read` gives every colour as its value.
 - With `"markdown": true` a text may hold code between two lines of three backticks. It keeps its spaces and
   shows monospaced on a background; `gosu`, `java`, `sql`, `json`, `js` or `ts` after the first fence gives
   it colours. Lines too long for the object wrap, or are cut off with `"cutCode": true`. Give code a wide

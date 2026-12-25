@@ -7,7 +7,7 @@ import { STICK_REACH, targetAt, withEndOn, type Target } from "../connectors";
 import { adopted, frameAround, nextFrameName } from "../frames";
 import { constrainBox, normaliseBox } from "../geometry";
 import { isEven } from "../shapes";
-import { newTextIn, reconnected, reshaped } from "../style";
+import { newTextOn, reconnected, reshaped } from "../style";
 import { newId } from "../ids";
 import { MIN_CORNERS } from "../polygon";
 import { smallestSquares, squaresGrid } from "../layoutGrid";
@@ -28,13 +28,25 @@ export type DragKind = "line" | "arrow" | "shape" | "frame";
 export const MIN_DRAG_PIXELS = 3;
 
 /** The object an end of a line at (x, y) would stick to (connectors spec). */
-export function stickTarget(ctx: ToolContext, x: number, y: number): Target | null {
+function stickTarget(ctx: ToolContext, x: number, y: number): Target | null {
   return targetAt(ctx.board.objects, x, y, STICK_REACH / ctx.view().zoom, ctx.measure, ctx.editing);
 }
 
+/** `line`, recognised from a pen stroke, with the help that both ends of a line drawn with the line tool get
+ * (connectors spec): onto the connection points close by, else stuck to what they are on. */
+export function stuckAsDrawn(ctx: ToolContext, line: ConnectorObject): ConnectorObject {
+  const ends = (freely: boolean) => [stickAt(ctx, { x: line.x1, y: line.y1 }, freely), stickAt(ctx, { x: line.x2, y: line.y2 }, freely)] as const;
+  let [start, end] = ends(false);
+  // On one point nothing would be left of a short line, nor of the gap in a line with corners.
+  if (start.spot && samePlace(start.point, end.point)) [start, end] = ends(true);
+  return stuck(ctx, { ...line, x1: start.point.x, y1: start.point.y, x2: end.point.x, y2: end.point.y }, start.target, end.target);
+}
+
+const samePlace = (a: Point, b: Point): boolean => Math.hypot(a.x - b.x, a.y - b.y) < 1e-6;
+
 /** `line` with its ends stuck to `start` and `end` where they are given, and drawn at that very place where
  * `exact` says so. */
-export function stuck(ctx: ToolContext, line: ConnectorObject, start: Target | null, end: Target | null, exact = { start: false, end: false }): ConnectorObject {
+function stuck(ctx: ToolContext, line: ConnectorObject, start: Target | null, end: Target | null, exact = { start: false, end: false }): ConnectorObject {
   let out = line;
   if (start) out = withEndOn(out, "start", start, ctx.measure, exact.start);
   if (end) out = withEndOn(out, "end", end, ctx.measure, exact.end);
@@ -43,7 +55,7 @@ export function stuck(ctx: ToolContext, line: ConnectorObject, start: Target | n
 
 export class ShapeTool implements Tool {
   readonly cursor = "crosshair";
-  /** `start` is snapped, `pressed` is where the pointer went down; `freely`: Ctrl is held, so the
+  /** `start` is snapped, `pressed` is where the pointer went down, from where the drag is measured; `freely`: Ctrl is held, so the
    * end does not snap. `startExact`: it was held at the press, so the start is drawn at its very place. */
   private drag: {
     id: string;
@@ -157,21 +169,21 @@ export class ShapeTool implements Tool {
       draft.down(p, { shift: e.shiftKey, ctrl: freely });
       return;
     }
-    const { pressed, start, targets, target } = this.startAt(p, { shift: e.shiftKey, ctrl: freely });
-    this.drag = { id: newId(), pressed, start, end: pressed, shift: e.shiftKey, freely, targets, style: this.ctx.style(), startTarget: target, startExact: freely };
+    const { start, targets, target } = this.startAt(p, { shift: e.shiftKey, ctrl: freely });
+    this.drag = { id: newId(), pressed: p, start, end: p, shift: e.shiftKey, freely, targets, style: this.ctx.style(), startTarget: target, startExact: freely };
     this.ctx.previewChanged();
   }
 
   /** Where a drag pressed at `p` starts, and for a line what its start sticks to. */
-  private startAt(p: Point, held: Held): { pressed: Point; start: Point; targets: SnapTargets; stick: Stick | null; target: Target | null } {
+  private startAt(p: Point, held: Held): { start: Point; targets: SnapTargets; stick: Stick | null; target: Target | null } {
     // An end close to a connection point goes onto it (connectors spec).
     const stick = this.isLine ? stickAt(this.ctx, p, held.ctrl || held.shift) : null;
-    const pressed = stick?.point ?? p;
-    const on = this.targetAt(pressed.x, pressed.y);
+    const at = stick?.point ?? p;
+    const on = stick?.target ?? null;
     const targets = this.ctx.snapTargets(new Set());
-    const start = on || held.ctrl ? pressed : this.snapped(pressed, targets);
+    const start = on || held.ctrl ? at : this.snapped(at, targets);
     // The grid can bring it onto something, such as the edge of a frame.
-    return { pressed, start, targets, stick, target: on ?? this.targetAt(start.x, start.y) };
+    return { start, targets, stick, target: on ?? this.targetAt(start.x, start.y) };
   }
 
   hover(p: Point, held: Held): void {
@@ -227,7 +239,9 @@ export class ShapeTool implements Tool {
     const shape = this.shape();
     const { pressed, end } = this.drag;
     this.drag = null;
-    if (shape && Math.hypot(end.x - pressed.x, end.y - pressed.y) * this.ctx.view().zoom >= MIN_DRAG_PIXELS) {
+    // A line with both ends on one connection point would be nothing to see.
+    const nothing = shape?.type === "connector" && samePlace({ x: shape.x1, y: shape.y1 }, { x: shape.x2, y: shape.y2 });
+    if (shape && !nothing && Math.hypot(end.x - pressed.x, end.y - pressed.y) * this.ctx.view().zoom >= MIN_DRAG_PIXELS) {
       if (shape.type === "frame") this.addFrame(shape);
       else this.ctx.commit({ kind: "add", items: [{ object: shape, index: this.ctx.board.objects.length }] });
       if (shape.type === "connector" && takesWords(shape)) this.ctx.offerWords(shape.id);
@@ -351,7 +365,7 @@ export class ShapeTool implements Tool {
     let dx = end.x - start.x;
     let dy = end.y - start.y;
     if (ending) {
-      const line: ConnectorObject = { id, type: "connector", x1: start.x, y1: start.y, x2: start.x + dx, y2: start.y + dy, color, width, ...newTextIn(style) };
+      const line: ConnectorObject = { id, type: "connector", x1: start.x, y1: start.y, x2: start.x + dx, y2: start.y + dy, color, width, ...newTextOn("connector", style) };
       return stuck(this.ctx, reconnected(line, style.connector) as ConnectorObject, startTarget, ending.target, { start: startExact, end: ending.exact });
     }
     if (shift || this.evenAlways(style)) [dx, dy] = constrainBox(dx, dy);
@@ -371,7 +385,7 @@ export class ShapeTool implements Tool {
   private styled(id: string, box: Box & Pick<ShapeObject, "corners">, style: Style = this.ctx.style()): ShapeObject {
     const { color, width } = style;
     // The rounded box is a rectangle with round corners (ADR-6HVT8MTV).
-    const shape = reshaped({ id, type: "shape", shape: box.corners ? "polygon" : "rect", ...box, color, width, ...newTextIn(style) }, style.shapeKind) as ShapeObject;
+    const shape = reshaped({ id, type: "shape", shape: box.corners ? "polygon" : "rect", ...box, color, width, ...newTextOn("shape", style) }, style.shapeKind) as ShapeObject;
     if (style.fill !== null) shape.fill = style.fill;
     if (style.outline !== "solid") shape.outline = style.outline;
     return shape;

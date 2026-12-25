@@ -5,12 +5,12 @@ import { isPlainLine } from "../connectorPath";
 import { headEnd, recognize, type Recognized } from "../recognize";
 import { arrowFrom, shapeObject } from "../tidy";
 import { drawObject } from "../render";
-import { newTextIn } from "../style";
+import { newTextOn } from "../style";
 import { StrokeBuilder } from "../smoothing";
 import { pointsOnTenth } from "../strokes";
 import { newId } from "../ids";
 import type { BoardObject, ConnectorObject, Stroke } from "../types";
-import { stickTarget, stuck } from "./shape";
+import { stuckAsDrawn } from "./shape";
 import type { Point, Tool, ToolContext } from "./tool";
 
 /** What a stroke would turn into: a shape, or the head of the line made just before. */
@@ -20,8 +20,9 @@ export class PenTool implements Tool {
   readonly cursor = "crosshair";
   private drawing: { id: string; builder: StrokeBuilder; color: string; width: number } | null = null;
   /** The line the last stroke became, and the change count right after, so that the next
-   * stroke can be its head (shape-recognition spec, "Arrows from two strokes"). */
-  private lastLine: { id: string; count: number } | null = null;
+   * stroke can be its head (shape-recognition spec, "Arrows from two strokes"). `drawn` is the line
+   * before its ends went onto connection points: the head may be aimed at either. */
+  private lastLine: { id: string; drawn: ConnectorObject; count: number } | null = null;
 
   constructor(private readonly ctx: ToolContext) {}
 
@@ -43,6 +44,12 @@ export class PenTool implements Tool {
 
   cancel(): void {
     this.end(false);
+  }
+
+  /** The stroke is dropped, and the next one can still be the head of the line before it. */
+  giveUp(): void {
+    this.drawing = null;
+    this.ctx.previewChanged();
   }
 
   preview(c: CanvasRenderingContext2D): void {
@@ -80,7 +87,7 @@ export class PenTool implements Tool {
     const zoom = this.ctx.view().zoom;
     if (this.lastLine && this.lastLine.count === count) {
       const line = this.ctx.board.objects.find((o): o is ConnectorObject => o.id === this.lastLine!.id && isPlainLine(o) && !o.locked);
-      const end = line ? headEnd(points, line, zoom, settings) : null;
+      const end = line ? (headEnd(points, line, zoom, settings) ?? headEnd(points, this.lastLine.drawn, zoom, settings)) : null;
       if (line && end) return { kind: "head", line, end };
     }
     const shape = recognize(points, zoom, settings);
@@ -104,12 +111,12 @@ export class PenTool implements Tool {
       });
       return;
     }
-    const shape = shapeObject(candidate.shape, newId(), stroke.color, stroke.width, newTextIn(this.ctx.style()));
+    const shape = shapeObject(candidate.shape, newId(), stroke.color, stroke.width, (type) => newTextOn(type, this.ctx.style()));
     // On top like the stroke, also where that took an order key.
     const { order } = objects[at];
     if (order !== undefined) shape.order = order;
-    const placed = shape.type === "connector" ? stuck(this.ctx, shape, stickTarget(this.ctx, shape.x1, shape.y1), stickTarget(this.ctx, shape.x2, shape.y2)) : shape;
+    const placed = shape.type === "connector" ? stuckAsDrawn(this.ctx, shape) : shape;
     this.ctx.commit({ kind: "batch", ops: [removeStroke, { kind: "add", items: [{ object: placed, index: at }] }] });
-    if (isPlainLine(placed)) this.lastLine = { id: placed.id, count: this.ctx.changeCount() };
+    if (shape.type === "connector" && isPlainLine(placed)) this.lastLine = { id: placed.id, drawn: shape, count: this.ctx.changeCount() };
   }
 }

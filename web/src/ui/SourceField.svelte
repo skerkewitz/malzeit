@@ -6,6 +6,7 @@
   // tall as the text, and the box around them scrolls, so they cannot get out of step. It also suggests what
   // can stand at the cursor ("Suggestions while typing").
   import { tick } from "svelte";
+  import { keyOf } from "../engine";
   import type { Rect } from "./placement";
   import { colouredLines, errorLine, lineAt, type Token } from "./sourceLines";
   import type { Suggestions } from "./suggestions";
@@ -93,6 +94,9 @@
 
   const LIST = "source-suggestions";
   let list = $state.raw<OpenList | null>(null);
+  /** The list that is still being made, for the cursor at `offset`. What closes a list also drops this one,
+   * so that it does not open afterwards. `expected` when the user asked for it or saw the list before it. */
+  let making: { offset: number; asked: boolean; expected: boolean } | null = null;
 
   /** Where the letter at `offset` is drawn, in pixels from the window's corner; null when it is scrolled out
    * of sight. The layer breaks its lines where the text box does. */
@@ -128,12 +132,19 @@
 
   /** Opens the list for the cursor's place, or closes it when nothing fits; `tell` says so then. */
   async function openList(asked: boolean, tell = false): Promise<void> {
+    if (!area) return;
+    const own = { offset: area.selectionEnd, asked, expected: asked || last?.expected === true };
+    making = own;
     // The layer has the new text only then.
     await tick();
+    if (making !== own) return;
     if (!area || area.selectionStart !== area.selectionEnd) return closeList();
     const colors = await import("./sourceColors").catch(() => null);
+    if (making !== own) return;
     if (!colors) return closeList();
     if (asked) await colors.loadLanguages(source);
+    if (making !== own) return;
+    making = null;
     if (!area) return;
     const offset = area.selectionEnd;
     const found = colors.suggestionsAt(source, offset, asked);
@@ -142,7 +153,7 @@
   }
 
   function closeList(): void {
-    list = null;
+    list = making = null;
   }
 
   /** Suggests at the cursor because the user asks for it. */
@@ -160,8 +171,9 @@
     else void openList(last?.asked === true && (removed || /\w/.test(e.data!)));
   }
 
-  /** The list as it was before the key; the changed text has closed it by the time of `input`. */
-  let last: OpenList | null = null;
+  /** The list as it was before the key, open or still being made; the changed text has closed it by the time of
+   * `input`. */
+  let last: { asked: boolean; expected: boolean } | null = null;
   let taking = false;
 
   /** Puts an entry into the text as if it was typed, so that the browser's undo takes it back. */
@@ -180,15 +192,15 @@
 
   function onkeydown(e: KeyboardEvent): void {
     if (e.isComposing) return;
-    if (e.code === "Space" && e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
+    if (keyOf(e, "source") === "suggest") {
       e.preventDefault();
       suggest();
       return;
     }
-    if (!list || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
-    const { items, active } = list;
+    if (!(list || making?.expected) || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+    const { items, active } = list ?? { items: [], active: -1 };
     if (e.key === "Escape") closeList();
-    else if (items.length === 0) return;
+    else if (!list || items.length === 0) return;
     else if (e.key === "ArrowDown") list = { ...list, active: (active + 1) % items.length };
     else if (e.key === "ArrowUp") list = { ...list, active: active <= 0 ? items.length - 1 : active - 1 };
     else if (e.key === "Tab" || (e.key === "Enter" && active >= 0)) take(Math.max(0, active));
@@ -200,7 +212,8 @@
 
   // The list belongs to one text and one place of the cursor.
   $effect(() => {
-    if (list && list.source !== source) closeList();
+    // One being made is for the new text.
+    if (list && list.source !== source) list = null;
   });
 
   function scrolled(): void {
@@ -211,6 +224,7 @@
 
   function selectionChanged(): void {
     if (list && area && (area.selectionStart !== area.selectionEnd || area.selectionEnd !== list.offset) && source === list.source) closeList();
+    if (making && area && area.selectionEnd !== making.offset) making = null;
     if (area && document.activeElement === area && cursorLine(area) !== current) void follow();
   }
 </script>
@@ -240,7 +254,7 @@
       aria-haspopup="listbox"
       aria-controls={list?.items.length ? LIST : undefined}
       aria-activedescendant={list && list.active >= 0 ? `${LIST}-${list.active}` : undefined}
-      onbeforeinput={() => (last = list)}
+      onbeforeinput={() => (last = list ? { asked: list.asked, expected: true } : making)}
       oninput={(e) => {
         oninput();
         void follow();

@@ -56,14 +56,14 @@ describe("restyle", () => {
 });
 
 describe("styleAfter", () => {
-  const next = (changes: StyleChanges, forNotes = false) => styleAfter(DEFAULT_STYLE, changes, forNotes);
+  const next = (changes: StyleChanges, ...of: BoardObject["type"][]) => styleAfter(DEFAULT_STYLE, changes, new Set(of));
 
   it("takes over what new objects start with, checked and rounded as on objects", () => {
     expect(next({ width: 4.04 })).toEqual({ ...DEFAULT_STYLE, width: 4 });
     expect(next({ fill: "#FFEC99" })).toEqual({ ...DEFAULT_STYLE, fill: "#ffec99" });
-    expect(next({ outline: "dashed", shapeKind: "ellipse", textSize: TEXT_SIZES[0] })).toEqual({ ...DEFAULT_STYLE, outline: "dashed", shapeKind: "ellipse", textSize: TEXT_SIZES[0] });
+    expect(next({ outline: "dashed", shapeKind: "ellipse" })).toEqual({ ...DEFAULT_STYLE, outline: "dashed", shapeKind: "ellipse" });
     expect(next({ connector: { route: "elbow" } })).toEqual({ ...DEFAULT_STYLE, connector: { ...DEFAULT_STYLE.connector, route: "elbow" } });
-    expect(styleAfter({ ...DEFAULT_STYLE, fill: "#ffec99" }, { fill: null }, false).fill).toBeNull();
+    expect(styleAfter({ ...DEFAULT_STYLE, fill: "#ffec99" }, { fill: null }, new Set()).fill).toBeNull();
   });
 
   it("keeps the colour of notes apart from that of lines, whatever they are", () => {
@@ -74,13 +74,24 @@ describe("styleAfter", () => {
   });
 
   it("keeps Markdown for notes apart from Markdown for the others", () => {
-    expect(next({ markdown: false }, true)).toEqual({ ...DEFAULT_STYLE, noteMarkdown: false });
-    expect(next({ markdown: false })).toEqual({ ...DEFAULT_STYLE, textMarkdown: false });
+    expect(next({ markdown: false }, "note")).toEqual({ ...DEFAULT_STYLE, noteMarkdown: false });
+    for (const type of ["shape", "connector", "text"] as const) expect(next({ markdown: false }, type)).toEqual({ ...DEFAULT_STYLE, textMarkdown: false });
+    expect(next({ markdown: false }, "note", "shape")).toEqual({ ...DEFAULT_STYLE, noteMarkdown: false, textMarkdown: false });
+  });
+
+  it("keeps a text size for each kind that got it, and for no other", () => {
+    const textSize = TEXT_SIZES[0] + 20.04;
+    const size = TEXT_SIZES[0] + 20;
+    expect(next({ textSize }, "text")).toEqual({ ...DEFAULT_STYLE, textSize: size });
+    expect(next({ textSize }, "shape")).toEqual({ ...DEFAULT_STYLE, shapeTextSize: size });
+    expect(next({ textSize }, "connector")).toEqual({ ...DEFAULT_STYLE, connectorTextSize: size });
+    expect(next({ textSize }, "shape", "note", "connector")).toEqual({ ...DEFAULT_STYLE, shapeTextSize: size, connectorTextSize: size });
+    expect(next({ textSize }, "note")).toBe(DEFAULT_STYLE);
   });
 
   it("gives the same style for what belongs to the objects alone, for no change and for wrong values", () => {
     for (const changes of [{ radius: 12, textFit: "grow", textAlign: "left", keepRatio: true }, { width: 3, color: DEFAULT_STYLE.color }, { color: "red", width: NaN, fill: "none", outline: "wavy", shapeKind: "star9", textSize: NaN }]) {
-      expect(next(changes as StyleChanges)).toBe(DEFAULT_STYLE);
+      expect(next(changes as StyleChanges, "shape", "text", "connector")).toBe(DEFAULT_STYLE);
     }
   });
 });

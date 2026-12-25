@@ -1,6 +1,7 @@
 // What the text tool and the note tool share: a press finishes the field that is open, and
 // the release opens one where the pointer is, so the press does not take the focus away from
 // the new field again (text-tool and sticky-notes specs).
+import { uncovered } from "../frames";
 import { Groups } from "../groups";
 import { hits } from "../hit";
 import type { BoardObject } from "../types";
@@ -30,8 +31,8 @@ export abstract class WritingTool implements Tool, FieldOwner {
   /** Where the pointer went down, or null when that press finished the open field. */
   private pressed: Point | null = null;
   private pressing = false;
-  /** Whether that press finished a field, so that its release ends the tool's use. */
-  private closing = false;
+  /** Where that press was if it finished a field: its release ends the tool's use. */
+  private closing: Point | null = null;
   /** The object that was written last; null for a new text left empty, which is not on the board. */
   protected written: string | null = null;
 
@@ -46,20 +47,23 @@ export abstract class WritingTool implements Tool, FieldOwner {
   /** Opens the object at `p` for writing, or a new one there. */
   abstract open(p: Point): void;
 
+  /** Opens the object `id` for writing, wherever it lies and whatever lies on it. */
+  abstract openObject(id: string): void;
+
   /** Puts the field over what is being written. */
   abstract place(): void;
 
   down(p: Point): void {
     this.pressing = true;
     // A press while writing only finishes it (specs: no new field opens, no new note appears).
-    this.closing = this.writing();
+    this.closing = this.writing() ? p : null;
     this.pressed = this.closing ? null : p;
     this.finish();
   }
 
-  /** The tool was used once something is written (tool-selection spec, "Back to Select after use"). */
+  /** Something is written, and selected now (tool-selection spec, "Back to Select after writing"). */
   ended(): void {
-    if (this.written !== null) this.ctx.used(this.written);
+    if (this.written !== null) this.ctx.written(this.written);
   }
 
   move(): void {}
@@ -69,7 +73,7 @@ export abstract class WritingTool implements Tool, FieldOwner {
     const p = this.pressed;
     this.pressed = null;
     if (p) this.open(p);
-    else if (this.closing) this.ended();
+    else if (this.closing && this.written !== null) this.ctx.writtenUntil(this.closing);
   }
 
   cancel(): void {
@@ -87,10 +91,11 @@ export abstract class WritingTool implements Tool, FieldOwner {
     this.place();
   }
 
-  /** The topmost object of `type` at `p` that is not locked, within `reach` canvas units. */
+  /** The topmost object of `type` at `p` that is neither locked nor behind a frame there, within `reach`
+   * canvas units. */
   protected topmost<K extends BoardObject["type"]>(type: K, p: Point, reach: number): Extract<BoardObject, { type: K }> | null {
-    const objects = this.ctx.board.objects;
-    const groups = new Groups(objects);
+    const objects = uncovered(this.ctx.board.objects, p.x, p.y);
+    const groups = new Groups(this.ctx.board.objects);
     for (let i = objects.length - 1; i >= 0; i--) {
       const o = objects[i];
       if (o.type === type && !groups.locked(o.id) && hits(o, p.x, p.y, reach, this.ctx.measure)) return o as Extract<BoardObject, { type: K }>;

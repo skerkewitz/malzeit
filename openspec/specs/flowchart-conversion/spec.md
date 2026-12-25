@@ -51,7 +51,8 @@ elbow that turns where the arrow did. An invisible one SHALL be left out.
 - **THEN** the connector's end sticks to the edge of the frame
 
 ### Requirement: Colours of the source
-Colours, line widths and dashes from `style`, `classDef` and `linkStyle` SHALL be taken over exactly, widths at the scale the diagram is shown at. A box's
+Colours and line widths from `style`, `classDef` and `linkStyle` SHALL be taken over exactly, widths at the scale the diagram is shown at. Dashes
+set there SHALL become solid, dashed or dotted, whichever is nearest, without a message. A box's
 line and text SHALL each keep their own colour; a text without one SHALL be dark, or white on a dark fill. An arrow
 SHALL have the colour of its line for both. What the source gives no colour SHALL have that of the diagram's look.
 
@@ -67,13 +68,22 @@ SHALL have the colour of its line for both. What the source gives no colour SHAL
 - **WHEN** the user converts a flowchart in the look Board with two boxes, one with the line `style B fill:#ffd8a8`
 - **THEN** both shapes have the look's blue outline, the first its light blue fill and the second the fill #ffd8a8
 
+#### Scenario: Dashes from styles
+- **WHEN** the user converts a flowchart with a `style` with the dashes 8 4 and a `linkStyle` with the dashes 2 2
+- **THEN** the shape's outline is dashed and the connector dotted, and no message appears
+
 ### Requirement: Labels are text
 Labels SHALL become text and never part of the page: a line break stays one, other HTML tags go, and characters
-written as entities are those characters. A label Mermaid reads as Markdown SHALL be Markdown.
+written as entities are those characters, for every name and number Mermaid draws as a sign. A name it does not know stays as
+written. A label Mermaid reads as Markdown SHALL be Markdown, in which a sign written as an entity is never a mark.
 
 #### Scenario: HTML in a label
 - **WHEN** the user converts a flowchart with the label "one<br>&lt;img src=x&gt; <b>two</b>"
 - **THEN** the shape's text is "one", a new line and "<img src=x> two", and nothing was requested or run
+
+#### Scenario: Signs in a label
+- **WHEN** the user converts a flowchart with a box "x #copy; y", an arrow "a &mdash; b" and a box "#nope; #8594;"
+- **THEN** the texts are "x © y", "a — b" and "#nope; →"
 
 ### Requirement: Say what is different
 When the shapes do not show everything as the diagram did, one message SHALL say what: how many boxes took the

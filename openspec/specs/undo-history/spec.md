@@ -206,7 +206,7 @@ snapping to objects SHALL be none; the grid is the board's (see `layout`).
 
 ### Requirement: Ticks in the history
 Ticking or unticking a box SHALL be one change. Undoing or redoing it SHALL change only that box
-in the text the object has then, and SHALL do nothing when the box's line is no longer there.
+in the text the object has then, of a connector in the one of its texts the box is in, and SHALL do nothing when the box's line is no longer there.
 
 #### Scenario: Undo a tick
 - **WHEN** the user ticks a box and presses Ctrl+Z
@@ -220,6 +220,10 @@ in the text the object has then, and SHALL do nothing when the box's line is no 
 - **WHEN** Anna ticks "slides", Stefan then ticks "room" in the same note, and Anna undoes
 - **THEN** "slides" is empty and "room" stays ticked on both boards
 
+#### Scenario: Undo a tick on an arrow
+- **WHEN** the user ticks a box in the text at the start of an arrow and one in the text on its line, and presses Ctrl+Z
+- **THEN** the box on the line is empty again, and the one at the start stays ticked
+
 ### Requirement: Mind map edits in the history
 In the mind map editor, each action SHALL be one change that can be undone: adding a node together
 with naming it, renaming, removing, moving, ordering and reshaping a node. In the inspector, each
@@ -232,7 +236,7 @@ and redo SHALL work while the mind map editor is open and SHALL NOT close it.
 - **THEN** the node is gone in one step and the mind map editor is still open
 
 #### Scenario: A node taken back
-- **WHEN** the user moves a rectangle, opens a mind map, presses Tab, types "oops", presses Escape and undoes
+- **WHEN** the user moves a rectangle, opens a mind map, presses Tab, presses Escape without typing and undoes
 - **THEN** the mind map is unchanged and the rectangle is back in its old place
 
 #### Scenario: Undo a colour
@@ -249,11 +253,11 @@ other texts as they are.
 - **THEN** the arrow still shows "1" at its start and has no text on its line
 
 ### Requirement: One change for a connected object
-Adding an object and the connector to it, by a click on a dot or from the menu at an arrow's end (see
+Adding an object and the connector to it, by a click on a connect dot or from the menu at an arrow's end (see
 `connect-from-dots`), SHALL be one change. The text written in it afterwards SHALL be a change of its own.
 
 #### Scenario: Undo a connected copy
-- **WHEN** the user clicks a dot of a rectangle, types "Two", presses Escape and then Ctrl+Z twice
+- **WHEN** the user clicks a connect dot of a rectangle, types "Two", presses Escape and then Ctrl+Z twice
 - **THEN** the first Ctrl+Z empties the copy, and the second takes away the copy and its connector together
 
 ### Requirement: Palette changes in the history
@@ -291,3 +295,11 @@ Undoing one of the two SHALL leave the other.
 #### Scenario: Undo what was written when pasted text arrived
 - **WHEN** the user pastes "two words", writes a note while the text arrives, finishes the note and undoes
 - **THEN** the note is gone and the text stays, and undoing once more takes the text away
+
+### Requirement: A run of arrow keys is one change
+One run of arrow keys (see "A run of arrow keys" in `move-and-resize`) SHALL be one change, with the ends that follow and the frames the objects
+went into.
+
+#### Scenario: Undo a run of arrow keys
+- **WHEN** the user presses the right arrow key five times and the down arrow key once, and at once Ctrl+Z
+- **THEN** the selection is back where it was, and Ctrl+Y moves it there again

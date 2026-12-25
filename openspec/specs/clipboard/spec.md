@@ -40,15 +40,14 @@ objects that were not copied SHALL be dropped in the copy.
 
 ### Requirement: Paste text from other programs
 Plain text pasted from another program SHALL become a Mermaid diagram when Mermaid reads it as
-a diagram, centred under the pointer when the pointer is over the canvas, otherwise in the
-middle of the canvas. Other text SHALL become a text object in the selected colour and size,
-with its top left corner under the pointer when the pointer is over the canvas, otherwise in
-the middle of the canvas. The new object SHALL be selected, unless the user went on meanwhile (see
+a diagram, and other text a text object in the selected colour and size. Both SHALL be placed as
+pasted objects are: centred under the pointer when the pointer is over the canvas, otherwise in the
+middle of the canvas. The new object SHALL be selected, unless the user went on meanwhile (see
 "What is ready late").
 
 #### Scenario: Paste a word
 - **WHEN** the clipboard holds the text "deadline" copied from another program and the user presses Ctrl+V over the canvas
-- **THEN** a text "deadline" appears at the pointer
+- **THEN** a text "deadline" appears centred under the pointer
 
 #### Scenario: Paste Mermaid from a wiki
 - **WHEN** the clipboard holds "graph TD" and "A --> B" on two lines, copied from another program, and the user presses Ctrl+V over the canvas
@@ -56,11 +55,19 @@ the middle of the canvas. The new object SHALL be selected, unless the user went
 
 #### Scenario: Text that only starts like Mermaid
 - **WHEN** the clipboard holds "graph paper is cheaper" and the user presses Ctrl+V over the canvas
-- **THEN** a text "graph paper is cheaper" appears at the pointer
+- **THEN** a text "graph paper is cheaper" appears centred under the pointer
+
+#### Scenario: The same words from the board and from a mail
+- **WHEN** the user pastes two lines of a mail, copies the new text on the board and pastes again with the pointer in the same place
+- **THEN** both texts have their middle under the pointer
+
+#### Scenario: Paste with the pointer off the board
+- **WHEN** the clipboard holds the text "deadline" and the user presses Ctrl+V with the pointer over the toolbar
+- **THEN** the text's middle is in the middle of the canvas
 
 ### Requirement: Readable outside malzeit
 Copied objects pasted into another program SHALL arrive as the texts of the copied texts, notes,
-shapes and connectors and the sources of the copied Mermaid diagrams, one per line, those of a
+shapes and connectors, the names of the copied frames and the sources of the copied Mermaid diagrams, one per line, those of a
 connector from its start to its end, without any data that
 only malzeit reads. Shapes and connectors without text, strokes and images SHALL add no line.
 
@@ -83,6 +90,10 @@ only malzeit reads. Shapes and connectors without text, strokes and images SHALL
 #### Scenario: Copy a labelled arrow into a chat
 - **WHEN** the user copies an arrow with "1" at its start, "reads" on its line and "n" at its end, and pastes into a plain text editor
 - **THEN** the editor shows "1", "reads" and "n" on three lines
+
+#### Scenario: Copy a frame into a chat
+- **WHEN** the user copies a frame named "Login" that holds a note "one" and pastes into a plain text editor
+- **THEN** the editor shows "Login" and "one" on two lines
 
 ### Requirement: Paste while writing
 While a text or note is open for writing, pasting SHALL insert the clipboard's text into it and

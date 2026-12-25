@@ -78,6 +78,13 @@ describe("tidy", () => {
     applyOp(objects, op!);
     expect(objects[0]).toMatchObject({ type: "connector", end: { id: "note" } });
   });
+
+  it("finds the head at the end of a line as it was drawn, wherever the function puts that end", () => {
+    const objects: BoardObject[] = [stroke("shaft", [[100, 800], [390, 800]]), stroke("tip", [[345, 780], [373, 800], [345, 822]])];
+    const { op } = tidy(objects, new Set(["shaft", "tip"]), 1, DEFAULT_RECOGNITION, (l) => ({ ...l, x2: 402 }));
+    applyOp(objects, op!);
+    expect(objects).toMatchObject([{ type: "connector", endHead: "arrow", x2: 402 }]);
+  });
 });
 
 describe("tidy, lines with corners", () => {

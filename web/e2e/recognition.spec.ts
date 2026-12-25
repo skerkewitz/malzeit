@@ -1,6 +1,7 @@
 // Live shape recognition: the switch, which strokes become which shape, arrows from two
 // strokes, sticking ends and undo (shape-recognition spec).
 import { expect, test, type Board, type BoardObject, kindOf } from "./fixtures";
+import { openFile } from "./files";
 
 /** Corner points with a little wobble between them, as a mouse draws them. */
 function wobbly(corners: [number, number][], seed = 1): [number, number][] {
@@ -190,6 +191,17 @@ test.describe("strokes become shapes", () => {
     expect(arrow.via).toHaveLength(1);
   });
 
+  test("Stop short of a box: both ends of the line go onto the points and stick", async ({ board }) => {
+    for (const x of [200, 600]) {
+      await board.press("r");
+      await board.drag([[x, 300], [x + 100, 400]]);
+    }
+    await board.press("p");
+    await board.drag([[308, 353], [592, 347]], { steps: 10 });
+    const [a, b, line] = await board.objects();
+    expect(line).toMatchObject({ x1: 300, y1: 350, x2: 600, y2: 350, start: { id: a.id, fx: 1, fy: 0.5 }, end: { id: b.id, fx: 0, fy: 0.5 } });
+  });
+
   test("Arrow between two notes: the ends stick, and moving a note moves its end", async ({ board }) => {
     for (const x of [250, 750]) {
       await board.press("n");
@@ -290,6 +302,18 @@ test.describe("tidy up", () => {
     await expect(inspector(board).getByRole("button", { name: "Tidy up" })).toBeVisible();
   });
 
+  test("Strokes and a diagram selected: Tidy up shows with the looks, and leaves the diagram", async ({ board }) => {
+    const box = { id: "box", type: "stroke", points: wobbly(BOX).flat(), color: "#1e1e1e", width: 3 };
+    const diagram = { id: "m", type: "mermaid", x: 600, y: 300, w: 200, h: 100, source: "flowchart LR\n  A --> B" };
+    await openFile(board, "b.malzeit", JSON.stringify({ malzeit: 1, objects: [box, diagram] }));
+    await expect.poll(() => types(board)).toEqual(["stroke", "mermaid"]);
+    await board.press("v");
+    await board.press("Control+a");
+    await expect(inspector(board).getByRole("group", { name: "Look" })).toBeVisible();
+    await inspector(board).getByRole("button", { name: "Tidy up" }).click();
+    expect(await types(board)).toEqual(["rect", "mermaid"]);
+  });
+
   test("Tidy up a sketch: the box and circle become shapes, the word stays, all selected", async ({ board }) => {
     await sketch(board);
     await board.press("v");
@@ -299,6 +323,21 @@ test.describe("tidy up", () => {
     const objects = await board.objects();
     expect(objects.map(kindOf)).toEqual(["rect", "ellipse", "stroke"]);
     expect(await board.selection()).toEqual(objects.map((o) => o.id));
+  });
+
+  test("Tidy up a line to a box: its end goes onto the point and sticks", async ({ board }) => {
+    await board.press("r");
+    await board.drag([[600, 300], [700, 400]]);
+    await board.press("p");
+    await board.drag([[200, 353], [592, 347]], { steps: 10 });
+    await board.press("v");
+    await board.press("Control+a");
+    await inspector(board).getByRole("button", { name: "Tidy up" }).click();
+    await board.frame();
+    const [box, line] = await board.objects();
+    expect(kindOf(line)).toBe("line");
+    expect(line).toMatchObject({ x2: 600, y2: 350, end: { id: box.id, fx: 0, fy: 0.5 } });
+    expect(line).not.toHaveProperty("start");
   });
 
   test("Undo a tidy up: every stroke is back as drawn", async ({ board }) => {

@@ -392,6 +392,17 @@ test("A line on the grid: both ends are on crossings", async ({ board }) => {
   expect((await board.objects())[0]).toMatchObject({ x1: 200, y1: 220, x2: 400, y2: 340 });
 });
 
+test("A line with Shift: it starts on a crossing and is horizontal, and its end is off the grid", async ({ board, page }) => {
+  await board.press("g");
+  await board.press("l");
+  await page.keyboard.down("Shift");
+  await board.drag([[103, 98], [217, 105]]);
+  await page.keyboard.up("Shift");
+  const [line] = (await board.objects()) as unknown as { x1: number; y1: number; x2: number; y2: number }[];
+  expect(line).toMatchObject({ x1: 100, y1: 100, y2: 100 });
+  expect(Math.abs(line.x2 - 217)).toBeLessThan(1);
+});
+
 test("Export with the grid on: the image holds the rectangle alone", async ({ board, page }) => {
   await rect(board, 200, 200, 300, 260);
   await board.press("g");

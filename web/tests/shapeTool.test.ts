@@ -70,6 +70,28 @@ describe("ShapeTool", () => {
     expect(ctx.board.objects.map((o) => o.type)).toEqual(["connector"]);
   });
 
+  it("adds nothing for a click near a connection point, the centre or on a frame's name", () => {
+    const objects = [{ id: "f", type: "frame", x: 300, y: 100, w: 200, h: 200, name: "Frame" } as const, box("a", 0, 0)];
+    for (const kind of ["line", "arrow"] as const) {
+      for (const [x, y] of [[90, 50], [57, 57], [108, 50], [315, 88]] as const) {
+        const ctx = fakeToolContext([...objects]);
+        drag(new ShapeTool(ctx, kind), [{ x, y }]);
+        drag(new ShapeTool(ctx, kind), [{ x, y }, { x: x + 2, y }]);
+        expect(ctx.ids(), `${kind} at ${x}, ${y}`).toEqual(["f", "a"]);
+      }
+    }
+  });
+
+  it("measures a drag from the press and not from the point its start went to", () => {
+    const ctx = fakeToolContext([box("a", 0, 0)]);
+    // 13 pixels from the press, though only 2 from the connection point.
+    drag(new ShapeTool(ctx, "arrow"), [{ x: 89, y: 50 }, { x: 102, y: 50 }], { ctrlKey: true });
+    expect(ctx.ids()).toHaveLength(2);
+    // Both ends go onto one point: there is no line to see.
+    drag(new ShapeTool(ctx, "arrow"), [{ x: 89, y: 50 }, { x: 105, y: 50 }]);
+    expect(ctx.ids()).toHaveLength(2);
+  });
+
   it("sticks the ends of an arrow to what they are drawn on, and highlights the target", () => {
     const ctx = fakeToolContext([box("a", 0, 0), box("b", 300, 0)]);
     const arrow = new ShapeTool(ctx, "arrow");

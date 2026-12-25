@@ -5,7 +5,7 @@
 // browser keeps, the address. Plain TypeScript.
 import { newBoard, type BoardEntry, type Engine, type Picture, type View } from "../engine";
 import { HttpRoomPictures, pictureBytes, ROOM_PICTURES } from "./pictures";
-import { createRoom, CreateError, loadName, NO_FREE_ROOM, roomIdFromPath, roomLinks, roomPath, roomShortLink } from "./requests";
+import { createRoom, CreateError, loadName, roomIdFromPath, roomLinks, roomPath, roomShortLink } from "./requests";
 import { newClientId, RoomSession, type Person } from "./session";
 import { SendError, type Transport } from "./transport";
 
@@ -42,6 +42,8 @@ interface KeptBoard {
 /** Writes one board to the browser's storage (BoardKeeper in ui/storage.ts). */
 export interface Keeper {
   changed(): void;
+  /** Only the board's name, or whether it has unsaved changes, changed. */
+  detailsChanged(): void;
   viewChanged(): void;
   flush(): void;
   claim(): void;
@@ -81,8 +83,21 @@ export interface RoomPage {
 }
 
 const ROOM_FULL = "This room has no space for more pictures.";
-/** Rooms spec, "A server without a free room". */
-const NO_ROOM = "The server has no free room: every room it can hold is in use. The board was not shared.";
+/** Why the server makes no room, by its reason (rooms spec, "A server without a free room"). */
+const NO_ROOM: Readonly<Record<string, string>> = {
+  "rooms-in-use": "The server has no free room: every room it can hold is in use. The board was not shared.",
+  "rooms-waiting": "The server has no free room right now: too many new rooms are waiting to be joined. The board was not shared. Try again in a minute.",
+};
+const FULL_BOARD = "The board in this room is full, so your last change was taken back.";
+const TOO_LARGE = "Your last change is too large to send to the room, so it was taken back.";
+/** Why a change was taken back, by the server's reason (shared-board spec, "A change the room
+ * refuses"). */
+const REFUSED: Readonly<Record<string, string>> = {
+  "too-many-objects": FULL_BOARD,
+  "board-too-large": FULL_BOARD,
+  "too-many-patches": TOO_LARGE,
+  "request-too-large": TOO_LARGE,
+};
 
 function stateAt(phase: RoomPhase, id: string | null): RoomState {
   return { phase, id, people: [], you: null, following: null, links: [], shortLink: null, hasCopy: false };
@@ -90,7 +105,8 @@ function stateAt(phase: RoomPhase, id: string | null): RoomState {
 
 /** Why the board was not shared, for the user. */
 function whyNotShared(error: unknown): string {
-  if (error instanceof CreateError && error.status === NO_FREE_ROOM) return NO_ROOM;
+  const noRoom = error instanceof CreateError && NO_ROOM[error.reason ?? ""];
+  if (noRoom) return noRoom;
   // Rooms spec, "A board too large to share".
   if (error instanceof CreateError && error.status === 413) return "The board is too large to share.";
   if (error instanceof SendError && error.status === 413) return `${ROOM_FULL} The board was not shared.`;
@@ -302,12 +318,12 @@ export class RoomController {
           if (first && fit) page.engine().showAll();
           this.shortLinks = shortLinks;
           void this.askShortLink();
-          this.boardKeeper.changed();
+          // After a drop the engine says whether the board is another one.
+          if (first) this.boardKeeper.changed();
         },
         following: (following) => this.update({ following }),
         // Shared-board spec, "A change the room refuses".
-        refused: (status) =>
-          page.say(status === 413 ? "The board in this room is full, so your last change was taken back." : "The server did not take your last change, so it was taken back."),
+        refused: (reason) => page.say(REFUSED[reason ?? ""] ?? "The server did not take your last change, so it was taken back."),
         refusedPicture: (status) =>
           page.say(status === 413 ? `${ROOM_FULL} The image was taken back.` : "The server did not take the picture, so the image was taken back."),
       },

@@ -2,8 +2,9 @@
 // others with their work in progress and pointers (design of add-collaboration, "The room
 // module and the transport"). Plain TypeScript between the engine and the transport; the
 // engine knows nothing of rooms, the transport nothing of boards.
-import { applyPatches, checkedEntry, decodePoints, IndexedObjects, isObject, mended, patchedIds, readStored, storedObject, storedPatch, toBase64, type Area, type BoardEntry, type Engine, type Other, type Patch, type Progress, type Shown } from "../engine";
+import { applyPatches, checkedEntry, decodePoints, IndexedObjects, isObject, mended, patchedIds, readStored, storedObject, storedPatch, textIn, toBase64, type Area, type BoardEntry, type Engine, type Other, type Patch, type Progress, type Shown, type TextPlace } from "../engine";
 import type { RoomPictures } from "./pictures";
+import { sameBoard } from "./sameBoard";
 import { OUTDATED, SendError, type Incoming, type Outgoing, type Transport, type TransportState } from "./transport";
 
 /** How often work in progress and the pointer are sent at most, in milliseconds (design,
@@ -20,7 +21,7 @@ export interface RoomLimits {
 }
 
 /** The limits of a server started without options, used until a welcome names others. */
-export const DEFAULT_LIMITS: RoomLimits = { objects: 20_000, patches: 20_000 };
+export const DEFAULT_LIMITS: RoomLimits = { objects: 20_000, patches: 40_000 };
 
 const isLimit = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 1;
 
@@ -31,16 +32,20 @@ export function limitsOf(raw: unknown): RoomLimits {
   return { objects: isLimit(l.objects) ? l.objects : DEFAULT_LIMITS.objects, patches: isLimit(l.patches) ? l.patches : DEFAULT_LIMITS.patches };
 }
 
-/** Whether the server refuses `patches` on a board of `objects` for the limits: more patches,
- * or more objects after them (shared-board spec, "The browser checks a change against the
- * room's limits"). `objects` is left as it is. */
-export function exceedsLimits(objects: readonly BoardEntry[], patches: readonly Patch[], limits: RoomLimits): boolean {
-  if (patches.length > limits.patches) return true;
+/** The most characters of JSON of the work in progress that is sent, every SEND_INTERVAL: the others
+ * see what is larger, such as a whole large board being dragged, once it is done. */
+export const MAX_PROGRESS = 4 * 1024 * 1024;
+
+/** The server's reason to refuse `patches` on a board of `objects` for the limits, or null when
+ * it takes them: more patches, or more objects after them (shared-board spec, "The browser checks
+ * a change against the room's limits"). `objects` is left as it is. */
+export function exceedsLimits(objects: readonly BoardEntry[], patches: readonly Patch[], limits: RoomLimits): "too-many-patches" | "too-many-objects" | null {
+  if (patches.length > limits.patches) return "too-many-patches";
   // Without an add the board cannot grow.
-  if (!patches.some((p) => "add" in p)) return false;
+  if (!patches.some((p) => "add" in p)) return null;
   const after = [...objects];
   applyPatches(after, patches);
-  return after.length > limits.objects;
+  return after.length > limits.objects ? "too-many-objects" : null;
 }
 
 export interface Person {
@@ -62,8 +67,8 @@ export interface RoomListener {
   welcomed(first: boolean, shortLinks: boolean): void;
   /** The person the user follows, or null. */
   following(client: string | null): void;
-  /** The server refused a change of the user's; it is taken back. */
-  refused(status: number): void;
+  /** The server refused a change of the user's, for `reason` if it named one; it is taken back. */
+  refused(reason: string | null): void;
   /** The server refused the picture of an image the user added; the image is taken back. */
   refusedPicture(status: number): void;
 }
@@ -75,11 +80,13 @@ interface Pending {
   sent?: true;
 }
 
-/** The ids of the objects whose text in `now` is another than in `expected`. */
+/** The properties that hold a text with boxes to tick: all but a connector have only the first. */
+const TEXTS: readonly TextPlace[] = ["text", "startText", "endText"];
+
+/** The ids of the objects with a text in `now` that is another than in `expected`. */
 function othersTexts(expected: readonly BoardEntry[], now: readonly BoardEntry[]): string[] {
-  const text = (o: BoardEntry | undefined) => (o && "text" in o ? o.text : undefined);
   const before = new IndexedObjects(expected);
-  return now.filter((o) => text(o) !== text(before.get(o.id))).map((o) => o.id);
+  return now.filter((o) => TEXTS.some((place) => textIn(o, place) !== textIn(before.get(o.id), place))).map((o) => o.id);
 }
 
 const NO_PROGRESS: Progress = { objects: [], hidden: [] };
@@ -193,6 +200,9 @@ export class RoomSession {
   private lastProgress = JSON.stringify(NO_PROGRESS);
   private lastPresence = "";
   private boardDirty = false;
+  /** The server sent what is on the board already: a change of the user's it confirmed, a change that
+   * did nothing, or the same board with a new connection. */
+  private echoed = false;
   private othersDirty = false;
   private frame = 0;
   private readonly timer: ReturnType<typeof setInterval>;
@@ -261,11 +271,12 @@ export class RoomSession {
   // --- sending ----------------------------------------------------------------------------
 
   private ownChange(patches: Patch[]): void {
-    if (exceedsLimits(this.board(), patches, this.limits)) {
-      // The server would refuse it with 413: take it back without sending it.
+    const exceeds = exceedsLimits(this.board(), patches, this.limits);
+    if (exceeds) {
+      // The server would refuse it: take it back without sending it.
       this.boardDirty = true;
       this.schedule();
-      this.listener.refused(413);
+      this.listener.refused(exceeds);
       return;
     }
     const change = { id: `${this.client}-${++this.counter}`, patches };
@@ -341,7 +352,8 @@ export class RoomSession {
       messages.push({ type: "change", id: change.id, patches: change.patches.map(storedPatch) });
     }
     const { objects, hidden } = this.engine.progress();
-    const progress = JSON.stringify({ objects: objects.map(storedObject), hidden });
+    let progress = JSON.stringify({ objects: objects.map(storedObject), hidden });
+    if (progress.length > MAX_PROGRESS) progress = JSON.stringify(NO_PROGRESS);
     if (progress !== this.lastProgress) {
       messages.push({ type: "progress", ...(JSON.parse(progress) as object) });
       this.lastProgress = progress;
@@ -387,12 +399,14 @@ export class RoomSession {
           this.setState("outdated");
           return;
         }
+        // Without a change, only work in progress was refused: the user has lost nothing.
+        if (!sent.length) return;
         // Refused as wrong or too large: take the changes back.
         const refused = new Set(sent.map((c) => c.id));
         this.pending = this.pending.filter((c) => !refused.has(c.id));
         this.boardDirty = true;
         this.schedule();
-        this.listener.refused(status);
+        this.listener.refused(error instanceof SendError ? error.reason : null);
       },
     );
   }
@@ -483,6 +497,7 @@ export class RoomSession {
     if (!you) return;
     this.you = you;
     this.limits = limitsOf(m.limits);
+    const shown = this.board();
     // The board as it would be had nobody else changed it since the drop.
     const expected = [...this.confirmed];
     this.confirmed = objects;
@@ -508,6 +523,7 @@ export class RoomSession {
     this.lastPresence = this.lastProgress = "";
     for (const o of objects) if (o.type === "image") this.pictures.arrived(o.picture);
     if (first) this.engine.load(this.board());
+    else if (sameBoard(shown, this.board())) this.echoed = true;
     else this.boardDirty = true;
     this.othersDirty = true;
     this.schedule();
@@ -518,22 +534,29 @@ export class RoomSession {
 
   private change(m: Incoming): void {
     const patches = drawablePatches(this.confirmed, m.patches);
-    applyPatches(this.confirmed, patches);
+    const { applied } = applyPatches(this.confirmed, patches);
     for (const name of picturesOf(patches)) this.pictures.arrived(name);
     if (m.from === this.client) {
       const at = this.pending.findIndex((c) => c.id === m.id);
       if (at >= 0) this.pending.splice(at, 1);
+      if (at === 0) {
+        this.echoed = true;
+        this.schedule();
+        return;
+      }
     } else {
       // Their change replaces what they showed while making it.
       const other = this.others.get(String(m.from));
       if (other) for (const id of patchedIds(patches)) this.changedBy.set(id, other.name);
-      this.mendTicks(patches.flatMap((p) => ("set" in p && "text" in p.props ? [p.set] : [])));
+      this.mendTicks(patches.flatMap((p) => ("set" in p && TEXTS.some((place) => place in p.props) ? [p.set] : [])));
       if (other && (other.progress.objects.length || other.progress.hidden.length)) {
         other.progress = NO_PROGRESS;
         this.othersDirty = true;
       }
     }
-    this.boardDirty = true;
+    // Nothing applies of a change to an object that was deleted before it came.
+    if (applied.length) this.boardDirty = true;
+    else this.echoed = true;
     this.schedule();
   }
 
@@ -563,11 +586,12 @@ export class RoomSession {
 
   private toEngine(): void {
     this.frame = 0;
-    if (this.boardDirty) {
-      this.boardDirty = false;
+    if (this.boardDirty || this.echoed) {
+      const changed = this.boardDirty;
+      this.boardDirty = this.echoed = false;
       const changedBy = this.changedBy;
       this.changedBy = new Map();
-      this.engine.receive(this.board(), changedBy);
+      this.engine.receive(this.board(), changedBy, changed);
     }
     if (this.othersDirty) {
       this.othersDirty = false;

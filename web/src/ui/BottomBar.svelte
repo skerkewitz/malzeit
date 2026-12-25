@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The bottom left of the board: zoom out, the zoom that goes back to 100% on a click, zoom in
+  // The bottom left of the board, beside the button for Zen Mode: zoom out, the zoom that goes back to 100% on a click, zoom in
   // (navigation spec), undo and redo beside it (undo-history spec), the board's grid with its
   // size, and the switch for snapping to objects (layout spec).
   import type { Grid } from "../engine";
@@ -69,7 +69,7 @@
     </ChoiceMenu>
     <Button
       class="ui-icon-btn"
-      tip={{ label: "Snap to objects", detail: snapToObjects ? `On; hold ${keyLabel("Ctrl+").replace("+", "")} to place freely` : "Off" }}
+      tip={{ label: "Snap to objects", detail: snapToObjects ? `On; hold ${keyLabel("Ctrl")} to place freely` : "Off" }}
       icon="snap"
       aria-pressed={snapToObjects}
       onclick={() => onsnaptoobjects(!snapToObjects)}
@@ -80,7 +80,8 @@
 <style>
   .corner {
     position: absolute;
-    left: 12px;
+    /* Right of the button for Zen Mode (ZenButton.svelte). */
+    left: 54px;
     bottom: 12px;
     display: flex;
     gap: 8px;

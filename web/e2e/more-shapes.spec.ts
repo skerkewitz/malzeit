@@ -14,7 +14,7 @@ const SHAPES = [
   ["Notched flag", "flag"],
 ] as const;
 
-/** Draws all eight in two rows below the tool's row, 160 by 120, the double circle 120 by 120. */
+/** Draws all eight in two rows below the tool option bar, 160 by 120, the double circle 120 by 120. */
 async function drawAll(board: Board): Promise<void> {
   for (const [i, [name, kind]] of SHAPES.entries()) {
     const [x, y] = [40 + (i % 4) * 210, 280 + Math.floor(i / 4) * 180];

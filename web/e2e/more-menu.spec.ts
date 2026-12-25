@@ -86,7 +86,7 @@ test("Edit source in the menu: a diagram has Edit source and no Edit text, and i
   await board.press("Escape");
   await expect(editor).toBeHidden();
   await board.quickBar().getByRole("button", { name: "More", exact: true }).click();
-  expect(await lines(board)).toContain("Edit source");
+  expect(await lines(board)).toContain("Edit source Enter");
   expect((await lines(board)).join()).not.toContain("Edit text");
   await menu(board).getByRole("menuitem", { name: "Edit source" }).click();
   await expect(editor).toBeVisible();

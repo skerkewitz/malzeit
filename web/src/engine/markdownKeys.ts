@@ -3,6 +3,7 @@
 // code block").
 // `keyEdit` says what a key does to the text and its selection, without the DOM; `applyEdit`
 // makes that one step of the text field's own undo (ADR-6HVZZK1N).
+import { keyOf, type KeyPress, type KeysAt } from "./keys";
 import { fencedIn, tablesIn } from "./markdown";
 import { cellsIn } from "./markdownTable";
 import { splitLines } from "./text";
@@ -18,26 +19,12 @@ export interface TextEdit {
   selEnd: number;
 }
 
-interface KeyPress {
-  key: string;
-  ctrlKey: boolean;
-  metaKey: boolean;
-  altKey: boolean;
-  shiftKey: boolean;
-  isComposing: boolean;
-}
-
-/** The writing key `e` is, if any: Ctrl or Cmd with B or I, Enter without modifiers, or Tab with or
- * without Shift. */
-export function writingKey(e: KeyPress): WritingKey | null {
-  if (e.isComposing || e.altKey) return null;
-  if (e.key === "Tab" && !e.ctrlKey && !e.metaKey) return e.shiftKey ? "outdent" : "indent";
-  if (e.shiftKey) return null;
-  if (e.ctrlKey || e.metaKey) {
-    const key = e.key.toLowerCase();
-    return key === "b" ? "bold" : key === "i" ? "italic" : null;
-  }
-  return e.key === "Enter" ? "enter" : null;
+/** The writing key `e` is, if any (keys.ts): Shift with Enter or a letter is none. */
+export function writingKey(e: KeyPress & { isComposing: boolean }): WritingKey | null {
+  if (e.isComposing) return null;
+  const id = keyOf(e, "writing") as KeysAt<"writing"> | null;
+  if (!id || (e.shiftKey && id !== "outdent")) return null;
+  return id === "nextItem" ? "enter" : id;
 }
 
 /** What `key` does to `text` with `start` to `end` selected; null when it keeps its usual meaning. */

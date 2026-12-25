@@ -5,7 +5,7 @@
   // and fit and the corners of rectangles; the quick bar shows only the kind and the fill, as
   // menus, when only shapes are selected, and the corners when only rectangles are (quick-bar
   // spec, "Shapes in the quick bar", "Text colour in the quick bar", "Corners in the quick bar"). The quick bar shows the line
-  // colour as one button that opens the palette (`colorMenu`), right after the fill; the pen's row, which
+  // colour as one button that opens the palette (`colorMenu`), right after the fill; the pen's tool option bar, which
   // shares the bar layout, shows them side by side (quick-bar spec, "The line colour in the
   // quick bar").
   import type { Snippet } from "svelte";
@@ -26,6 +26,7 @@
   import TextSizeMenu from "./TextSizeMenu.svelte";
   import TextWidthControl from "./TextWidthControl.svelte";
   import { tooltip } from "./tooltip.svelte";
+  import { numberField } from "./typedField";
   import { ALIGNS, AS_OUTLINE, colorName, CORNERS, DASHES, ENDS, fills, FITS, FONTS, headIcon, KIND_GROUPS, kindIcon, KINDS, lineColors, nameOf, NO_FILL, noteFills, OUTLINES, ROUTE_CHOICES, routeIcon, shownSize, STARTS, SYSTEM_FONT, swatchLook, swatchOf, textColors } from "./styleLists";
   import WidthControl from "./WidthControl.svelte";
   import WidthMenu from "./WidthMenu.svelte";
@@ -35,6 +36,7 @@
     layout,
     colorMenu = false,
     heading,
+    first,
     onchange,
     onpreview,
   }: {
@@ -44,6 +46,8 @@
     colorMenu?: boolean;
     /** What stands above the panel's groups; the bar has none. */
     heading?: Snippet;
+    /** What stands between the heading and the groups. */
+    first?: Snippet;
     /** What the user picked. */
     onchange: (changes: StyleChanges) => void;
     /** Shows a style on the objects while the width control is dragged or the colour picker is open;
@@ -85,15 +89,16 @@
   /** The line colour follows the fill, in the shapes' group, when there is one. */
   let colorFirst = $derived(lineMenu && !!shape && choice.onlyShapes);
 
-  let kept = $derived(choice.keepRatio);
   /** Shapes and lines are selected together: one colour and width for both. */
-  let both = $derived(!!shape && choice.lines);
+  let both = $derived(!!shape && choice.lines && (choice.widths || !!connector));
   /** Only texts take the colour, so it stands with their other settings. */
   let ofTexts = $derived(choice.kind === "line" && !choice.widths);
   let strokes: GroupId = $derived(both ? "outline-and-line" : shape ? "outline" : "line");
   /** Where the texts that have no colour of their own get theirs from. */
   let following = $derived(both ? "As the outline or line" : shape ? "As the outline" : "As the line");
-  let size = $derived(shape?.text ? shape.text.size : (choice.texts?.size ?? null));
+  /** Beside the text colour of shapes, which leaves the other texts as they are, it says whose it means. */
+  let followingToo = $derived(shape?.textColor ? `Other texts ${following.toLowerCase()}` : following);
+  let size = $derived(shape ? shape.textSize : (choice.texts?.size ?? null));
   let format = $derived(!choice.markdown || choice.markdown.on === null ? null : choice.markdown.on ? "markdown" : "plain");
   let code = $derived(!choice.wrapCode || choice.wrapCode.on === null ? null : choice.wrapCode.on ? "wrap" : "cut");
 
@@ -113,7 +118,6 @@
       ...when(s.corners, (c): StyleRow[] => [{ group: "shape", label: "Corners", control: cornerField, says: `corners ${allCorners(c) ?? "mixed"}` }]),
       ...when(s.corners && eachCorner, (): StyleRow[] => [{ group: "shape", label: "", control: cornerFields }]),
     ]),
-    ...when(kept, (k): StyleRow[] => [{ group: shape ? "shape" : "size", label: "Size", control: proportions, ...(k.on && { says: "keeps proportions" }) }]),
     ...when(onNotes, (): StyleRow[] => [{ group: "fill", label: "Colour", control: panelColors }]),
     ...when(shape, (): StyleRow[] => [{ group: "fill", label: "Colour", control: fillColors }]),
     ...when(choice.kind === "line", (): StyleRow[] => [{ group: ofTexts ? "text" : strokes, label: "Colour", control: panelColors, brief: colorBrief, says: colorName(choice.color) }]),
@@ -128,8 +132,8 @@
       ...when(c.endExact, (e): StyleRow[] => [{ group: strokes, label: "", control: endPlaces, ...(e.on && { says: "end at its place" }) }]),
     ]),
     ...when(shape?.textColor, (t): StyleRow[] => [{ group: "text", label: "Colour", control: textColorsOfShapes, brief: textColorBrief, says: colorName(t.value) }]),
-    ...when(choice.texts && !ofTexts && !shape?.textColor, (): StyleRow[] => [{ group: "text", label: "Colour", control: follows, brief: followsBrief, says: following }]),
-    ...when(shape?.text ?? choice.texts, (): StyleRow[] => [{ group: "text", label: "Size", control: textSizes, brief: sizeBrief, says: `size ${shownSize(size) || "mixed"}` }]),
+    ...when(choice.kind === "line" && choice.texts && !ofTexts, (): StyleRow[] => [{ group: "text", label: shape?.textColor ? "" : "Colour", control: follows, brief: followsBrief, says: followingToo }]),
+    ...when(shape ?? choice.texts, (): StyleRow[] => [{ group: "text", label: "Size", control: textSizes, brief: sizeBrief, says: `size ${shownSize(size) || "mixed"}` }]),
     ...when(choice.font, (f): StyleRow[] => [{ group: "text", label: "Font", control: fonts, brief: fontBrief, says: f.value ? nameOf([...FONTS, SYSTEM_FONT], f.value) : "fonts mixed" }]),
     ...when(choice.textWidth, (t): StyleRow[] => [{ group: "text", label: "Width", control: textWidths, says: t.value === "auto" ? "no width" : `text width ${shownSize(t.value) || "mixed"}` }]),
     ...when(shape?.text, (t): StyleRow[] => [
@@ -153,33 +157,11 @@
   const LOSES_MEANING = "Other corners take the meaning away";
   const cornersTip = (label: string) => (shape?.cornersMean ? { label, detail: LOSES_MEANING } : undefined);
 
-  /** The radius typed into `field`, kept between 0 and MAX_RADIUS, or null for what is no number;
-   * a field left empty or wrong shows its value again. */
-  function typedRadius(field: HTMLInputElement, shown: number | null): number | null {
-    const value = field.value.trim() === "" ? NaN : Number(field.value);
-    if (!Number.isFinite(value)) {
-      field.value = shown === null ? "" : String(shown);
-      return null;
-    }
-    return Math.min(MAX_RADIUS, Math.max(0, Math.round(value * 10) / 10));
-  }
+  /** A typed radius, kept between 0 and MAX_RADIUS. */
+  const radiusOf = (typed: number) => Math.min(MAX_RADIUS, Math.max(0, Math.round(typed * 10) / 10));
 
-  function setAll(field: HTMLInputElement, shown: number | null): void {
-    const value = typedRadius(field, shown);
-    if (value !== null) onchange({ radius: value });
-  }
-
-  function setCorner(i: number, field: HTMLInputElement, shown: number | null): void {
-    const value = typedRadius(field, shown);
-    if (value !== null) onchange({ radius: [0, 1, 2, 3].map((j) => (j === i ? value : null)) });
-  }
-
-  /** Keys typed into a number field are the field's; Enter takes the number and gives the keys
-   * back to the board. */
-  function fieldKey(e: KeyboardEvent & { currentTarget: HTMLInputElement }): void {
-    e.stopPropagation();
-    if (e.key === "Enter") e.currentTarget.blur();
-  }
+  const setAll = (typed: number) => onchange({ radius: radiusOf(typed) });
+  const setCorner = (i: number, typed: number) => onchange({ radius: [0, 1, 2, 3].map((j) => (j === i ? radiusOf(typed) : null)) });
 </script>
 
 {#snippet colorSwatches()}
@@ -221,7 +203,7 @@
 {#snippet kindBrief()}<Icon name={kindIcon(shape!.kind)} size={15} />{/snippet}
 
 {#snippet cornerField()}
-  {const all = $derived(allCorners(shape!.corners!))}
+  {const all = $derived(shape?.corners ? allCorners(shape.corners) : null)}
   <div class="corners">
     <input
       class="ui-field"
@@ -233,15 +215,14 @@
       max={MAX_RADIUS}
       value={all ?? ""}
       placeholder={all === null ? "Mixed" : ""}
-      onchange={(e) => setAll(e.currentTarget, all)}
-      onkeydown={fieldKey}
+      {@attach numberField({ shown: () => String(all ?? ""), take: setAll })}
     />
     <Button class="ui-icon-btn ui-small" tip={{ label: "Each corner" }} icon="cornersEach" iconSize={15} aria-pressed={eachCorner} onclick={() => (eachCorner = !eachCorner)} />
   </div>
 {/snippet}
 
 {#snippet cornerFields()}
-  {const corners = $derived(shape!.corners!)}
+  {const corners = $derived(shape?.corners ?? [null, null, null, null])}
   <div class="each" role="group" aria-label="Each corner">
     {#each [0, 1, 3, 2] as i (i)}
       <input
@@ -254,18 +235,10 @@
         max={MAX_RADIUS}
         value={corners[i] ?? ""}
         placeholder={corners[i] === null ? "Mixed" : ""}
-        onchange={(e) => setCorner(i, e.currentTarget, corners[i])}
-        onkeydown={fieldKey}
+        {@attach numberField({ shown: () => String(corners[i] ?? ""), take: (radius) => setCorner(i, radius) })}
       />
     {/each}
   </div>
-{/snippet}
-
-{#snippet proportions()}
-  <label class="check" {@attach tooltip(() => ({ label: "Keep proportions", detail: "Width and height keep their ratio when resized" }))}>
-    <input type="checkbox" checked={kept!.on === true} indeterminate={kept!.on === null} onchange={(e) => onchange({ keepRatio: e.currentTarget.checked })} />
-    Keep proportions
-  </label>
 {/snippet}
 
 {#snippet fillColors()}
@@ -298,7 +271,7 @@
   </div>
 {/snippet}
 {#snippet textColorBrief()}{@render textLetter(shape!.textColor!.value === AS_OUTLINE.value ? choice.color : shape!.textColor!.value)}{/snippet}
-{#snippet follows()}<span class="follows">{following}</span>{/snippet}
+{#snippet follows()}<span class="follows">{followingToo}</span>{/snippet}
 {#snippet followsBrief()}{@render textLetter(choice.color)}{/snippet}
 {#snippet sizeBrief()}<span>{shownSize(size) || "Mixed"}</span>{/snippet}
 {#snippet aligns()}<ChoiceRow label="Text alignment" iconSize={15} items={ALIGNS} selected={shape!.text!.align} onpick={(textAlign) => onchange({ textAlign })} />{/snippet}
@@ -363,7 +336,7 @@
     {#if choice.font}<FontMenu value={choice.font.value} {onchange} {onpreview} />{/if}
   {/if}
 {:else if heading}
-  <StyleGroups {heading} {rows} />
+  <StyleGroups {heading} {rows} {...first && { first }} />
 {/if}
 
 <style>
@@ -388,18 +361,6 @@
 
   .each input {
     min-width: 0;
-  }
-
-  .check {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    cursor: pointer;
-  }
-
-  .check input {
-    margin: 0;
-    accent-color: var(--ui-accent);
   }
 
   .follows {

@@ -10,7 +10,7 @@ from typing import Any
 from tests import ROOT, TOOL
 from tests.server_cases import expand
 
-from board import Refused, apply_patches, in_order, locked_ids, prepare, steps_of, taking_back
+from board import Refused, apply_patches, in_order, left_after_undo, left_by_agent, locked_ids, prepare, steps_of, taking_back
 from objects import encode_points
 
 ROOMS = ROOT / "testdata" / "rooms" / "changes"
@@ -94,7 +94,20 @@ class PrepareTest(unittest.TestCase):
         del shape["h"]
         text = self.refused([], [{"add": shape}, {"add": note("n", color="teal")}])
         self.assertIn("0: h is missing", text)
-        self.assertIn("1: color has to be one of yellow, orange, pink, purple, blue, green, or #rrggbb", text)
+        self.assertIn("1: color has to be one of yellow, orange, pink, purple, blue, green, black, red, grey, or #rrggbb", text)
+
+    def test_colours_by_their_names_in_an_add_and_a_set(self):
+        grid = {"kind": "squares", "step": 40, "opacity": 0.2, "color": "red"}
+        board, names = changed([box("a")], [
+            {"add": box("b", color="purple", fill="yellow", textColor="red")}, {"set": "a", "props": {"textColor": "blue", "fill": "blue"}},
+            {"add": note("n", color="grey")}, {"add": {"id": "f", "type": "frame", "x": 0, "y": 0, "w": 9, "h": 9, "name": "", "grids": [grid]}},
+        ])
+        a, b = find(board, "a"), find(board, names["b"])
+        self.assertEqual((b["color"], b["fill"], b["textColor"]), ("#d0bfff", "#ffec99", "#e03131"))
+        self.assertEqual((a["textColor"], a["fill"]), ("#1971c2", "#a5d8ff"))
+        self.assertEqual(find(board, names["n"])["color"], "#868e96")
+        self.assertEqual(find(board, names["f"])["grids"], [{**grid, "color": "#e03131"}])
+        self.assertIn("textColor has to be one of black, red, blue", self.refused(board, [{"set": "a", "props": {"textColor": "teal"}}]))
 
     def test_a_misspelt_property(self):
         text = self.refused([box("a")], [{"set": "a", "props": {"colour": "red"}}])
@@ -268,6 +281,131 @@ class TakingBackTest(unittest.TestCase):
 
     def test_a_property_the_agent_added_goes_again(self):
         self.assertEqual(self.back([note("n")], [{"set": "n", "props": {"markdown": True}}]), ([note("n")], []))
+
+
+class Agent:
+    """An agent's changes on a board and taking them back, as room.py does both, with others at work between."""
+
+    def __init__(self, *board: dict[str, Any]):
+        self.board = list(board)
+        self.own: dict[str, Any] = {}
+        self.history: list[Any] = []
+
+    def change(self, *asked: dict[str, Any]) -> dict[str, str]:
+        after, names = changed(self.board, list(asked))
+        steps = steps_of(self.board, after)
+        self.history.append((steps, self.own))
+        self.own = left_by_agent(self.own, steps)
+        self.board = after
+        return names
+
+    def others(self, *patches: dict[str, Any]) -> None:
+        self.board = apply_patches(self.board, list(patches))
+
+    def undo(self) -> list[str]:
+        steps, earlier = self.history.pop()
+        patches, left = taking_back(self.board, steps, self.own)
+        self.board = apply_patches(self.board, patches)
+        self.own = left_after_undo(self.own, earlier, patches)
+        return left
+
+    def ids(self) -> list[str]:
+        return [o["id"] for o in self.board]
+
+
+def lane(name: str, **more: Any) -> dict[str, Any]:
+    return {"id": name, "type": "frame", "x": 0, "y": 0, "w": 900, "h": 900, "name": name, **more}
+
+
+def arrow(name: str, start: str, end: str, **more: Any) -> dict[str, Any]:
+    return {"id": name, "type": "connector", "start": {"id": start, "fx": 1, "fy": 0.5}, "end": {"id": end, "fx": 0, "fy": 0.5}, "x1": 100, "y1": 30, "x2": 300, "y2": 30, "color": "#1e1e1e", "width": 2, **more}
+
+
+class UndoOfWhatOthersTouchedTest(unittest.TestCase):
+    def test_what_somebody_else_changed_stays_and_the_rest_goes(self):
+        for props, told in (
+            ({"text": "Tea"}, "text"), ({"color": "#a5d8ff"}, "color"), ({"x": 50, "y": 0, "w": 200, "h": 200}, "x"), ({"w": 300}, "w"),
+            ({"locked": None, "groups": ["g"]}, "groups"), ({"frame": "his"}, "frame"), ({"text": "Tea", "font": "hand"}, "font, text"),
+        ):
+            with self.subTest(props=props):
+                agent = Agent(lane("his"))
+                ids = agent.change({"add": note("n", font="sans")}, {"add": box("b")})
+                agent.others({"set": ids["n"], "props": props})
+                kept = find(agent.board, ids["n"])
+                self.assertEqual(agent.undo(), ["%s: kept, as somebody else changed its %s" % (ids["n"], told)])
+                self.assertEqual(agent.board, [lane("his"), kept])
+
+    def test_what_was_set_back_or_only_arranged_goes(self):
+        agent = Agent()
+        n = agent.change({"add": note("n")})["n"]
+        agent.others({"set": n, "props": {"text": "Tea"}}, {"set": n, "props": {"text": "Lunch", "order": "a5"}})
+        self.assertEqual((agent.undo(), agent.board), ([], []))
+
+    def test_an_arrow_that_only_follows_goes(self):
+        # What a browser sends when somebody moves the first box out of the frame.
+        agent = Agent()
+        ids = agent.change({"add": lane("f")}, {"add": box("a", frame="f")}, {"add": box("b", x=300, frame="f")}, {"add": {"id": "l", "type": "connector", "start": "a", "end": "b", "frame": "f"}})
+        line = find(agent.board, ids["l"])
+        agent.others(
+            {"set": ids["a"], "props": {"x": 0, "y": 950, "w": 100, "h": 60, "frame": None}},
+            {"set": ids["l"], "props": {**{k: line[k] for k in ("x1", "x2", "y2", "start", "end")}, "y1": 980, "frame": None}},
+        )
+        self.assertEqual(agent.undo(), ["%s: kept, as somebody else changed its y, frame" % ids["a"]])
+        self.assertEqual(agent.ids(), [ids["a"]])
+
+    def test_an_arrow_whose_end_was_put_elsewhere_stays(self):
+        agent = Agent(box("his", x=600))
+        ids = agent.change({"add": box("a")}, {"add": box("b", x=300)}, {"add": {"id": "l", "type": "connector", "start": "a", "end": "b"}})
+        agent.others({"set": ids["l"], "props": {"end": {"id": "his", "fx": 0, "fy": 0.5}, "x2": 600}})
+        self.assertEqual(agent.undo(), ["%s: kept, as somebody else changed its end, x2" % ids["l"]])
+        self.assertEqual(agent.ids(), ["his", ids["l"]])
+
+    def test_what_a_connector_of_somebody_else_sticks_to_stays(self):
+        agent = Agent(box("his", x=300))
+        ids = agent.change({"add": box("a")}, {"add": box("b", y=300)}, {"add": {"type": "connector", "start": "b", "end": "a"}})
+        agent.others({"add": arrow("l", ids["a"], "his")})
+        self.assertEqual(agent.undo(), ["%s: kept, as somebody else stuck a connector to it" % ids["a"]])
+        self.assertEqual(agent.ids(), ["his", ids["a"], "l"])
+
+    def test_a_frame_that_somebody_else_put_something_into_stays(self):
+        agent = Agent(note("his"))
+        ids = agent.change({"add": lane("out")}, {"add": lane("in", frame="out", w=400)}, {"add": note("n", frame="in")})
+        agent.others({"set": "his", "props": {"frame": ids["in"]}})
+        self.assertEqual(agent.undo(), ["%s: kept, as somebody else put something into it" % ids["in"]])
+        self.assertEqual(agent.ids(), ["his", ids["in"]])
+
+    def test_what_the_agent_put_into_its_frame_does_not_keep_it(self):
+        agent = Agent(note("his"))
+        agent.change({"add": lane("f")}, {"set": "his", "props": {"frame": "f"}})
+        self.assertEqual((agent.undo(), agent.board), ([], [note("his")]))
+
+    def test_what_stays_of_a_frame_goes_to_the_frame_around(self):
+        agent = Agent(lane("his"))
+        ids = agent.change({"add": lane("f", frame="his", w=400)}, {"add": note("n", frame="f")})
+        agent.others({"set": ids["n"], "props": {"text": "Tea"}})
+        agent.undo()
+        self.assertEqual((agent.ids(), agent.board[1]["frame"]), (["his", ids["n"]], "his"))
+
+    def test_the_agents_own_later_changes_do_not_count(self):
+        agent = Agent()
+        n = agent.change({"add": note("n")})["n"]
+        agent.change({"set": n, "props": {"text": "Dinner", "x": 40}})
+        # Left as it was while it was locked, so the agent's text is still there afterwards.
+        agent.others({"set": n, "props": {"locked": True}})
+        self.assertEqual(agent.undo(), ["%s: locked since" % n])
+        agent.others({"set": n, "props": {"locked": None}})
+        self.assertEqual((agent.undo(), agent.board), ([], []))
+
+    def test_what_undo_puts_back_is_still_somebody_elses(self):
+        for later in ({"set": "n", "props": {"text": "Dinner"}}, {"remove": "n"}, {"set": "n", "props": {"x": 70}}):
+            with self.subTest(later=later):
+                agent = Agent()
+                n = agent.change({"add": note("n")})["n"]
+                agent.others({"set": n, "props": {"text": "Tea", "w": 300}})
+                agent.change({"remove": n} if "remove" in later else {**later, "set": n})
+                self.assertEqual(agent.undo(), [])
+                self.assertEqual(agent.undo(), ["%s: kept, as somebody else changed its w, text" % n])
+                self.assertEqual(agent.board, [note(n, text="Tea", w=300, font="sans")])
 
 
 class SkillTest(unittest.TestCase):

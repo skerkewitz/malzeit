@@ -5,7 +5,7 @@ import type { Writing } from "./connectorText";
 import { fitInto } from "./mermaid";
 import { definitionOf } from "./objects";
 import { pictureBox } from "./objects/image";
-import { DIAGRAM_ERROR, DIAGRAM_ERROR_TEXT, glyphTop, HALF_LEADING, PLACEHOLDER, type DiagramLook, type Paint, type Painter, type TextBlock, type TextRun } from "./painter";
+import { DIAGRAM_ERROR, DIAGRAM_ERROR_TEXT, glyphTop, HALF_LEADING, PLACEHOLDER, SHADOW, type DiagramLook, type Paint, type Painter, type TextBlock, type TextRun } from "./painter";
 import { tracePath, type Seg } from "./path";
 import { fontFor, type Measure } from "./text";
 import type { BoardObject, ImageObject, MermaidObject } from "./types";
@@ -123,8 +123,8 @@ class CanvasPainter implements Painter {
       ctx.clip("evenodd");
     }
     ctx.shadowColor = "rgba(0, 0, 0, 0.18)";
-    ctx.shadowBlur = 6 * scale;
-    ctx.shadowOffsetY = 2 * scale;
+    ctx.shadowBlur = 2 * SHADOW.blur * scale;
+    ctx.shadowOffsetY = SHADOW.down * scale;
     ctx.fillStyle = opaque(color);
     ctx.fillRect(x, y, w, h);
     ctx.restore();

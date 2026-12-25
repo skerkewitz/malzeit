@@ -2,7 +2,7 @@
 // Plain TypeScript; the Svelte UI uses it only through the Engine interface (ADR-6HK9Y68F).
 import { applyOp, Board, touchedIds, type Change, type Op, type Step } from "./board";
 import { align, alignable, type AlignCommand } from "./align";
-import { arrange, type ArrangeCommand } from "./arrange";
+import { arrange, framesLeftOut, type ArrangeCommand } from "./arrange";
 import { createArrivals } from "./arrivals";
 import { add, type FrameChanges, label, reframe, regrow, remove, replaceAll, reframed, restyle, restyledObject, styleAfter, type StyleChanges } from "./commands";
 import { connectorTexts, type ConnectorLabel } from "./connectorText";
@@ -12,7 +12,7 @@ import { createBoardDiagrams } from "./boardDiagrams";
 import { createBoardImages } from "./boardImages";
 import { takesTyping } from "./boardEvents";
 import { connected, ConnectedCheck } from "./connected";
-import { deriveConnectors, followUps, placeBoundEnds, STICK_REACH, targetAt, withEndOn } from "./connectors";
+import { deriveConnectors, followUps, placeBoundEnds } from "./connectors";
 import { EditSession } from "./editSession";
 import { flowchartOf, hasFlowchart, type LeftOut } from "./flowchartSource";
 import { deletedWith, innerFrames, isFrame, joins } from "./frames";
@@ -24,6 +24,7 @@ import { legendFor } from "./legend";
 import { forgetLayouts } from "./layoutCache";
 import { createLayers } from "./layers";
 import { keyOnTop } from "./order";
+import { place, placeOf, type Place, type PlaceField } from "./place";
 import { clampZoom, panBy, type ScreenPoint, toCanvas, toScreen, viewUnderFingers, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
 import { TITLE_HEIGHT } from "./objects/frame";
 import { besideOf } from "./beside";
@@ -35,20 +36,20 @@ import { Pictures, type EncodeReport, type PictureSettings } from "./picture";
 import { DEFAULT_RECOGNITION } from "./recognize";
 import { tidy } from "./tidy";
 import { DEFAULT_PEN, type PenSettings } from "./smoothing";
-import { Selection } from "./selection";
+import { Selection, type KeptSelection } from "./selection";
 import { noteLayout } from "./note";
 import { shapeTextLayout } from "./shapes";
 import { MIN_STROKE_TARGET, snapBoxes } from "./snap";
 import type { LayoutGrid } from "./layoutGrid";
-import { DEFAULT_STYLE, headsFor, newTextIn, type ConnectorStyle, type Style } from "./style";
+import { DEFAULT_STYLE, headsFor, newTextOn, type ConnectorStyle, type Style } from "./style";
 import { fontFor, type Measure } from "./text";
 import { blockHeight } from "./textLayout";
 import { EraserTool } from "./tools/eraser";
 import { FrameNamer } from "./tools/frameName";
 import { NoteTool } from "./tools/note";
 import { PenTool } from "./tools/pen";
-import { SelectTool } from "./tools/select";
-import { ShapeTool } from "./tools/shape";
+import { CLICK_DISTANCE, SelectTool } from "./tools/select";
+import { ShapeTool, stuckAsDrawn } from "./tools/shape";
 import { ConnectorWriter } from "./tools/connectorText";
 import { ShapeWriter } from "./tools/shapeText";
 import { TextTool } from "./tools/text";
@@ -60,9 +61,12 @@ import type { Patch } from "./patch";
 import { definitionOf } from "./objects";
 import type { PlacedText } from "./richText";
 import type { ConnectChoice } from "./tools/dots";
-import { shownHints, type ShownHint } from "./tools/keyHints";
+import { givingUp, shownHints, type KeyHint, type ShownHint } from "./tools/keyHints";
 import { heldBy, NONE_HELD, type Held, type Point, type Recognition, type TextTarget, type Tool, type ToolContext, type ToolName } from "./tools/tool";
 import type { BoardEntry, BoardObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, PaletteEntry, ShapeEntry, TextFont, TextPlace, View } from "./types";
+
+/** What the tools that make objects with text make. */
+const MAKES: Partial<Record<ToolName, BoardObject["type"]>> = { text: "text", note: "note", shape: "shape", line: "connector", arrow: "connector" };
 
 /** Whether `o` is opened for writing by Enter: a shape, a note, a text or a frame's name. */
 function holdsText(o: BoardObject): boolean {
@@ -73,8 +77,10 @@ export interface EngineState {
   tool: ToolName;
   color: string;
   width: number;
-  /** The size of new texts. */
+  /** The size of new texts, and of the text in new shapes and on new connectors. */
   textSize: number;
+  shapeTextSize: number;
+  connectorTextSize: number;
   /** The font of whatever is new and can hold text. */
   font: TextFont;
   /** The colour of new notes, and of the note that is open. */
@@ -210,7 +216,7 @@ export interface Engine {
   setSnapToObjects(on: boolean): void;
   /** Switches whether aligning leaves the object picked first in place (layout spec). */
   setKeepFirst(on: boolean): void;
-  /** Switches whether a tool stays active after it was used (tool-selection spec, "Keep the tool"). */
+  /** Switches whether a tool stays active after it was used (tool-selection spec, "Tool selection lock"). */
   setKeepTool(on: boolean): void;
   /** Changes the board's grid, as one change that can be undone (layout spec). */
   setGrid(changes: Partial<Grid>): void;
@@ -221,8 +227,8 @@ export interface Engine {
   setFrame(ids: string[], changes: FrameChanges): void;
   setTool(tool: ToolName): void;
   /** Gives the selected objects the style of `changes` as one change, and new objects too, as
-   * far as they start with it (drawing-style spec, "Style applies to the selection"). With `ids`
-   * it changes only those objects, and new ones keep their style. */
+   * far as they start with it (drawing-style spec, "What new objects take over"). With `ids`
+   * it changes those objects in place of the selected ones. */
   applyStyle(changes: StyleChanges, ids?: string[]): void;
   /** Keeps the style of the objects `ids` for pasting it onto others, for as long as the page is
    * open; false when they have none in common, and then the one kept stays (copy-style spec). */
@@ -245,11 +251,18 @@ export interface Engine {
   resetZoom(): void;
   /** Whether the board is only looked at: every press on it moves the view, and the keys and pasting
    * change nothing (page-layout spec, "The viewing page does not change the board"). Turning it on ends what
-   * is being drawn or written and selects nothing. The commands of this interface work as before. */
-  setViewOnly(on: boolean): void;
+   * is being drawn or written and selects nothing. The commands of this interface work as before. With
+   * `openLinks`, Ctrl+click opens a link (formatted-text spec, "Opening a link in Zen Mode"). */
+  setViewOnly(on: boolean, openLinks?: boolean): void;
   /** The box around the objects `ids` that are on the board, in screen pixels from the
    * canvas's top left corner; null when none is. Read-only, for controls placed beside them. */
   boxOf(ids: string[]): Area | null;
+  /** Where the objects `ids` are and how large, as they show now, also while somebody drags them; null when
+   * none is on the board (inspector spec, "Position and size"). */
+  placeOf(ids: string[]): Place | null;
+  /** Moves or scales the objects `ids` as a whole, as a drag does, so that `field` of their place becomes
+   * `value`, as one change; ends cropping first. */
+  setPlace(ids: string[], field: PlaceField, value: number): void;
   /** What the objects `ids` are, as EngineState says it of the selection. */
   describe(ids: string[]): Pick<EngineState, "selection" | "diagram" | "image" | "frame">;
   /** The formatted text of the object `id` in its place, in canvas units; null while its text
@@ -381,8 +394,9 @@ export interface Engine {
    * field or source edit of an object that is gone closes (shared-board spec). The history
    * stays. The engine keeps the objects: the caller must not change them afterwards.
    * `changedBy` names, by object id, the people whose changes in it touched the object; an
-   * open field whose text someone changed says who. */
-  receive(objects: BoardEntry[], changedBy?: ReadonlyMap<string, string>): void;
+   * open field whose text someone changed says who. `changed` is false when the
+   * board is the one the user has already, such as after the server confirmed a change of theirs. */
+  receive(objects: BoardEntry[], changedBy?: ReadonlyMap<string, string>, changed?: boolean): void;
   /** What the user shows in place of the shared board right now: the object being drawn,
    * dragged or written in a diagram's source, and the objects being erased. Texts and notes
    * being written are left out until they are finished. */
@@ -471,8 +485,22 @@ type Gesture =
   | { kind: "none" }
   /** `x` and `y`: where its pointer is, in screen pixels. */
   | { kind: "tool"; pointerId: number; x: number; y: number }
-  | { kind: "pan"; pointerId: number; lastX: number; lastY: number }
+  /** `link`: the link its press opens if it stays a click, and where that was. */
+  | { kind: "pan"; pointerId: number; lastX: number; lastY: number; link?: { href: string; at: ScreenPoint } | undefined }
   | FingerGesture;
+
+/** What Escape goes back to when it gives up a drag. */
+interface Press {
+  /** Where the pointer went down, in screen pixels, and whether it `moved` past a click since. */
+  at: ScreenPoint;
+  moved: boolean;
+  /** The selection before the press, or null when what the press did to it stays. */
+  selection: KeptSelection | null;
+  /** The objects that work in progress besides the drag shows changed: cropping, or the edit of a source. */
+  live: readonly BoardObject[];
+  /** The view before the user moved it during the drag, or null while they have not. */
+  view: View | null;
+}
 
 /** One or two fingers on the canvas, which move the view (ADR-6J0Z7ER7). */
 interface FingerGesture {
@@ -517,8 +545,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   const changeListeners = new Set<(patches: Patch[]) => void>();
   const userViewListeners = new Set<() => void>();
   let gesture: Gesture = { kind: "none" };
+  let press: Press = { at: [0, 0], moved: false, selection: null, live: [], view: null };
   /** Whether the board is only looked at (setViewOnly). */
   let viewOnly = false;
+  /** Whether Ctrl+click opens links while it is. */
+  let linksOpen = false;
   /** Whether the last press on the canvas was a finger's; a double click does not say what made it. */
   let byFinger = false;
   /** Where the pointer is over the canvas, in screen pixels, or null when it is elsewhere. */
@@ -594,7 +625,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     sceneChanged() {
       sceneChanged();
-      // The dots around what is written in move with it, and are on the live layer.
+      // The connect dots around what is written in move with it, and are on the live layer.
       liveChanged();
     },
     previewChanged() {
@@ -610,9 +641,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       liveChanged();
       emitState();
     },
-    openForWriting(type, p) {
+    openForWriting(type, id) {
       const writer = type === "text" ? textTool : noteTool;
-      writer.open(p);
+      writer.openObject(id);
       return writer;
     },
     openShapeText(id) {
@@ -642,10 +673,16 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       if (keepTool || toolName === "select") return;
       setTool("select");
       if (id === null) return;
-      selection.clear();
       // A text that was emptied is gone.
-      if (objectById(id)) selection.pick(new Set([id]));
-      context.selectionChanged();
+      if (objectById(id)) selectOnly(id);
+    },
+    written(id) {
+      if (!(tool instanceof SelectTool)) context.used(id);
+      else if (objectById(id)) selectOnly(id);
+    },
+    writtenUntil(p) {
+      context.used(null);
+      if (tool instanceof SelectTool) tool.pick(p);
     },
     openDiagramEditor(id, at) {
       const [x, y] = at ? toScreen(view, at.x, at.y) : [0, 0];
@@ -654,8 +691,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     openLink(href) {
       window.open(href, "_blank", "noopener,noreferrer");
     },
-    tick(id, line) {
-      const patches = board.tick(id, line);
+    tick(id, line, place) {
+      const patches = board.tick(id, line, place);
       if (patches.length === 0) return;
       changed(patches);
       boardChanged();
@@ -677,12 +714,19 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       return images.look(o);
     },
   };
+
+  function selectOnly(id: string): void {
+    selection.clear();
+    selection.pick(new Set([id]));
+    context.selectionChanged();
+  }
+
   const shapeWriter = new ShapeWriter(context);
   const connectorWriter = new ConnectorWriter(context);
   const frameNamer = new FrameNamer(context);
   const textTool = new TextTool(context);
   const noteTool = new NoteTool(context);
-  const tools: Record<ToolName, Tool> = {
+  const tools: Record<ToolName, Tool> & { select: SelectTool } = {
     select: new SelectTool(context, false),
     lasso: new SelectTool(context, true),
     pen: new PenTool(context),
@@ -697,20 +741,28 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   let toolName: ToolName = "pen";
   let tool: Tool = tools.pen;
 
+  /** Line and Arrow are one connector tool: each choice sets the heads of new connectors (shape-tools
+   * spec, "Choose Line or Arrow") and is kept, as the shape tool keeps its kind. False for another tool. */
+  function chooseConnector(name: ToolName): boolean {
+    if (name !== "line" && name !== "arrow") return false;
+    style = { ...style, connectorKind: name, connector: { ...style.connector, ...headsFor(name) } };
+    return true;
+  }
+
   function setTool(name: ToolName): void {
-    if (!(name in tools) || name === toolName) return;
-    if (gesture.kind === "tool") return;
+    if (!(name in tools) || gesture.kind === "tool") return;
+    if (name === toolName) {
+      // Choosing Line or Arrow again sets its heads again.
+      if (chooseConnector(name)) emitState();
+      return;
+    }
     tool.finish?.();
     tool.leave?.();
     context.targetHovered(null);
     toolName = name;
     offeredArrow = null;
     tool = tools[name];
-    // Line and Arrow are one connector tool; the choice sets the heads of new connectors and
-    // is kept, as the shape tool keeps its kind.
-    if ((name === "line" || name === "arrow") && name !== style.connectorKind) {
-      style = { ...style, connectorKind: name, connector: { ...style.connector, ...headsFor(name) } };
-    }
+    chooseConnector(name);
     tool.altChanged?.(keyboard.alt());
     if (name !== "select" && name !== "lasso") clearSelection();
     hoverAgain();
@@ -720,6 +772,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   /** Applies and records `op`, as one step. */
   function commit(op: Op): void {
+    // What the arrow keys moved so far is a step before this one.
+    if (tool instanceof SelectTool) tool.endNudge();
     applyOp(board.objects, op);
     recordWithFollowUps(op);
   }
@@ -751,27 +805,46 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     tool.move([{ x, y }], { shiftKey: held.shift, ctrlKey: held.ctrl, metaKey: false });
   }
 
+  /** The keys that change what is going on now. A press that has not moved is not a drag yet: a click would
+   * only make the line flash. */
+  function keyHints(): readonly KeyHint[] {
+    const own = tool.hints?.() ?? [];
+    if (viewOnly || !press.moved) return own;
+    if (gesture.kind === "pan") return givingUp(own.filter((hint) => hint.keys.includes("escape")));
+    return gesture.kind === "tool" && (tool.givesUp?.() ?? true) ? givingUp(own) : own;
+  }
+
   /** Tells which keys change what is going on now, when they are others than before. */
   function tellHints(): void {
-    const hints = shownHints(tool.hints?.() ?? [], held);
+    const hints = shownHints(keyHints(), held);
     const now = JSON.stringify(hints);
     if (now === toldHints) return;
     toldHints = now;
     for (const listener of hintListeners) listener(hints);
   }
 
+  /** The link that a click at `at` with the keys `keys` opens while the board is only looked at. */
+  function linkToOpen(at: ScreenPoint, keys: Held): string | null {
+    if (!viewOnly || !linksOpen || !keys.ctrl || keys.shift || keyboard.space()) return null;
+    const [x, y] = toCanvas(view, ...at);
+    return tools.select.linkAt({ x, y });
+  }
+
   function updateCursor(): void {
     tellHints();
     if (gesture.kind === "pan") canvas.style.cursor = "grabbing";
+    else if (gesture.kind === "none" && pointer && linkToOpen(pointer, held)) canvas.style.cursor = "pointer";
     else if ((keyboard.space() || viewOnly) && gesture.kind === "none") canvas.style.cursor = "grab";
     else canvas.style.cursor = tool.cursor;
   }
 
   function state(): EngineState {
-    const { color, width, noteColor, noteMarkdown, textMarkdown, fill, outline, shapeKind, connector, connectorKind, textSize, font } = style;
+    const { color, width, noteColor, noteMarkdown, textMarkdown, fill, outline, shapeKind, connector, connectorKind, textSize, shapeTextSize, connectorTextSize, font } = style;
     return {
       font,
       textSize,
+      shapeTextSize,
+      connectorTextSize,
       connectorKind,
       connector,
       tool: toolName,
@@ -889,7 +962,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   /** Lets the shapes grow that could not without the fonts (shapes.ts, grownHeight), as one step, once no
    * drag is in progress; one that is open in a field grows there. */
   function growNow(): void {
-    if (gesture.kind !== "none") {
+    if (dragging()) {
       setTimeout(growNow, 200);
       return;
     }
@@ -901,6 +974,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (patches.length === 0) return;
     ownChanges++;
     for (const listener of changeListeners) listener(patches);
+  }
+
+  /** Whether the user drags, or moves the selection with the arrow keys, which goes on until a pause. */
+  function dragging(): boolean {
+    return gesture.kind !== "none" || (tool instanceof SelectTool && tool.nudging());
   }
 
   /** Whether nothing holds objects changed on screen only: no drag, no open field, no source
@@ -983,13 +1061,16 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   function applyStyle(changes: StyleChanges, ids?: string[]): void {
     layers.showAs(null);
-    const forNotes = selection.size ? selectedObjects().every((o) => o.type === "note") : toolName === "note";
-    run(restyle(board.objects, ids ? new Set(ids) : selection, changes, measure));
-    if (ids) return;
-    const next = styleAfter(style, changes, forNotes);
-    // The Markdown switch and the font reach the open note also when new notes have them already: the
-    // note may be an older one without.
-    if (next === style && !(forNotes && (changes.markdown !== undefined || changes.font !== undefined))) return;
+    const wanted = ids ? new Set(ids) : selection;
+    const free = new Groups(board.objects).free(wanted);
+    const made = MAKES[toolName];
+    // What the pick is for: the objects that take it, or without any what the tool makes.
+    const of = new Set<BoardObject["type"]>(wanted.size ? board.objects.filter((o) => free.has(o.id)).map((o) => o.type) : made ? [made] : []);
+    run(restyle(board.objects, wanted, changes, measure));
+    const next = styleAfter(style, changes, of);
+    // The colour, the Markdown switch and the font reach the open note also when new notes have them
+    // already: the note may be another one.
+    if (next === style && !(of.has("note") && (changes.noteColor !== undefined || changes.markdown !== undefined || changes.font !== undefined))) return;
     style = next;
     tool.styleChanged?.(changes);
     emitState();
@@ -1025,7 +1106,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   function arrangeObjects(command: ArrangeCommand, ids?: string[]): void {
-    const op = arrange(command, board.objects, ids ? new Set(ids) : selection, measure);
+    if (gesture.kind !== "none") return;
+    const wanted = ids ? new Set(ids) : selection;
+    const op = arrange(command, board.objects, wanted, measure);
+    const notice = command === "group" ? framesLeftOut(board.objects, wanted, op !== null) : null;
+    if (notice) images.say(notice);
     if (!run(op) || !op || ids) return;
     // Grouping and locking take whole groups; the selection shows what they took.
     if (command === "group" || command === "lock") for (const id of touchedIds(op)) selection.add(id);
@@ -1095,16 +1180,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function tidyUp(): number {
     if (gesture.kind === "tool") return 0;
     tool.finish?.();
-    const reach = STICK_REACH / view.zoom;
-    const stick = (line: ConnectorObject): ConnectorObject => {
-      let out = line;
-      const start = targetAt(board.objects, line.x1, line.y1, reach, measure, editing);
-      const end = targetAt(board.objects, line.x2, line.y2, reach, measure, editing);
-      if (start) out = withEndOn(out, "start", start, measure);
-      if (end) out = withEndOn(out, "end", end, measure);
-      return out;
-    };
-    const { op, selection: next } = tidy(board.objects, new Groups(board.objects).free(selection), view.zoom, recognition.settings, stick, newTextIn(style));
+    const { op, selection: next } = tidy(board.objects, new Groups(board.objects).free(selection), view.zoom, recognition.settings, (line) => stuckAsDrawn(context, line), (type) => newTextOn(type, style));
     if (!op || op.kind !== "batch") return 0;
     commit(op);
     selection.clear();
@@ -1153,7 +1229,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   const arrivals = createArrivals({
     now: () => ({ tool: toolName, selection: [...selection], changes: ownChanges, viewOnly }),
     present: (id) => objectById(id) !== undefined,
-    dragging: () => gesture.kind !== "none",
+    dragging,
     occupied: () => !idle() || tool.begun?.() === true || takesTyping(document.activeElement),
     addSelected,
     addBeside: (added) => void run(add(board.objects, added)),
@@ -1382,6 +1458,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   // --- the view -----------------------------------------------------------------------
 
   function setView(next: View, byUser = false): void {
+    if (byUser && gesture.kind !== "none") press.view ??= view;
     view = next;
     sceneChanged();
     liveChanged();
@@ -1401,6 +1478,43 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     return { x, y };
   }
 
+  /** A drag starts at `at`, which Escape can give up. */
+  function pressedAt(at: ScreenPoint, before: KeptSelection | null = null): void {
+    press = { at, moved: false, selection: before, live: [], view: null };
+  }
+
+  /** Whether the pointer at `at` is past a click by now, which makes the press a drag. */
+  function noteMoved(at: ScreenPoint): void {
+    if (press.moved || Math.hypot(at[0] - press.at[0], at[1] - press.at[1]) < CLICK_DISTANCE) return;
+    press.moved = true;
+    tellHints();
+  }
+
+  /** Escape during a drag: the board, the selection and the view are as at the press, but for what others
+   * changed since, and nothing is recorded. What the press itself ended, such as writing, stays ended. The
+   * button may still be down; what it does until it comes up is ignored. In Zen Mode, which opens links, only the
+   * view can have changed; the viewing page takes no notice of the key. False without a drag. */
+  function giveUpDrag(): boolean {
+    if (gesture.kind === "none" || (viewOnly && !linksOpen)) return false;
+    const { kind } = gesture;
+    gesture = { kind: "none" };
+    if (kind === "tool") {
+      if (tool.giveUp) tool.giveUp();
+      else tool.cancel();
+      board.reset(idle() ? [] : press.live);
+      if (press.selection) selection.restore(press.selection);
+      boardChanged();
+    }
+    if (press.view) setView(press.view, true);
+    // The next press is the first of a double-click.
+    pressed = [null, null];
+    hoverAgain();
+    // As after every drag (onPointerUp).
+    liveChanged();
+    arrivals.dragEnded();
+    return true;
+  }
+
   /** Goes on from where the fingers and the view are now, after a finger came or went. */
   function fingersFromHere(fingers: FingerGesture): void {
     for (const finger of fingers.at.values()) finger.before = finger.now;
@@ -1409,7 +1523,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   /** A finger on the canvas; a third one, and one that comes while the mouse or a pen drags, does nothing. */
   function onFingerDown(e: PointerEvent): void {
-    if (gesture.kind === "none") gesture = { kind: "fingers", at: new Map(), from: view, shown: view };
+    if (gesture.kind === "none") {
+      gesture = { kind: "fingers", at: new Map(), from: view, shown: view };
+      pressedAt(screenPoint(e));
+    }
     if (gesture.kind !== "fingers" || gesture.at.size === 2) return;
     context.targetHovered(null);
     canvas.setPointerCapture(e.pointerId);
@@ -1458,7 +1575,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     canvas.setPointerCapture(e.pointerId);
     if (pan) {
       const [sx, sy] = screenPoint(e);
-      gesture = { kind: "pan", pointerId: e.pointerId, lastX: sx, lastY: sy };
+      const href = e.button === 0 ? linkToOpen([sx, sy], heldBy(e)) : null;
+      gesture = { kind: "pan", pointerId: e.pointerId, lastX: sx, lastY: sy, link: href === null ? undefined : { href, at: [sx, sy] } };
+      pressedAt([sx, sy]);
       updateCursor();
       return;
     }
@@ -1468,7 +1587,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     // It can differ from what the keys told, which may have gone to a field.
     held = heldBy(e);
     pressed = [pressed[1], tool];
+    // A press beside the menu at the end of a new connector adds and selects that, which stays.
+    const choosing = tool instanceof SelectTool && tool.connectingAt() !== null;
+    pressedAt([x, y], choosing ? null : selection.kept());
     tool.down(canvasPoint(e), e);
+    if (edit.id !== null || (tool instanceof SelectTool && tool.croppingId() !== null)) press.live = board.live().objects;
     updateCursor();
   }
 
@@ -1481,14 +1604,21 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (gesture.kind === "none" || gesture.kind === "fingers" || e.pointerId !== gesture.pointerId) return;
     if (gesture.kind === "pan") {
       const [sx, sy] = screenPoint(e);
+      if (gesture.link) {
+        // Not a click any more once it is this far from the press; the pan then starts from there.
+        if (Math.hypot(sx - gesture.link.at[0], sy - gesture.link.at[1]) < CLICK_DISTANCE) return;
+        gesture.link = undefined;
+      }
       const dx = sx - gesture.lastX;
       const dy = sy - gesture.lastY;
       gesture.lastX = sx;
       gesture.lastY = sy;
+      noteMoved([sx, sy]);
       setView(panBy(view, dx, dy), true);
       return;
     }
     [gesture.x, gesture.y] = screenPoint(e);
+    noteMoved([gesture.x, gesture.y]);
     // Coalesced events hold the positions the browser merged into this one event.
     const events = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [];
     tool.move((events.length ? events : [e]).map(canvasPoint), e);
@@ -1507,7 +1637,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       if (e.type === "pointercancel") tool.cancel();
       else tool.up(canvasPoint(e), e);
       settle();
-    }
+    } else if (ended.link && e.type === "pointerup") context.openLink(ended.link.href);
     hoverAgain();
     // A frame after every drag, also a pan that changed nothing at its end, so that controls
     // that step aside during a drag come back (onDrawn).
@@ -1533,12 +1663,27 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     return true;
   }
 
-  /** Opens the one selected shape, connector, note, text or frame's name for writing (selection spec, "Enter to write");
-   * false when there is none. */
-  function writeSelected(): false | void {
-    const selected = selectedObjects();
-    if (!(tool instanceof SelectTool) || selected.length !== 1 || !holdsText(selected[0]) || selected[0].locked) return false;
-    tool.writeText(selected[0].id);
+  /** Moves the selection for an arrow key, which ends cropping; false when nothing can move. */
+  function nudge(dx: number, dy: number): false | void {
+    if (!(tool instanceof SelectTool) || gesture.kind !== "none" || editing.size) return false;
+    endCrop();
+    if (!tool.nudge(dx, dy)) return false;
+  }
+
+  function endNudge(): void {
+    if (tool instanceof SelectTool) tool.endNudge();
+    if (!dragging()) arrivals.dragEnded();
+  }
+
+  /** Opens the one selected object as a double-click on it does: for writing, a diagram's editor, or cropping
+   * (selection spec, "Enter to write"); false when there is none that opens. */
+  function openSelected(): false | void {
+    const [only, ...others] = selectedObjects();
+    if (!(tool instanceof SelectTool) || !only || others.length || new Groups(board.objects).locked(only.id)) return false;
+    if (only.type === "mermaid") context.openDiagramEditor(only.id);
+    else if (only.type === "image") tool.crop(only.id);
+    else if (holdsText(only)) tool.writeText(only.id);
+    else return false;
   }
 
   /** Opens the arrow that words are offered for; false when there is none. */
@@ -1550,7 +1695,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   /** See Engine. */
-  function setViewOnly(on: boolean): void {
+  function setViewOnly(on: boolean, openLinks = false): void {
+    linksOpen = openLinks;
     if (on === viewOnly) return;
     if (on) {
       if (gesture.kind === "tool") {
@@ -1600,11 +1746,14 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       insertDiagram: () => void insertDiagram(),
       toggleGrid: () => setGrid({ on: !board.grid().on }),
       toggleKeepTool: () => setKeepTool(!keepTool),
-      writeSelected,
+      openSelected,
       offering: () => offeredArrow !== null,
       writeOffered,
       endOffer,
       endCrop,
+      nudge,
+      endNudge,
+      giveUpDrag,
     },
   });
 
@@ -1756,6 +1905,13 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       const title = objects.some((o) => isFrame(o) && o.y === box.y && !inner.has(o.id)) ? TITLE_HEIGHT : 0;
       return { x: (box.x - view.x) * view.zoom, y: (box.y - view.y) * view.zoom - title, w: box.w * view.zoom, h: box.h * view.zoom + title };
     },
+    placeOf: (ids) => placeOf(layers.current(), new Set(ids), measure),
+    setPlace(ids, field, value) {
+      endCrop();
+      // What the arrow keys moved can be in another frame by now, which the value counts from.
+      endNudge();
+      run(place(board.objects, new Set(ids), field, value, measure));
+    },
     describe(ids) {
       const wanted = new Set(ids);
       return summary(board.objects.filter((o) => wanted.has(o.id)));
@@ -1878,7 +2034,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       changeListeners.add(listener);
       return () => changeListeners.delete(listener);
     },
-    receive(objects, changedBy = new Map()) {
+    receive(objects, changedBy = new Map(), changed = true) {
       const { lost } = board.receive(objects);
       const present = new Set(board.objects.map((o) => o.id));
       // Someone deleted what the user is dragging: the drag ends (shared-board spec).
@@ -1890,10 +2046,14 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       if ([...editing].some((id) => !present.has(id))) tool.finish?.();
       for (const writer of [noteTool, shapeWriter, connectorWriter, textTool]) writer.received(changedBy);
       if (edit.id !== null && !present.has(edit.id)) endEdit();
-      if (lost.length) settle();
+      if (lost.length) {
+        // The arrow keys go on with what is left as a new move.
+        if (tool instanceof SelectTool) tool.endNudge();
+        settle();
+      }
       boardChanged();
-      notifyBoard();
-      if (gesture.kind === "none") arrivals.dragEnded();
+      if (changed) notifyBoard();
+      if (!dragging()) arrivals.dragEnded();
     },
     progress() {
       const live = board.live();

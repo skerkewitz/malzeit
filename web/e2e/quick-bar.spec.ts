@@ -63,7 +63,7 @@ test.describe("The quick bar at the selection", () => {
   });
 
   test("No room above: the bar shows below a rectangle at the top edge", async ({ board }) => {
-    // Drawn from the bottom corner up: the shape tool's row covers the top corner.
+    // Drawn from the bottom corner up: the tool option bar of the shape tool covers the top corner.
     await rect(board, 560, 170, 400, 70);
     await select(board, 400, 120);
     const b = await box(board.quickBar());
@@ -141,6 +141,33 @@ test.describe("What the quick bar holds", () => {
     await board.press("Escape");
     await board.press("Control+a");
     expect(await buttons(board.quickBar())).toEqual(["Align", "Delete", "More", "Pin the quick bar"]);
+  });
+
+  test("A text and an image: the line colour red, Text size, Font, Align, Delete and More, and no width", async ({ board }) => {
+    await board.style("Red").click();
+    await board.press("t");
+    await board.click(600, 300);
+    await board.page.keyboard.type("API");
+    await board.press("Escape");
+    await image(board);
+    await board.press("Control+a");
+    expect((await board.objects()).map((o) => o.type)).toEqual(["text", "image"]);
+    const bar = board.quickBar();
+    expect(await buttons(bar)).toEqual(["Line colour", "Text size", "Font", "Align", "Delete", "More", "Pin the quick bar"]);
+    expect(await board.tip(bar.getByRole("button", { name: "Line colour" }))).toBe("Line colour Red");
+  });
+
+  test("A frame and a shape: the line colour red, the width, Align, Delete and More", async ({ board }) => {
+    await board.press("f");
+    await board.drag([[200, 250], [400, 450]]);
+    await board.press("r");
+    await board.style("Red").click();
+    await board.drag([[500, 250], [600, 350]]);
+    await board.press("Control+a");
+    expect(await board.selection()).toHaveLength(2);
+    const bar = board.quickBar();
+    expect(await buttons(bar)).toEqual(["Line colour", "Width", "Align", "Delete", "More", "Pin the quick bar"]);
+    expect(await board.tip(bar.getByRole("button", { name: "Line colour" }))).toBe("Line colour Red");
   });
 
   test("An image: Details, Crop, Delete and More", async ({ board }) => {
@@ -265,7 +292,7 @@ test.describe("Moving and pinning", () => {
     expect(await buttons(board.quickBar())).not.toContain("Details");
   });
 
-  test("Change through a pinned bar: the rectangle turns red, the ellipse keeps its colour", async ({ board }) => {
+  test("Change through a pinned bar: the rectangle turns red, the ellipse keeps its colour, and the next object is red", async ({ board }) => {
     await rect(board, 200, 300, 300, 400);
     await ellipse(board, 600, 300, 700, 400);
     await select(board, 200, 350);
@@ -276,9 +303,9 @@ test.describe("Moving and pinning", () => {
     const [r, e] = await board.objects();
     expect(r).toMatchObject({ type: "shape", shape: "rect", color: RED });
     expect(e).toMatchObject({ type: "shape", shape: "ellipse", color: BLACK });
-    // A pinned bar changes only its own objects, not the style of new ones.
-    await board.press("p");
-    await expect(board.style("Black")).toHaveAttribute("aria-pressed", "true");
+    // The pick is the style of new objects too.
+    await rect(board, 200, 500, 300, 600);
+    expect((await board.objects()).at(-1)).toMatchObject({ color: RED });
   });
 
   test("Unpin the bar: the bar and the popover pinned from it go away", async ({ board }) => {

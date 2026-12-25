@@ -44,11 +44,15 @@
   import FrameFields from "./FrameFields.svelte";
   import ImageFields from "./ImageFields.svelte";
   import PeopleRow from "./PeopleRow.svelte";
+  import PlaceFields from "./PlaceFields.svelte";
+  import { DRAFT_KEPT, drafts, tooLong } from "./sourceDrafts";
   import { editSource, type SourceEditing } from "./sourceEditing";
+  import TooLong from "./TooLong.svelte";
   import SelectionHeading from "./SelectionHeading.svelte";
   import StyleControls from "./StyleControls.svelte";
   import StyleGroups from "./StyleGroups.svelte";
-  import { objectsStyle, toolStyle } from "./styleChoice";
+  import { objectsStyle, toolStyle, type StyleChoice } from "./styleChoice";
+  import { textField } from "./typedField";
 
   let {
     engine,
@@ -68,6 +72,7 @@
     onshare,
     onlink,
     onleave,
+    onsay,
   }: {
     engine: Engine;
     state: EngineState;
@@ -90,6 +95,8 @@
     onshare: () => void;
     onlink: () => void;
     onleave: () => void;
+    /** Tells the user something. */
+    onsay: (message: string) => void;
   } = $props();
 
   let diagram = $derived(es.diagram);
@@ -159,30 +166,44 @@
   let text = $state("");
   let editing: SourceEditing | null = null;
   let shownId: string | null = null;
+  const long = $derived(tooLong(text));
+  /** The diagram for which a source that is too long was typed here. */
+  let typedLong: string | null = null;
 
   // The text follows the diagram, except while the user types in it: the board gets the text
   // only after a pause, and its echo must not undo the keys typed meanwhile.
   $effect(() => {
+    if (typedLong && typedLong !== diagram?.id) {
+      if (drafts.has(typedLong) && engine.objectsOf([typedLong]).length) onsay(DRAFT_KEPT);
+      typedLong = null;
+    }
     if (!diagram) {
       shownId = null;
       return;
     }
     if (editing?.open && diagram.id === shownId) return;
     shownId = diagram.id;
-    text = diagram.source;
+    text = drafts.get(diagram.id) ?? diagram.source;
   });
 
   function focus(): void {
     if (!diagram) return;
     editing = editSource(engine, diagram.id);
     // What the source editor had not sent yet is on the board now.
-    text = sourceOf(engine, diagram.id);
+    text = drafts.get(diagram.id) ?? sourceOf(engine, diagram.id);
   }
 
   function input(): void {
     // Undo and others end the edit while the box keeps the focus.
     if (diagram && !editing?.open) editing = editSource(engine, diagram.id);
     editing?.input(text);
+    typedLong = diagram && drafts.has(diagram.id) ? diagram.id : null;
+  }
+
+  function discard(): void {
+    if (!diagram) return;
+    drafts.delete(diagram.id);
+    text = sourceOf(engine, diagram.id);
   }
 
   function blur(): void {
@@ -205,13 +226,20 @@
 
 {#snippet selectionHeading()}<SelectionHeading objects={selected} locked={es.selection.locked} />{/snippet}
 
+{#snippet placeOf(ratio: StyleChoice["keepRatio"])}
+  {const ids = $derived(selected.map((o) => o.id))}
+  {#key ids.join()}<PlaceFields {engine} {ids} {ratio} onratio={(keepRatio) => engine.applyStyle({ keepRatio })} />{/key}
+{/snippet}
+{#snippet lockedPlace()}{@render placeOf(null)}{/snippet}
+{#snippet place()}{@render placeOf(selectionStyle.keepRatio)}{/snippet}
+
 {#snippet toolHeading()}
   <h3 class="ui-title">{TOOL_LABELS[es.tool]} <span class="muted">New objects</span></h3>
 {/snippet}
 
 {#snippet linkRow(id: string, link: string, label: string, tip: string)}
   <div class="link">
-    <input {id} class="ui-field" readonly value={link} aria-label={label} onfocus={(e) => e.currentTarget.select()} />
+    <input {id} class="ui-field" readonly value={link} aria-label={label} onfocus={(e) => e.currentTarget.select()} {@attach textField()} />
     <Button class="ui-button" tip={{ label: tip }} text={copied === link ? "Copied" : "Copy"} onclick={() => copy(link, document.getElementById(id) as HTMLInputElement)} takesFocus />
   </div>
 {/snippet}
@@ -235,7 +263,7 @@
 
     <div class="sections">
       {#if es.selection.locked}
-        <StyleGroups heading={selectionHeading} rows={[]} />
+        <StyleGroups heading={selectionHeading} first={lockedPlace} rows={[]} />
         <section>
           <Button class="ui-button" tip={{ label: "Unlock", key: KEYS.lock }} icon="unlock" iconSize={14} text="Unlock" onclick={() => engine.arrange("unlock")} takesFocus />
           <p class="ui-hint">Locked objects stay as they are until you unlock them.</p>
@@ -245,12 +273,13 @@
           choice={selectionStyle}
           layout="panel"
           heading={selectionHeading}
+          first={place}
           onchange={(changes) => engine.applyStyle(changes)}
           onpreview={(changes) => engine.previewStyle(changes)}
         />
         {#if frame}
           <section>
-            <FrameFields {engine} {frame} />
+            {#key frame.id}<FrameFields {engine} {frame} />{/key}
           </section>
         {/if}
         {#if es.selection.alignable >= MIN_TO_ALIGN}
@@ -285,7 +314,7 @@
             {#if diagram}
               <section>
                 <h3 class="ui-title">Colours</h3>
-                {#key diagram.id}<MindmapFields {engine} {diagram} />{/key}
+                {#key diagram.id}<MindmapFields {engine} {diagram} {onsay} />{/key}
               </section>
             {/if}
           {/await}
@@ -303,8 +332,11 @@
                 onfocus={focus}
                 onblur={blur}
                 oninput={input}
+                {@attach textField()}
               ></textarea>
-              {#if diagram.error}
+              {#if long}
+                <TooLong message={long} ondiscard={discard} />
+              {:else if diagram.error}
                 <pre class="error" role="status">{diagram.error}</pre>
               {/if}
               <Button class="ui-button" tip={{ label: "Open editor", detail: "Edits the source in a larger window" }} icon="edit" iconSize={14} text="Open editor" onclick={() => diagram && oneditor(diagram.id)} takesFocus />
@@ -318,7 +350,8 @@
             <h3 class="ui-title">Details</h3>
             <ImageFields {engine} {image} />
           </section>
-        {:else if strokes}
+        {/if}
+        {#if strokes}
           <section>
             <h3 class="ui-title">Shapes</h3>
             <Button class="ui-button" tip={{ label: "Tidy up", detail: "Turns strokes that look like shapes into shapes" }} text="Tidy up" onclick={tidyUp} takesFocus />
@@ -326,7 +359,7 @@
               <p class="ui-hint" role="status">No shape found.</p>
             {/if}
           </section>
-        {:else if !frame && !selectionStyle.kind && es.selection.alignable < MIN_TO_ALIGN}
+        {:else if !es.diagramLook && !image && !frame && !selectionStyle.kind && !selectionStyle.font && es.selection.alignable < MIN_TO_ALIGN}
           <p class="ui-hint footnote">
             Select a Mermaid diagram to see and edit its source here, an image to see its details and name it, or pen strokes to tidy them up
             into shapes.

@@ -3,9 +3,9 @@
 // patches, history and the board on screen are the real ones. The gestures follow the engine
 // and its tools; each method names the code it stands for.
 import { Board, type Change, type Op, type Placed } from "../src/engine/board";
-import type { BoardPicture, Other, Shown } from "../src/engine";
+import type { BoardPicture, Other, Progress, Shown } from "../src/engine";
 import type { Patch } from "../src/engine/patch";
-import type { BoardEntry, BoardObject } from "../src/engine/types";
+import type { BoardEntry, BoardObject, TextPlace } from "../src/engine/types";
 
 type Gesture = { kind: "move"; originals: BoardObject[] } | { kind: "erase"; removed: Placed[]; original: Map<string, number> };
 
@@ -43,14 +43,17 @@ export class FakeEngine {
   }
   /** Who changed which object, as the last board from the room said. */
   changedBy: ReadonlyMap<string, string> = new Map();
+  /** How many boards from the room changed something (engine.ts, `onBoardChange`). */
+  boardChanges = 0;
   /** A board from the room (engine.ts, `receive`): a drag whose object someone deleted ends. */
-  receive(objects: BoardObject[], changedBy: ReadonlyMap<string, string> = new Map()) {
+  receive(objects: BoardObject[], changedBy: ReadonlyMap<string, string> = new Map(), changed = true) {
     this.changedBy = changedBy;
+    if (changed) this.boardChanges++;
     const { lost } = this.board.receive(objects);
     if (lost.length && this.gesture) this.cancel();
     if (lost.length) this.settle();
   }
-  progress() {
+  progress(): Progress {
     return { objects: [], hidden: [] };
   }
   pointerPosition() {
@@ -81,9 +84,9 @@ export class FakeEngine {
     this.make({ kind: "update", items: [{ before, after: { ...before, ...props } as BoardObject }] });
   }
   /** The user ticks the box on line `line` of the text of `id` (engine.ts, `tick`). */
-  tick(id: string, line: number) {
+  tick(id: string, line: number, place?: TextPlace) {
     if (this.gesture) return;
-    this.changed(this.board.tick(id, line));
+    this.changed(this.board.tick(id, line, place));
   }
   /** Undo and redo (engine.ts): not while a drag runs. */
   undo() {

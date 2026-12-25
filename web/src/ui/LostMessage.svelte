@@ -7,7 +7,7 @@
   import { lostPlace, type Size } from "./placement";
 
   let { viewing, area, top }: {
-    /** Whether this is the viewing page, on which nobody draws. */
+    /** Whether this is the viewing page or Zen Mode, in which nobody draws. */
     viewing: boolean;
     /** The size of the board's area. */
     area: Size;

@@ -98,6 +98,21 @@ describe("PenTool", () => {
     expect(ctx.board.objects.map((o) => o.type)).toEqual(["stroke"]);
   });
 
+  it("drops a stroke that is given up, and the next one can still be the head of the line before it", () => {
+    const ctx = recognising(fakeToolContext());
+    const pen = new PenTool(ctx);
+    drag(pen, along([0, 0], [200, 0]));
+    const line = ctx.ids();
+    pen.down({ x: 0, y: 100 });
+    pen.move(along([0, 100], [200, 100]).slice(1));
+    pen.giveUp();
+    pen.up();
+    expect(pen.previewObjects()).toEqual([]);
+    expect(ctx.ids()).toEqual(line);
+    drag(pen, along([170, -20], [200, 0], [170, 20]));
+    expect(ctx.board.objects).toMatchObject([{ type: "connector", endHead: "arrow" }]);
+  });
+
   it("turns a closed loop into a rectangle", () => {
     const ctx = recognising(fakeToolContext());
     drag(new PenTool(ctx), along([0, 0], [200, 0], [200, 120], [0, 120], [0, 0]));
@@ -110,6 +125,31 @@ describe("PenTool", () => {
     drag(new PenTool(ctx), along([50, 0], [250, 0]));
     const line = ctx.board.objects[2]!;
     expect(line).toMatchObject({ type: "connector", start: { id: "a" }, end: { id: "b" } });
+  });
+
+  it("puts both ends of a recognised line onto connection points close by, as the line tool does", () => {
+    const ctx = recognising(fakeToolContext([box("a", 0, 0), box("b", 300, 0)]));
+    drag(new PenTool(ctx), along([108, 53], [292, 48]));
+    expect(ctx.board.objects[2]).toMatchObject({ type: "connector", x1: 100, y1: 50, x2: 300, y2: 50, start: { id: "a", fx: 1, fy: 0.5 }, end: { id: "b", fx: 0, fy: 0.5 } });
+  });
+
+  it("keeps the gap of an open box when both its ends are close to one point", () => {
+    const ctx = recognising(fakeToolContext([box("a", 119, 67, 300, 100)]));
+    drag(new PenTool(ctx), along([128, 110], [330, 135], [300, 290], [90, 265], [112, 122]));
+    const line = ctx.board.objects[1]!;
+    expect(line).toMatchObject({ type: "connector", x1: expect.closeTo(128, 1), y1: expect.closeTo(110, 1), via: [expect.anything(), expect.anything(), expect.anything()], start: { id: "a" } });
+    expect(line.type === "connector" && line.x2).toBeLessThan(115);
+  });
+
+  it("takes a head at the end as it was drawn, also after that went onto a point", () => {
+    for (const tip of [278, 300]) {
+      const ctx = recognising(fakeToolContext([box("b", 300, 0)]));
+      const pen = new PenTool(ctx);
+      drag(pen, along([0, 50], [290, 50]));
+      expect(ctx.board.objects[1]).toMatchObject({ x2: 300 });
+      drag(pen, along([tip - 25, 30], [tip, 50], [tip - 25, 70]));
+      expect(ctx.board.objects.slice(1), `tip at ${tip}`).toMatchObject([{ type: "connector", endHead: "arrow", x2: 300, end: { id: "b" } }]);
+    }
   });
 
   it("makes the line just drawn an arrow when the next stroke is its head", () => {

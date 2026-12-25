@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The inspector's style rows in their groups (inspector spec, "Groups in the inspector"). The heading of
+  // The inspector's style rows in their groups (inspector spec, "Sections in the inspector"). The heading of
   // a group is a button that collapses it and then shows its values; a group of one row has its heading as
   // the row's label and stays open. "Collapse all" in the heading above them reaches every group.
   import type { Snippet } from "svelte";
@@ -8,7 +8,7 @@
   import { inGroups, isCollapsed, setCollapsed, type StyleRow } from "./inspectorGroups.svelte";
   import { ownKeys } from "./keepFocus";
 
-  let { heading, rows }: { /** What the settings are for. */ heading: Snippet; rows: readonly StyleRow[] } = $props();
+  let { heading, first, rows }: { /** What the settings are for. */ heading: Snippet; /** What stands above the groups and does not collapse. */ first?: Snippet; rows: readonly StyleRow[] } = $props();
 
   let groups = $derived(inGroups(rows));
   let folding = $derived(groups.filter((g) => g.rows.length > 1));
@@ -31,6 +31,7 @@
       <Button class="all" text={allCollapsed ? "Expand all" : "Collapse all"} tip={{ label: allCollapsed ? "Expand all groups" : "Collapse all groups" }} onclick={() => fold(!allCollapsed)} onkeydown={ownKeys} />
     {/if}
   </div>
+  {@render first?.()}
   {#each groups as group (group.id)}
     {const closed = $derived(group.rows.length > 1 && isCollapsed(group))}
     <div class="group">

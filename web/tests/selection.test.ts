@@ -21,3 +21,14 @@ it("objects selected at once have no first, also when one more is picked", () =>
   s.pick(new Set(["c"]));
   expect(s.first).toBeNull();
 });
+
+it("comes back as it was kept, with the one picked first", () => {
+  const s = new Selection();
+  for (const id of ["a", "b"]) s.pick(new Set([id]));
+  const kept = s.kept();
+  s.clear();
+  s.pick(new Set(["c"]));
+  s.restore(kept);
+  expect([...s]).toEqual(["a", "b"]);
+  expect(s.first).toBe("a");
+});

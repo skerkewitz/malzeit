@@ -9,7 +9,7 @@ from __future__ import annotations
 import uuid
 from typing import Any, Iterable, NamedTuple
 
-from objects import FLOOR, MIDDLE, TYPES, box_of, decode_points, encode_points, has_numbers, is_number, mistakes, with_colour, with_defaults
+from objects import FLOOR, MIDDLE, TYPES, box_of, decode_points, encode_points, has_numbers, is_number, mistakes, with_colours, with_defaults
 
 Object = dict[str, Any]
 Patch = dict[str, Any]
@@ -434,7 +434,7 @@ class _Request:
             if relative:
                 new = self.on_board(new["id"], {}, new)
             self.give_place(new["id"], new, relative)
-            self.held[new["id"]] = with_colour(self.linked(new), new.get("type"))
+            self.held[new["id"]] = with_colours(self.linked(new), new.get("type"))
             self.plan.append((at, "add", new["id"], {}))
         elif keys == {"set", "props"} and isinstance(patch["props"], dict):
             object_id = self.target(patch["set"])
@@ -442,7 +442,7 @@ class _Request:
             if old is None:
                 raise Refused("%r is not on the board at this place of the list" % patch["set"])
             given = self.on_board(object_id, old, patch["props"]) if relative else patch["props"]
-            props = with_colour(self.linked(given), old.get("type"))
+            props = with_colours(self.linked(given), old.get("type"))
             if props.keys() & {"id", "type"}:
                 raise Refused("an object's id and type cannot be changed")
             if old.get("type") not in TYPES:
@@ -617,13 +617,71 @@ def steps_of(before: list[Object], after: list[Object]) -> list[Step]:
     return changed + [Step(i, None, o, -1, i in locked) for i, o in new.items() if i not in old]
 
 
-def taking_back(board: list[Object], steps: list[Step]) -> tuple[list[Patch], list[str]]:
+def left_by_agent(own: dict[str, Object], steps: list[Step]) -> dict[str, Object]:
+    """The objects the agent added, each as the agent's own changes left it: `own` after `steps`, its
+    next change. What differs from them on the board, somebody else changed (ADR-6J3C6DPN)."""
+    out = dict(own)
+    for step in steps:
+        if step.before is None and step.after is not None:
+            out[step.id] = step.after
+        elif step.before is not None and step.after is not None and step.id in own:
+            # Only what the agent changed: a new place travels whole, with a size that somebody else gave it.
+            changed = {k: step.after.get(k) for k in {**step.before, **step.after} if step.before.get(k) != step.after.get(k)}
+            out[step.id] = with_props(own[step.id], changed)
+    return out
+
+
+def left_after_undo(own: dict[str, Object], earlier: dict[str, Object], patches: list[Patch]) -> dict[str, Object]:
+    """`own` once `patches` took back a change before which it was `earlier`. A value that goes back
+    can be somebody else's, so it is the agent's only if it was before."""
+    out = dict(own)
+    for patch in patches:
+        if "remove" in patch:
+            out.pop(patch["remove"], None)
+        elif "set" in patch and patch["set"] in own:
+            was = earlier.get(patch["set"], patch["props"])
+            out[patch["set"]] = with_props(own[patch["set"]], {k: was.get(k) for k in patch["props"]})
+    return out
+
+
+def changed_by_others(own: Object, obj: Object) -> list[str]:
+    """The properties of `obj` that are not as the agent left them in `own`. What changes by itself when
+    somebody changes another object is not told: the drawing order, and a connector's stuck ends with
+    the frame they lead it into."""
+    ignored = {"order"}
+    if obj.get("type") == "connector":
+        for end, place in (("start", ("x1", "y1")), ("end", ("x2", "y2"))):
+            if obj.get(end) and obj.get(end) == own.get(end):
+                ignored.update(place, ("frame",))
+    return [k for k in {**own, **obj} if k not in ignored and own.get(k) != obj.get(k)]
+
+
+def used_by_others(board: list[Object], own: dict[str, Object], gone: set[str]) -> dict[str, str]:
+    """Those of the objects `gone` that something else on `board` needs because somebody else made it
+    so, by id, and what for: a connector that sticks to one, or an object in a frame."""
+    out: dict[str, str] = {}
+    for obj in board:
+        if obj["id"] in gone:
+            continue
+        mine = own.get(obj["id"], {})
+        for key in ("start", "end", "frame"):
+            now, was = (o.get(key) if key == "frame" else (o.get(key) or {}).get("id") for o in (obj, mine))
+            if isinstance(now, str) and now in gone and now != was:
+                out.setdefault(now, "somebody else put something into it" if key == "frame" else "somebody else stuck a connector to it")
+    return out
+
+
+def taking_back(board: list[Object], steps: list[Step], own: dict[str, Object] | None = None) -> tuple[list[Patch], list[str]]:
     """The patches that take `steps` back on `board` as it is now, and what stays because somebody
-    else changed or deleted it since (room-agent spec, "Take back a change")."""
+    else changed, used or deleted it since (room-agent spec, "Take back a change" and "What others did to an
+    added object"). `own` has the
+    agent's objects as `left_by_agent` gives them; without it, `steps` are all the agent did."""
+    own = left_by_agent({}, steps) if own is None else own
     now = {o["id"]: o for o in board}
     locked = locked_ids(board)
     patches: list[Patch] = []
     left: list[str] = []
+    added: list[str] = []
     for step in steps:
         obj = now.get(step.id)
         if step.after is None:
@@ -633,7 +691,11 @@ def taking_back(board: list[Object], steps: list[Step]) -> tuple[list[Patch], li
         elif step.id in locked and not step.locked:
             left.append("%s: locked since" % step.id)
         elif step.before is None:
-            patches.append({"remove": step.id})
+            theirs = changed_by_others(own.get(step.id, step.after), obj)
+            if theirs:
+                left.append("%s: kept, as somebody else changed its %s" % (step.id, ", ".join(theirs)))
+            else:
+                added.append(step.id)
         else:
             before, after = step.before, step.after
             mine = [k for k in {**before, **after} if before.get(k) != after.get(k)]
@@ -644,10 +706,30 @@ def taking_back(board: list[Object], steps: list[Step]) -> tuple[list[Patch], li
             if back:
                 patches.append({"set": step.id, "props": {k: before.get(k) for k in back}})
             left += ["%s: %s changed since" % (step.id, k) for k in mine if k not in back]
+    rest = apply_patches(board, patches)
+    used = used_by_others(rest, own, set(added))
+    left += ["%s: kept, as %s" % (i, used[i]) for i in added if i in used]
+    gone = {i for i in added if i not in used}
+    patches += out_of_frames(rest, gone)
+    patches += [{"remove": i} for i in added if i in gone]
     # Back into the list from the front, so that each index counts the ones before it.
     removed = sorted((s for s in steps if s.after is None and s.id not in now), key=lambda s: s.index)
     patches += [{"add": s.before, "index": s.index} for s in removed]
     return patches, left
+
+
+def out_of_frames(board: list[Object], gone: set[str]) -> list[Patch]:
+    """The patches that put what stays of what the frames among `gone` hold into the frame around those,
+    as Remove frame does. Without one it goes on naming the frame that is gone, which counts as none."""
+    held = holders(board)
+    out: list[Patch] = []
+    for object_id, around in held.items():
+        at: str | None = around
+        while at in gone:
+            at = held.get(at)
+        if object_id not in gone and at is not None and at != around:
+            out.append({"set": object_id, "props": {"frame": at}})
+    return out
 
 
 def shown(obj: Object, held: dict[str, Object], full: bool) -> Object:

@@ -52,7 +52,8 @@ already selected; a box or lasso SHALL add what it encloses to the selection.
 
 ### Requirement: Select with a box
 With the Select tool, a drag that starts where there is no object SHALL show a box from the
-start point to the pointer, and on release select every object that lies entirely inside it.
+start point to the pointer, and on release select every object that lies entirely inside it, but
+for what frames hide (see "Behind a frame" in `frames`).
 
 #### Scenario: Box around two shapes
 - **WHEN** the user drags a box around two rectangles and through the middle of a third
@@ -60,7 +61,8 @@ start point to the pointer, and on release select every object that lies entirel
 
 ### Requirement: Select with a lasso
 With the Lasso tool, a drag SHALL draw a loop along the pointer's path, and on release select
-every object that lies entirely inside the loop closed from its end back to its start. With the
+every object that lies entirely inside the loop closed from its end back to its start, but for what
+frames hide (see "Behind a frame" in `frames`). With the
 Select tool, holding Alt SHALL make a drag on an empty spot a lasso, for as long as Alt is held
 when the drag starts.
 
@@ -117,10 +119,9 @@ Delete and Backspace SHALL remove the selected objects from the board.
 - **THEN** both are gone from the board
 
 ### Requirement: Double-click to write
-With the Select tool, a double-click SHALL open a text or a note for writing, as a click with its
-tool does; the text of a shape, also inside one without a fill (see `shape-text`); a text of a
+With the Select tool, a double-click SHALL open a text or a note for writing; the text of a shape, also inside one without a fill (see `shape-text`); a text of a
 connector (see `connector-text`); a Mermaid diagram's source editor, or a mind map's editor (see
-`mindmap-editor`); and a frame's name on its title (see `frames`). An object in a group SHALL first
+`mindmap-editor`); the cropping of an image; and a frame's name on its title or edge (see `frames`). An object in a group SHALL first
 be picked in it (see "Inside a group" in `arranging`). The tool SHALL stay Select.
 
 #### Scenario: Edit a note from Select
@@ -147,9 +148,10 @@ After undo or redo, the selection SHALL hold those of its objects that are still
 - **THEN** the rectangle is back in its old place and still selected
 
 ### Requirement: Enter to write
-With the Select tool, Enter while exactly one note, text, shape, connector or frame is selected SHALL open it, or
-the frame's name if the board draws it, for writing, as a double-click on it does, of a connector the text on its line, and the tool SHALL stay Select. With anything else
-selected, or several objects, Enter SHALL do nothing.
+With the Select tool, Enter while exactly one object is selected SHALL open what a double-click on it opens: a note, text or
+shape, the text on a connector's line, a frame's name if the board draws it, a Mermaid diagram's source editor, a mind
+map's editor with the root selected, or the cropping of an image. The tool SHALL stay Select. With a locked object, a
+stroke or several objects selected, Enter SHALL do nothing.
 
 #### Scenario: Enter on a note
 - **WHEN** a note with the text "API" is selected with the Select tool, the user presses Enter and types "s"
@@ -166,6 +168,22 @@ selected, or several objects, Enter SHALL do nothing.
 #### Scenario: Enter on an arrow
 - **WHEN** an arrow is selected with the Select tool, the user presses Enter and types "reads"
 - **THEN** "reads" is the text on the arrow's line
+
+#### Scenario: Enter on a diagram
+- **WHEN** a flowchart is selected and the user presses Enter
+- **THEN** its source editor opens with the source unchanged
+
+#### Scenario: Enter on a mind map
+- **WHEN** a mind map is selected and the user presses Enter
+- **THEN** the mind map editor opens on the board with the root selected, and the map has no new node
+
+#### Scenario: Enter on an image
+- **WHEN** an image is selected and the user presses Enter
+- **THEN** cropping is open
+
+#### Scenario: Enter on a locked object
+- **WHEN** a locked image or a locked diagram is selected and the user presses Enter
+- **THEN** nothing opens
 
 ### Requirement: How groups and locked objects show
 When several objects or groups are selected, a group SHALL show one frame around it in place of a
@@ -226,3 +244,41 @@ of each side, which look like those of a connector's control points and segments
 #### Scenario: A polygon selected
 - **WHEN** a polygon that is a rectangle is selected on its own
 - **THEN** a handle is on each of its corners and in the middle of each side, and the four handles of the frame are clear of them
+
+### Requirement: What is selected after writing
+After Escape ends writing, naming, cropping or the editor of a mind map or diagram, the object it was about SHALL be the only one
+selected, whatever its kind and however it was opened, if it is still on the board. A press on the board that ends one of them SHALL do what it does at any
+other time: on the empty board nothing SHALL be selected afterwards, and on another object that one. For a text or note tool that the
+user keeps, see "Tool selection lock" in `tool-selection`.
+
+#### Scenario: Escape, then Delete
+- **WHEN** the user opens a note, text, shape, connector or frame's name with a double-click or Enter, presses Escape and then Delete
+- **THEN** the object was selected after Escape and is gone from the board
+
+#### Scenario: Escape after a mind map or cropping
+- **WHEN** the user edits a mind map or crops an image, presses Escape and then Delete
+- **THEN** the map or the image is gone from the board
+
+#### Scenario: A press on the empty board
+- **WHEN** the user opens a note, text, shape, connector or frame's name and presses on the empty board
+- **THEN** writing ends and nothing is selected
+
+#### Scenario: A press on another object
+- **WHEN** the user opens a note, text, shape, connector or frame's name and clicks a rectangle beside it
+- **THEN** writing ends and only the rectangle is selected
+
+#### Scenario: An emptied text
+- **WHEN** the user opens a text with Select, deletes all of it and presses Escape
+- **THEN** the text is gone and nothing is selected
+
+### Requirement: Enter acts once
+An Enter that the board takes SHALL act once, however long the key is held: it SHALL NOT act in what it opened, nor open again what
+it ended. On a focused button Enter SHALL press the button and open nothing.
+
+#### Scenario: Hold Enter
+- **WHEN** a note with the text "API" is selected and the user keeps Enter down
+- **THEN** the note is open for writing, and its text is still "API"
+
+#### Scenario: Hold Enter on an image
+- **WHEN** an image is selected and the user keeps Enter down, releases it and presses it again
+- **THEN** cropping opened and stayed open while the key was held, and the second press ended it

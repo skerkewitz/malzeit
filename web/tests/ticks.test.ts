@@ -81,6 +81,20 @@ describe("mended", () => {
     expect(waiting[0].patches).toEqual([]);
   });
 
+  it("mends each text of a connector by itself", () => {
+    const arrow = (text: string, startText: string): BoardObject => ({ id: "n", type: "connector", x1: 0, y1: 0, x2: 300, y2: 0, color: "#1e1e1e", width: 3, markdown: true, text, startText });
+    const start: Patch = { set: "n", props: { startText: ticked(before, 0) }, tick: { ...tickAt(before, 0)!, place: "startText" } };
+    const sent = [{ patches: [change(before, 1)], sent: true as const }, { patches: [start], sent: true as const }];
+    // Stefan changed the text at the start only: the tick on the line stands as it was sent.
+    expect(mended([arrow(before, theirs)], sent, "n")).toMatchObject([{ set: "n", props: { startText: "- [x] a\n- [ ] b\n- [x] c" } }]);
+    // The same line ticked in both texts is two ticks.
+    const same = [{ patches: [change(before, 0)], sent: true as const }, { patches: [start], sent: true as const }];
+    expect(mended([arrow(theirs, theirs)], same, "n")).toMatchObject([
+      { props: { text: "- [x] a\n- [ ] b\n- [x] c" } },
+      { props: { startText: "- [x] a\n- [ ] b\n- [x] c" } },
+    ]);
+  });
+
   it("leaves a written text and a deleted note alone", () => {
     expect(mended([note(theirs)], [{ patches: [{ set: "n", props: { text: "mine" } }], sent: true }], "n")).toEqual([]);
     expect(mended([], [{ patches: [change(before, 0)], sent: true }], "n")).toEqual([]);

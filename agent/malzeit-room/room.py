@@ -42,7 +42,7 @@ from pathlib import Path
 from typing import Any
 
 from advice import estimate, only_moved, warnings
-from board import Refused, apply_patches, frame_around, holders, in_order, named, prepare, relative_to, shown, steps_of, taking_back
+from board import Refused, apply_patches, frame_around, holders, in_order, left_after_undo, left_by_agent, named, prepare, relative_to, shown, steps_of, taking_back
 from objects import TYPES, VERSION
 
 LINK = re.compile(r"(https?://[^/?#\s]+)/r/([0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})/?(?:[?#].*)?")
@@ -62,7 +62,7 @@ NO_PICTURE = {
     "nobody": "nobody in the room has it open in a browser that can draw a picture; ask your user to open the room's link (or to reload it), and try again",
     "no-answer": "no open malzeit tab in the room drew the picture in time; ask your user to bring theirs to the front, and try again",
 }
-MAX_COMMAND = 8 * 1024 * 1024
+MAX_COMMAND = 32 * 1024 * 1024
 """The largest command in bytes: above the largest request a room takes."""
 
 # A room is on this machine or in the network, never behind the proxy for the internet.
@@ -99,8 +99,11 @@ class Session:
         self.applied: set[str] = set()
         self.names: dict[str, str] = {}
         """The id of each object the agent gave a name, by the name. They never leave the tool."""
-        self.history: list[tuple[list[Any], dict[str, str]]] = []
-        """The agent's changes: what each did to the objects, and the ids that its names had before."""
+        self.own: dict[str, dict[str, Any]] = {}
+        """The objects the agent added, as its own changes left them: what differs now is somebody else's."""
+        self.history: list[tuple[list[Any], dict[str, str], dict[str, dict[str, Any]]]] = []
+        """The agent's changes: what each did to the objects, and the ids that its names had and what
+        `own` was before."""
         self.connected = False
         self.drops = 0
         """How often the connection was lost."""
@@ -276,7 +279,8 @@ class Session:
             return tried if request.get("no_warnings") else {**tried, **warnings(after, steps, {i: name for name, i in {**self.names, **added}.items()})}
         if steps:
             self.send(prepared.patches)
-            self.history.append((steps, moved))
+            self.history.append((steps, moved, self.own))
+            self.own = left_by_agent(self.own, steps)
             self.names.update({name: i for name, i in added.items() if name in given})
         answer = {
             "added": added,
@@ -380,12 +384,13 @@ class Session:
             raise Refused("there is no change of yours to take back")
         with self.changed:
             board = self.board
-        steps, moved = self.history[-1]
-        patches, left = taking_back(board, steps)
+        steps, moved, own = self.history[-1]
+        patches, left = taking_back(board, steps, self.own)
         if patches:
             self.send(patches)
         self.history.pop()
         self.names.update(moved)
+        self.own = left_after_undo(self.own, own, patches)
         return {"taken_back": len(patches), "left_as_it_is": left, "more_to_undo": len(self.history)}
 
     def leave(self, request: dict[str, Any]) -> dict[str, Any]:

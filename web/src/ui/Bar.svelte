@@ -16,12 +16,12 @@
   import ChoiceMenu from "./ChoiceMenu.svelte";
   import Icon from "./Icon.svelte";
   import DetailsPopover, { subjectOf } from "./DetailsPopover.svelte";
-  import { KEYS, keyLabel } from "./keys";
+  import { KEYS } from "./keys";
   import LinkLine from "./LinkLine.svelte";
   import MoreMenu, { type MoreItem } from "./MoreMenu.svelte";
   import type { StyleAction } from "./copiedStyle";
   import StyleControls from "./StyleControls.svelte";
-  import { objectsStyle } from "./styleChoice";
+  import { barStyle } from "./styleChoice";
   import { bands, takesPlace } from "./overBoard.svelte";
   import { tooltip } from "./tooltip.svelte";
   import { barPlace, DOTS_GAP, followDrawn, grab, keepInside, onScreen, popoverPlace, sameRect, type Point, type Rect, type Size } from "./placement";
@@ -116,17 +116,17 @@
     void es;
     return engine.describe(ids);
   });
-  let style = $derived(objectsStyle(objects));
+  let style = $derived(barStyle(objects));
 
-  /** The live bar acts as the inspector does, so that new objects take the style too; a pinned
-   * bar changes only its own objects. */
+  /** A pinned bar changes its own objects in place of the selected ones; new objects take over the style
+   * from either. */
   const restyle = (changes: StyleChanges) => (live ? engine.applyStyle(changes) : engine.applyStyle(changes, ids));
 
   // --- the words for connectors (quick-bar spec, "Connectors in the quick bar") ----------------
 
   /** Writing one's own word opens the text of a connector, so it is offered for one alone. */
   const OWN = "own word";
-  let words: Choice[] = $derived([...ARROW_WORDS.map(({ word }) => ({ value: word, name: word })), ...(ids.length === 1 ? [{ value: OWN, name: "Own…", key: "Enter" }] : [])]);
+  let words: Choice[] = $derived([...ARROW_WORDS.map(({ word }) => ({ value: word, name: word })), ...(ids.length === 1 ? [{ value: OWN, name: "Own…", key: KEYS.edit }] : [])]);
   /** The text on the line that all the connectors share. */
   let word = $derived.by(() => {
     const texts = new Set(objects.map((o) => (o.type === "connector" ? o.text : undefined)));
@@ -164,33 +164,33 @@
     const writable = only && (only.type === "shape" || only.type === "note" || only.type === "text") ? only.id : null;
     const { frame } = info;
     const diagram = info.diagram;
-    const copy: MoreItem = { label: "Copy", icon: "copy", keys: keyLabel("Ctrl+C"), group: 0, run: () => engine.copyObjects(ids, false) };
-    const duplicate: MoreItem = { label: "Duplicate", icon: "duplicate", keys: keyLabel("Ctrl+D"), group: 0, run: () => engine.duplicate(ids) };
+    const copy: MoreItem = { label: "Copy", icon: "copy", keys: KEYS.copy, group: 0, run: () => engine.copyObjects(ids, false) };
+    const duplicate: MoreItem = { label: "Duplicate", icon: "duplicate", keys: KEYS.duplicate, group: 0, run: () => engine.duplicate(ids) };
     const toFile: MoreItem = { label: "Export\u2026", icon: "export", keys: KEYS.export, group: 3, run: exportThese };
     // Both leave the objects as they are, so locked ones have them too.
     const output: MoreItem[] = engine.hasFlowchart(ids) ? [{ label: "Convert to Mermaid", icon: "mermaid", keys: "", group: 3, run: () => ontomermaid(ids) }, toFile] : [toFile];
     const copyStyle: MoreItem[] = objects.some(hasStyle) ? [{ label: "Copy style", icon: "pipette", keys: KEYS.copyStyle, group: 0, run: () => onstyle("copy", ids) }] : [];
     if (locked) return [copy, duplicate, ...copyStyle, { label: unlocking, icon: "unlock", keys: KEYS.lock, group: 2, run: arrange("unlock") }, ...output];
-    const items: MoreItem[] = [copy, { label: "Cut", icon: "cut", keys: keyLabel("Ctrl+X"), group: 0, run: () => engine.copyObjects(ids, true) }, duplicate, ...copyStyle];
+    const items: MoreItem[] = [copy, { label: "Cut", icon: "cut", keys: KEYS.cut, group: 0, run: () => engine.copyObjects(ids, true) }, duplicate, ...copyStyle];
     if (copyStyle.length && es.styleCopied) {
       items.push(
         { label: "Paste style", icon: "brush", keys: KEYS.pasteStyle, group: 0, run: () => onstyle("paste", ids) },
         { label: "Paste parts of style\u2026", icon: "listChecks", keys: KEYS.chooseStyle, group: 0, run: () => onstyle("choose", ids) },
       );
     }
-    if (writable) items.push({ label: "Edit text", icon: "edit", keys: "Enter", group: 1, run: () => engine.writeText(writable) });
+    if (writable) items.push({ label: "Edit text", icon: "edit", keys: KEYS.edit, group: 1, run: () => engine.writeText(writable) });
     if (only?.type === "connector") {
       const { id } = only;
       items.push(
-        { label: "Edit text", icon: "edit", keys: "Enter", group: 1, run: () => engine.writeText(id) },
+        { label: "Edit text", icon: "edit", keys: KEYS.edit, group: 1, run: () => engine.writeText(id) },
         { label: "Edit text at start", icon: "edit", keys: "", group: 1, run: () => engine.writeText(id, "startText") },
         { label: "Edit text at end", icon: "edit", keys: "", group: 1, run: () => engine.writeText(id, "endText") },
       );
     }
-    if (diagram && isMindmap(diagram.source)) items.push({ label: "Edit mind map", icon: "mermaid", keys: "", group: 1, run: () => onmindmap(diagram.id) });
-    if (diagram) items.push({ label: "Edit source", icon: "code", keys: "", group: 1, run: () => oneditor(diagram.id) });
+    if (diagram && isMindmap(diagram.source)) items.push({ label: "Edit mind map", icon: "mermaid", keys: KEYS.edit, group: 1, run: () => onmindmap(diagram.id) });
+    if (diagram) items.push({ label: "Edit source", icon: "code", keys: isMindmap(diagram.source) ? "" : KEYS.edit, group: 1, run: () => oneditor(diagram.id) });
     if (diagram && !diagram.error && isFlowchart(diagram.source)) items.push({ label: "Convert to shapes", icon: "shapes", keys: "", group: 1, run: () => onconvert(diagram.id) });
-    if (frame && !frame.inner) items.push({ label: "Rename", icon: "edit", keys: KEYS.rename, group: 1, run: () => engine.writeText(frame.id) });
+    if (frame && !frame.inner) items.push({ label: "Rename", icon: "edit", keys: KEYS.edit, group: 1, run: () => engine.writeText(frame.id) });
     if (engine.hasConnected(ids)) items.push({ label: "Select connected", icon: "connected", keys: "", group: 2, run: () => engine.selectConnected(live ? undefined : ids) });
     if (info.selection.groupable) items.push({ label: "Group", icon: "group", keys: KEYS.group, group: 2, run: arrange("group") });
     if (info.selection.grouped) items.push({ label: "Ungroup", icon: "ungroup", keys: KEYS.ungroup, group: 2, run: arrange("ungroup") });
@@ -315,14 +315,14 @@
         {#if isMindmap(diagram.source)}
           <Button
             class="ui-text-btn"
-            tip={{ label: "Edit mind map", detail: "Adds, names and moves nodes on the board; a double-click does the same" }}
+            tip={{ label: "Edit mind map", key: KEYS.edit, detail: "Adds, names and moves nodes on the board; a double-click does the same" }}
             icon="mermaid"
             iconSize={14}
             text="Edit mind map"
             onclick={() => onmindmap(diagram.id)}
           />
         {/if}
-        <Button class="ui-text-btn" tip={{ label: "Edit source", detail: "Opens the Mermaid editor" }} icon="code" iconSize={14} text="Edit source" onclick={() => oneditor(diagram.id)}>
+        <Button class="ui-text-btn" tip={{ label: "Edit source", ...(!isMindmap(diagram.source) && { key: KEYS.edit }), detail: "Opens the Mermaid editor" }} icon="code" iconSize={14} text="Edit source" onclick={() => oneditor(diagram.id)}>
           {#if diagram.error}<span class="error-dot" role="status" aria-label="The source has an error"></span>{/if}
         </Button>
       {:else if image}
@@ -340,7 +340,7 @@
         {:else}
           <Button
             class="ui-text-btn"
-            tip={{ label: "Crop", detail: "Move and scale the picture inside the box; Enter or a click outside ends it" }}
+            tip={{ label: "Crop", key: KEYS.edit, detail: "Move and scale the picture inside the box; Enter or a click outside ends it" }}
             icon="crop"
             iconSize={14}
             text="Crop"

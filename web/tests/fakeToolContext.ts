@@ -78,8 +78,8 @@ export function fakeToolContext(objects: BoardObject[] = [], view: View = { x: 0
     selectionChanged: () => void calls.selection++,
     textConflict: (conflict) => void conflicts.push(conflict),
     conflicts,
-    openForWriting(type, p: Point) {
-      opened.push(`${type} at ${p.x},${p.y}`);
+    openForWriting(type, id) {
+      opened.push(`${type} ${id}`);
       return writer;
     },
     openShapeText(id) {
@@ -101,12 +101,18 @@ export function fakeToolContext(objects: BoardObject[] = [], view: View = { x: 0
     used(id) {
       opened.push(`used ${id}`);
     },
+    written(id) {
+      opened.push(`written ${id}`);
+    },
+    writtenUntil(p) {
+      opened.push(`written until ${p.x} ${p.y}`);
+    },
     openLink(href) {
       opened.push(`link ${href}`);
     },
-    tick(id, line) {
+    tick(id, line, place) {
       opened.push(`tick ${id} ${line}`);
-      board.tick(id, line);
+      board.tick(id, line, place);
     },
     targetHovered: () => undefined,
     openDiagramEditor(id) {

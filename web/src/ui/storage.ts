@@ -6,6 +6,9 @@ import { parseBoard, storedForm, type BoardEntry, type View } from "../engine";
 const BOARD_KEY = "malzeit.board";
 /** The tab that wrote the board last, apart from the board, so it is cheap to read. */
 const TAB_KEY = "malzeit.board.tab";
+/** Which board that is: a new id with every change of its objects, apart from the board too. A tab
+ * whose board has another id is behind (ADR-6J36864M). */
+const CHANGE_KEY = "malzeit.board.change";
 /** How long after a change the board is written, in milliseconds. */
 export const WRITE_DELAY = 300;
 /** The rooms whose boards are kept, the latest first. */
@@ -105,6 +108,10 @@ export class BoardKeeper {
 
   /** Whether this keeper has written its board. */
   private wrote = false;
+  /** The id of the kept board this tab's board is or came from, null for none, and whether the
+   * board changed since. */
+  private change: string | null = null;
+  private boardDirty = false;
 
   /** `key`: where the board goes, the own board by default. Only the own board notes which
    * tab wrote it last. `onWritten` is called after each write with the objects written and
@@ -117,8 +124,20 @@ export class BoardKeeper {
     private readonly onWritten: (objects: BoardEntry[], became: boolean) => void = () => {},
   ) {}
 
-  /** The board, its name or its unsaved state changed. */
+  /** The board changed: it becomes the kept one, whichever tab wrote before. */
   changed(): void {
+    this.boardDirty = true;
+    this.schedule();
+  }
+
+  /** Only the board's name or its unsaved state changed: kept only while this tab's board is the
+   * kept one, so that saving or renaming in an old tab does not replace a newer board of another
+   * tab (spec "Saving and renaming in several tabs"). */
+  detailsChanged(): void {
+    this.schedule();
+  }
+
+  private schedule(): void {
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = setTimeout(() => this.write(), WRITE_DELAY);
   }
@@ -127,7 +146,7 @@ export class BoardKeeper {
    * an old tab does not replace a newer board of another tab (spec "Several tabs"). */
   viewChanged(): void {
     if (this.key !== BOARD_KEY) {
-      this.changed();
+      this.schedule();
       return;
     }
     let owner: string | null = null;
@@ -136,7 +155,7 @@ export class BoardKeeper {
     } catch {
       return;
     }
-    if (owner === this.tab) this.changed();
+    if (owner === this.tab) this.schedule();
   }
 
   /** Writes what is waiting now, as the page goes away. */
@@ -148,6 +167,7 @@ export class BoardKeeper {
   claim(): void {
     if (this.key !== BOARD_KEY) return;
     try {
+      this.change = localStorage.getItem(CHANGE_KEY);
       localStorage.setItem(TAB_KEY, this.tab);
     } catch {
       // Nothing is kept anyway; the first change says so.
@@ -157,14 +177,27 @@ export class BoardKeeper {
   private write(): void {
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = null;
+    const dirty = this.boardDirty;
+    // Also when the browser refuses: another tab may keep its board before this one tries again.
+    this.boardDirty = false;
+    const own = this.key === BOARD_KEY;
     const board = this.current();
     let became = !this.wrote;
     try {
-      if (this.key === BOARD_KEY) became = localStorage.getItem(TAB_KEY) !== this.tab;
+      // Asked now and not when the change was made: another tab may have written meanwhile.
+      if (own && !dirty && localStorage.getItem(CHANGE_KEY) !== this.change) return;
+      if (own) became = localStorage.getItem(TAB_KEY) !== this.tab;
       // In the file format, strokes compact (ADR-6HRH9JCS); a board kept by an older version
       // comes up to it when it is read (parseBoard).
       localStorage.setItem(this.key, JSON.stringify({ ...board, ...storedForm(board.objects) }));
-      if (this.key === BOARD_KEY) localStorage.setItem(TAB_KEY, this.tab);
+      if (own) {
+        localStorage.setItem(TAB_KEY, this.tab);
+        if (dirty) {
+          const id = randomId();
+          localStorage.setItem(CHANGE_KEY, id);
+          this.change = id;
+        }
+      }
     } catch {
       this.onRefused();
       return;

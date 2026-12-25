@@ -9,7 +9,7 @@ import type { Painter, TextRun } from "./painter";
 import { polySegs } from "./path";
 import { LINE_HEIGHT, type FontStyle, type Measure } from "./text";
 import { breakable } from "./textLayout";
-import type { TextFit, TextFont } from "./types";
+import type { TextFit, TextFont, TextPlace } from "./types";
 
 /** How a span looks; each flag is left out when off. */
 export interface SpanStyle {
@@ -132,6 +132,8 @@ export interface PlacedText {
   x: number;
   top: number;
   within?: Box;
+  /** Which of a connector's texts it is. */
+  place?: TextPlace;
 }
 
 /** How lines lie in the area: "center" centres paragraphs and headings line by line, and each run

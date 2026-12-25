@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import os
 import socket
 import socketserver
+import struct
+import sys
+import threading
 import time
 from http.server import ThreadingHTTPServer
 
@@ -13,7 +17,17 @@ from malzeit_server.handler import AppHandler, is_ip_literal
 from malzeit_server.info import read_build
 from malzeit_server.rooms import Rooms
 
+try:
+    import fcntl
+except ImportError:  # Windows has none.
+    fcntl = None
+
 ALL_INTERFACES = "0.0.0.0"
+INTERFACE_REQUESTS = {"linux": (0x8913, 0x8915), "darwin": (0xC0206911, 0xC0206921)}
+"""The numbers of the ioctl requests SIOCGIFFLAGS and SIOCGIFADDR, which ask for the flags and the IPv4
+address of a network interface; Python does not name them."""
+# Flags of an interface, the same on both systems: up, loopback, and connected to something.
+IFF_UP, IFF_LOOPBACK, IFF_RUNNING = 0x1, 0x8, 0x40
 SWEEP_INTERVAL = 60.0
 """Seconds between two removals of the rooms that have expired."""
 
@@ -42,6 +56,9 @@ class AppServer(ThreadingHTTPServer):
         self.build = read_build(app_dir)
         self.sweep_interval = sweep_interval
         self._sweep_at = time.monotonic() + sweep_interval
+        # Held while a large request is read as JSON and applied (LARGE_REQUEST in rooms.py). Taken
+        # before every other lock.
+        self.large_requests = threading.Lock()
         handler = functools.partial(AppHandler, directory=app_dir)
         super().__init__(address, handler)
 
@@ -56,7 +73,8 @@ class AppServer(ThreadingHTTPServer):
         )
 
     def colleague_urls(self) -> list[str]:
-        """The addresses colleagues can open, as the server printed them at start."""
+        """The addresses colleagues can open, looked up as at the start, so that a network joined
+        since then is among them."""
         host, port = self.server_address[:2]
         return share_urls(host, port, local_ipv4_addresses())[1]
 
@@ -99,22 +117,55 @@ def machine_names() -> set[str]:
 
 
 def local_ipv4_addresses() -> list[str]:
-    """The machine's IPv4 addresses other than loopback, sorted."""
-    found = set()
-    try:
-        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
-            found.add(info[4][0])
-    except OSError:
-        pass
-    # Connecting a UDP socket sends no packet; it only picks the interface that would be used
-    # for that address, which adds the address of the default route.
+    """The IPv4 addresses to give to colleagues, that of the default route first, since networks of
+    containers and virtual machines are among the others (server spec, "The addresses for
+    colleagues"; ADR-6J3BVZ3D). Where the interfaces cannot be asked, those of this machine's name."""
+    found = _default_route_address() + (_interface_addresses() or _host_name_addresses())
+    return [a for a in dict.fromkeys(found) if not a.startswith("127.") and a != ALL_INTERFACES]
+
+
+def _default_route_address() -> list[str]:
+    """This machine's address on the default route, or none without one. Connecting a UDP socket
+    sends no packet; it only picks the interface. The address asked for is one for documentation
+    (RFC 5737), which no network has a route of its own for, as a VPN has for 10.0.0.0/8."""
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
-            probe.connect(("10.255.255.255", 1))
-            found.add(probe.getsockname()[0])
+            probe.connect(("192.0.2.1", 1))
+            return [probe.getsockname()[0]]
     except OSError:
-        pass
-    return sorted(a for a in found if not a.startswith("127.") and a != "0.0.0.0")
+        return []
+
+
+def _interface_addresses() -> list[str]:
+    """The IPv4 address of each network interface that is up and connected, in the system's order.
+    Empty on Windows and wherever the interfaces cannot be asked."""
+    if fcntl is None or sys.platform not in INTERFACE_REQUESTS:
+        return []
+    ask_flags, ask_address = INTERFACE_REQUESTS[sys.platform]
+    found = []
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            for _, name in socket.if_nameindex():
+                # struct ifreq: 16 bytes of name, then the answer, which is the flags or a
+                # sockaddr_in with the address in its bytes 4 to 7. 40 bytes on 64-bit Linux, less elsewhere.
+                request = struct.pack("16s24x", os.fsencode(name))
+                # An interface without an IPv4 address answers with an error.
+                with contextlib.suppress(OSError):
+                    (flags,) = struct.unpack_from("H", fcntl.ioctl(probe, ask_flags, request), 16)
+                    if flags & IFF_UP and flags & IFF_RUNNING and not flags & IFF_LOOPBACK:
+                        found.append(socket.inet_ntoa(fcntl.ioctl(probe, ask_address, request)[20:24]))
+    except OSError:
+        return []
+    return found
+
+
+def _host_name_addresses() -> list[str]:
+    """The IPv4 addresses the system gives for this machine's name, sorted. On Windows these are
+    mostly those of its interfaces, on Debian only 127.0.1.1."""
+    try:
+        return sorted({info[4][0] for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)})
+    except OSError:
+        return []
 
 
 def share_urls(host: str, port: int, addresses: list[str]) -> tuple[list[str], list[str]]:

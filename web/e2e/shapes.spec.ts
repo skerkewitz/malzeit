@@ -68,7 +68,7 @@ test("Arrow: dragged to the right, its head is on the right, pointing right", as
   expect(await board.ink(214, 292)).toBe(0);
 });
 
-test("Pick Line: Line in the connector's row draws a connector without heads", async ({ board }) => {
+test("Pick Line: Line in the connector's tool option bar draws a connector without heads", async ({ board }) => {
   await board.press("a");
   await board.toolRow("Connector choices").getByRole("button", { name: "Line", exact: true }).click();
   await expect(board.toolRow("Connector choices").getByRole("button", { name: "Line", exact: true })).toHaveAttribute("aria-pressed", "true");
@@ -86,6 +86,47 @@ test("Back to Arrow: after Line, Arrow draws a connector with an open arrow at i
   await board.toolRow("Connector choices").getByRole("button", { name: "Arrow", exact: true }).click();
   await board.drag([[200, 300], [500, 300]]);
   expect((await board.objects())[0]).toMatchObject({ type: "connector", endHead: "arrow" });
+});
+
+test("Choosing Arrow again: the key, the row and the button bring its head back, and Line takes heads away", async ({ board }) => {
+  const row = (name: string) => board.toolRow("Connector choices").getByRole("button", { name, exact: true });
+  const noHead = () => board.style("End: No head").click();
+  const heads = async () => {
+    const { startHead, endHead } = (await board.objects()).at(-1)!;
+    return [startHead ?? "none", endHead ?? "none"];
+  };
+  let y = 200;
+  const draw = async () => {
+    y += 60;
+    await board.drag([[200, y], [500, y]]);
+    return heads();
+  };
+  await board.press("a");
+  // A head picked with the tool active holds from one connector to the next.
+  await noHead();
+  expect(await draw()).toEqual(["none", "none"]);
+  expect(await draw()).toEqual(["none", "none"]);
+  await board.press("a");
+  expect(await draw()).toEqual(["none", "arrow"]);
+  await noHead();
+  await row("Arrow").click();
+  expect(await draw()).toEqual(["none", "arrow"]);
+  await noHead();
+  await board.press("v");
+  await board.button("Connector").click();
+  expect(await draw()).toEqual(["none", "arrow"]);
+  // One picked for a selected arrow becomes the style of new ones until Arrow is chosen.
+  await board.press("v");
+  await board.click(350, y);
+  await noHead();
+  expect(await heads()).toEqual(["none", "none"]);
+  await board.press("a");
+  expect(await draw()).toEqual(["none", "arrow"]);
+  await board.press("l");
+  await board.style("End: Arrow").click();
+  expect(await draw()).toEqual(["none", "arrow"]);
+  await board.press("l");
+  expect(await draw()).toEqual(["none", "none"]);
 });
 
 test("Almost horizontal line: Shift makes it horizontal", async ({ board, page }) => {
@@ -127,6 +168,18 @@ test("a shape without a fill leaves a stroke inside it visible", { tag: "@regres
   await board.press("r");
   await board.drag([[200, 200], [400, 300]]);
   expect(await board.ink(300, 250)).toBeGreaterThan(100);
+});
+
+test("Click near a connection point: a click with the arrow or the line tool adds nothing", async ({ board }) => {
+  await board.press("r");
+  await board.drag([[300, 300], [500, 400]]);
+  for (const key of ["a", "l"]) {
+    for (const [x, y] of [[490, 350], [407, 356], [508, 350]] as const) {
+      await board.press(key);
+      await board.click(x, y);
+    }
+  }
+  expect(await board.objects()).toHaveLength(1);
 });
 
 test("Click with the rectangle tool: a click with a shape tool adds nothing", async ({ board }) => {

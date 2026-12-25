@@ -31,7 +31,7 @@ test("Keys on the buttons: each tool shows its key", async ({ board }) => {
 
 test("Only tools in the toolbar: no colours, widths, file, room or undo buttons", async ({ board }) => {
   const names = await board.toolbar().getByRole("button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
-  expect(names).toEqual(["Keep the tool", ...TOOLS.slice(0, 3), "Choose the pen", "Shape", "Choose the shape", "Connector", "Choose the connector", ...TOOLS.slice(5), "Mermaid diagram", "Choose the diagram type", "Recognise shapes"]);
+  expect(names).toEqual(["Tool selection lock", ...TOOLS.slice(0, 3), "Choose the pen", "Shape", "Choose the shape", "Connector", "Choose the connector", ...TOOLS.slice(5), "Mermaid diagram", "Choose the diagram type", "Recognise shapes"]);
 });
 
 test("Pick a tool with the mouse: a click on a tool button picks it", async ({ board }) => {
@@ -79,7 +79,7 @@ test("tool keys do nothing with Ctrl, Alt or Meta, or during a drag", { tag: "@r
   expect(await board.tool()).toBe("Pen");
 });
 
-test("Several rectangles in a row: with Keep the tool on, the tool stays active after drawing", async ({ board }) => {
+test("Several rectangles in a row: with the tool selection lock on, the tool stays active after drawing", async ({ board }) => {
   await board.press("r");
   await board.drag([[200, 200], [300, 300]]);
   await board.drag([[400, 200], [500, 300]]);

@@ -5,7 +5,7 @@ import { toScreen } from "../camera";
 import { connectorTexts, withConnectorText, type Writing } from "../connectorText";
 import { familyOf } from "../text";
 import type { ConnectorObject, TextPlace } from "../types";
-import { EditField } from "./field";
+import { EditField, type FieldOwner } from "./field";
 import { textOf, TextWatch } from "./textWatch";
 import type { Tool, ToolContext } from "./tool";
 
@@ -24,9 +24,11 @@ const LABELS: Record<TextPlace, string> = { text: "Connector text", startText: "
 /** The room for the caret beside a text that has not wrapped, in font sizes. */
 const CARET_ROOM = 1;
 
-export class ConnectorWriter implements Tool {
+export class ConnectorWriter implements Tool, FieldOwner {
   readonly cursor = "text";
   private editing: Editing | null = null;
+  /** What was written in last. */
+  private written: string | null = null;
 
   constructor(private readonly ctx: ToolContext) {}
 
@@ -102,6 +104,7 @@ export class ConnectorWriter implements Tool {
     const { editing } = this;
     if (!editing) return;
     this.editing = null;
+    this.written = editing.id;
     editing.field.close();
     this.ctx.editing.delete(editing.id);
     this.ctx.sceneChanged();
@@ -117,6 +120,10 @@ export class ConnectorWriter implements Tool {
       this.ctx.commit({ kind: "update", items: [{ before, after: withConnectorText(before, place, mine) }] });
     }
     if (conflict) this.ctx.textConflict(conflict);
+  }
+
+  ended(): void {
+    if (this.written !== null) this.ctx.written(this.written);
   }
 
   /** The open connector as it is on the board now. */

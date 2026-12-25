@@ -242,7 +242,7 @@ test("An old image takes any proportions: a 0.6.0 image opens without Keep propo
   await board.press("v");
   await board.click(...(await onPage(board, (image.x as number) + (image.w as number) / 2, (image.y as number) + (image.h as number) / 2)));
   expect(await board.selection()).toEqual([image.id]);
-  await expect(board.keepProportions()).not.toBeChecked();
+  await expect(board.keepProportions()).toHaveAttribute("aria-pressed", "false");
 });
 
 test("An old note: a 0.6.0 note with marks shows them as typed, centred, and the inspector shows Plain", async ({ board }) => {

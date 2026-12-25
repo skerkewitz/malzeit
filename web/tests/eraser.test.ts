@@ -83,6 +83,18 @@ describe("EraserTool", () => {
     expect(ctx.ops).toEqual([]);
   });
 
+  it("records nothing for a drag that is given up, and the shared board still has what it took", () => {
+    const ctx = fakeToolContext([segment("a", 0, 0, 100, 0), segment("b", 0, 50, 100, 50)]);
+    const eraser = new EraserTool(ctx);
+    eraser.down({ x: 50, y: 0 });
+    eraser.giveUp();
+    eraser.move([{ x: 50, y: 50 }]);
+    eraser.up();
+    expect(ctx.ops).toEqual([]);
+    ctx.board.reset();
+    expect(ctx.ids()).toEqual(["a", "b"]);
+  });
+
   it("keeps what it took so far when the drag is lost, and records nothing for an empty drag", () => {
     const ctx = fakeToolContext([segment("a", 0, 0, 100, 0)]);
     const eraser = new EraserTool(ctx);

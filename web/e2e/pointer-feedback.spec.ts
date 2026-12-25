@@ -62,7 +62,7 @@ test("Shift over an object: a plus before the click, a minus after it, at once a
   await shows(board, "move");
 });
 
-test("The pointer on a locked object; The pointer while writing: a padlock, and the normal arrow", async ({ board, page }) => {
+test("The pointer on a locked object; The pointer while writing: a padlock, and what a press does", async ({ board, page }) => {
   const id = await draw(board, "r", [300, 300], [400, 400]);
   await board.press("v");
   await board.click(300, 350);
@@ -80,7 +80,8 @@ test("The pointer on a locked object; The pointer while writing: a padlock, and 
   await board.press("v");
   await page.mouse.dblclick(900, 600);
   await expect(board.noteField()).toHaveCount(1);
-  await shows(board, "default", [600, 330]);
+  await shows(board, "move", [600, 330]);
+  await shows(board, "default", [600, 600]);
 });
 
 test("The parts of a connected arrow; A connected arrow that is not selected; A slip while selecting: what each part shows and does", async ({ board, page }) => {

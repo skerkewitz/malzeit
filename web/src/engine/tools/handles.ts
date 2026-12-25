@@ -22,7 +22,8 @@ const HOT_GROWS = 2;
 export const HANDLE_REACH = 6;
 /** The same for the ends of a line: about the size of a head, so that a press on the head takes the end. */
 export const END_REACH = 12;
-/** The smallest side a resized selection, or a cropped picture, keeps, in screen pixels. */
+/** The smallest side a resized selection, or a cropped picture, keeps, in screen pixels. A typed size, or a
+ * drag at another zoom, can have made it smaller. */
 export const MIN_SIZE = 8;
 /** The shortest drawn segment of a connector, or side of a polygon, that shows a handle in its middle
  * (move-and-resize spec, "Where a connector's handles sit" and "Shape a polygon by its corners"). */
@@ -103,8 +104,10 @@ export function singlePolygon(objects: BoardObject[], selection: ReadonlySet<str
 }
 
 /** The handles of a polygon besides those of its frame: on its corners, and in the middle of each side
- * that is long enough, where a drag adds a corner after the corner `side`. */
+ * that is long enough, where a drag adds a corner after the corner `side`. A polygon smaller than a drag allows
+ * has only those of its frame, as its corners' would leave no place to take it and move it. */
 export function polygonHandles(o: ShapeObject, zoom: number): { corners: Point[]; sides: (Point & { side: number })[] } {
+  if (Math.max(o.w, o.h) * zoom < MIN_SIZE) return { corners: [], sides: [] };
   const corners = cornerPoints(o);
   const sides = corners.flatMap((a, side) => {
     const b = corners[(side + 1) % corners.length];
@@ -124,7 +127,7 @@ export function widen(box: Box, gap: number, zoom: number): Box {
   return { x: box.x - g, y: box.y - g, w: box.w + 2 * g, h: box.h + 2 * g };
 }
 
-/** The selection's frame, in canvas units, or null when the selection shows end handles or
+/** The selection border, in canvas units, or null when the selection shows end handles or
  * is empty. */
 export function selectionFrame(objects: BoardObject[], selection: Set<string>, measure: Measure, zoom: number): Box | null {
   if (singleLine(objects, selection)) return null;

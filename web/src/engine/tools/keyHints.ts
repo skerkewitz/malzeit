@@ -26,6 +26,16 @@ export function snapHints(targets: SnapTargets, p: Point): KeyHint[] {
   return snapsAt(targets, p.x, p.y) ? [{ keys: ["ctrl"], does: "snap to nothing" }] : [];
 }
 
+/** Escape during a drag, which the engine reads for every tool. */
+const GIVE_UP: KeyHint = { keys: ["escape"], does: "give up" };
+
+/** The hints during a drag that Escape gives up, from the tool's own `hints`: what else Escape does has to wait. */
+export function givingUp(hints: readonly KeyHint[]): KeyHint[] {
+  const during = hints.filter((hint) => !hint.keys.includes("escape"));
+  const always = hints.some((hint) => hint.always && !during.includes(hint));
+  return [...during, always ? { ...GIVE_UP, always } : GIVE_UP];
+}
+
 /** `hints` with whether a key of each is `held`. */
 export function shownHints(hints: readonly KeyHint[], held: Held): ShownHint[] {
   return hints.map((hint) => ({ ...hint, held: hint.keys.some((key) => (key === "shift" && held.shift) || (key === "ctrl" && held.ctrl)) }));

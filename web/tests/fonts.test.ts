@@ -99,8 +99,8 @@ describe("picking a font", () => {
     const stroke: BoardObject = { id: "p", type: "stroke", points: [0, 0, 1, 1], color: "#1e1e1e", width: 3 };
     expect(restyledObject(stroke, { font: "mono" })).toBe(stroke);
     expect(restyledObject(text, { font: "Arial" as never })).toBe(text);
-    expect(styleAfter(DEFAULT_STYLE, { font: "mono" }, false).font).toBe("mono");
-    expect(styleAfter(DEFAULT_STYLE, { font: "Arial" as never }, false)).toBe(DEFAULT_STYLE);
+    expect(styleAfter(DEFAULT_STYLE, { font: "mono" }, new Set()).font).toBe("mono");
+    expect(styleAfter(DEFAULT_STYLE, { font: "Arial" as never }, new Set())).toBe(DEFAULT_STYLE);
   });
 
   it("lets a growing shape be as tall as its text needs", () => {

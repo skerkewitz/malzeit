@@ -7,12 +7,15 @@ import io
 import ipaddress
 import os
 import socket
+import struct
+import sys
 import tempfile
 import threading
 import unittest
 from unittest import mock
 
 from malzeit_server import cli
+from malzeit_server import server as server_module
 from malzeit_server.server import AppServer, local_ipv4_addresses, share_urls
 
 SECRET = "not for the browser"
@@ -214,7 +217,7 @@ class StartTest(unittest.TestCase):
         server = cli.start(args, io.StringIO(), quiet=True)
         try:
             self.assertEqual((server.rooms.expiry, server.rooms.max_rooms), (24 * 3600, 100))
-            self.assertEqual((server.rooms.max_objects, server.rooms.max_patches), (20_000, 20_000))
+            self.assertEqual((server.rooms.max_objects, server.rooms.max_patches), (20_000, 40_000))
         finally:
             server.server_close()
         args = cli.parse_args(
@@ -240,6 +243,14 @@ class StartTest(unittest.TestCase):
                     self.assertEqual(stopped.exception.code, 2)
                     self.assertIn(option, error.getvalue())
                     self.assertNotIn("Traceback", error.getvalue())
+
+    def test_help_says_which_room_gives_way(self):
+        out = io.StringIO()
+        with mock.patch("sys.stdout", out), self.assertRaises(SystemExit):
+            cli.parse_args(["--help"])
+        words = " ".join(out.getvalue().split())
+        self.assertIn("first the oldest that nobody ever joined", words)
+        self.assertIn("then the one that has been empty longest", words)
 
     def test_start_prints_where_to_open_it(self):
         out = io.StringIO()
@@ -309,6 +320,67 @@ class AddressTest(unittest.TestCase):
         for address in local_ipv4_addresses():
             parsed = ipaddress.IPv4Address(address)
             self.assertFalse(parsed.is_loopback)
+
+    def test_each_interface_that_is_connected_gives_its_address(self):
+        up, loopback, running = 0x1, 0x8, 0x40
+        interfaces = {
+            "lo": (up | loopback | running, "10.255.255.254"),
+            "docker0": (up | running, "172.17.0.1"),
+            "docker1": (up, "172.18.0.1"),
+            "eth0": (up | running, "192.168.1.20"),
+            "eth1": (0, "192.168.2.20"),
+            "tun0": (up | running, "10.8.0.5"),
+            "wlan0": (up | running, None),
+        }
+        # The numbers of Linux and macOS, from sockios.h of each.
+        for system, ask_flags, ask_address in (("linux", 0x8913, 0x8915), ("darwin", 0xC0206911, 0xC0206921)):
+
+            def ioctl(_, number, request, ask_flags=ask_flags, ask_address=ask_address):
+                flags, address = interfaces[request[:16].rstrip(b"\0").decode()]
+                if number == ask_flags:
+                    return request[:16] + struct.pack("H22x", flags)
+                self.assertEqual(number, ask_address)
+                if address is None:
+                    raise OSError("no address")
+                return request[:16] + struct.pack("4x4s16x", socket.inet_aton(address))
+
+            requests = {sys.platform: server_module.INTERFACE_REQUESTS[system]}
+            with self.subTest(system=system), mock.patch.object(server_module, "fcntl", mock.Mock(ioctl=ioctl)), \
+                    mock.patch.object(server_module, "INTERFACE_REQUESTS", requests), \
+                    mock.patch.object(socket, "if_nameindex", lambda: list(enumerate(interfaces)), create=True), \
+                    mock.patch.object(server_module, "_default_route_address", return_value=["192.168.1.20"]):
+                self.assertEqual(local_ipv4_addresses(), ["192.168.1.20", "172.17.0.1", "10.8.0.5"])
+
+    @unittest.skipUnless(sys.platform in server_module.INTERFACE_REQUESTS, "only Linux and macOS tell their interfaces")
+    def test_this_machine_tells_its_interfaces(self):
+        found = server_module._interface_addresses()
+        if server_module._default_route_address():
+            self.assertTrue(found)
+        for address in found:
+            # Only an address of this machine can be bound.
+            with self.subTest(address=address), socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+                probe.bind((address, 0))
+
+    def test_without_the_interfaces_the_machine_name_gives_the_addresses(self):
+        named = [(socket.AF_INET, 0, 0, "", (a, 0)) for a in ("192.168.1.20", "127.0.1.1", "10.8.0.5", "10.8.0.5")]
+        refused = mock.Mock(ioctl=mock.Mock(side_effect=OSError("not here")))
+        for case, fcntl in (("Windows", None), ("a system that refuses", refused)):
+            with self.subTest(case=case), mock.patch.object(server_module, "fcntl", fcntl), \
+                    mock.patch.object(socket, "getaddrinfo", return_value=named), \
+                    mock.patch.object(server_module, "_default_route_address", return_value=["192.168.1.20"]):
+                self.assertEqual(local_ipv4_addresses(), ["192.168.1.20", "10.8.0.5"])
+
+    def test_the_default_route_comes_first_at_start_and_in_the_share_dialog(self):
+        folder = AppFolder()
+        self.addCleanup(folder.cleanup)
+        out = io.StringIO()
+        with mock.patch.object(server_module, "_interface_addresses", return_value=["172.17.0.1", "10.8.0.5", "192.168.1.20"]), \
+                mock.patch.object(server_module, "_default_route_address", return_value=["192.168.1.20"]):
+            server = cli.start(cli.parse_args(["--port", "0", "--app-dir", folder.app]), out, quiet=True)
+            self.addCleanup(server.server_close)
+            links = ["http://%s:%d/" % (a, server.server_address[1]) for a in ("192.168.1.20", "172.17.0.1", "10.8.0.5")]
+            self.assertIn("Colleagues can open:\n  %s\n" % "\n  ".join(links), out.getvalue())
+            self.assertEqual(server.colleague_urls(), links)
 
     def test_all_interfaces_lists_localhost_and_each_address(self):
         here, shared = share_urls("0.0.0.0", 8080, ["192.168.1.20"])

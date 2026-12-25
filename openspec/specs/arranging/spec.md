@@ -10,8 +10,8 @@ on top of it.
 
 ### Requirement: Group and ungroup
 Ctrl+G (Command for Ctrl on macOS, here and below) and Group SHALL make one group of the selected
-objects and groups, when there are at least two; groups inside it SHALL stay groups. Ctrl+Shift+G
-and Ungroup SHALL take each selected group apart into what it was made of, leaving the groups
+objects and groups, when there are at least two, not counting frames (see "Frames are not grouped"); groups
+inside it SHALL stay groups. Ctrl+Shift+G and Ungroup SHALL take each selected group apart into what it was made of, leaving the groups
 inside it. Neither SHALL change how the board looks or what is selected. A group of which only one
 object is left SHALL count as that object alone.
 
@@ -38,7 +38,7 @@ restyled, copied, exported and deleted as several selected objects are.
 
 ### Requirement: Inside a group
 A double-click on an object in a group SHALL go one group further in and pick the object, or the
-group it is in there. While something is picked inside a group, a dashed frame SHALL show around that
+group it is in there. While something is picked inside a group, a dashed group border SHALL show around that
 group, and clicks on its other objects SHALL pick within it. Escape SHALL go back from inside a
 group to the whole group. A click outside the group SHALL leave it.
 
@@ -126,3 +126,16 @@ handles, so that it can be unlocked.
 #### Scenario: Click a locked object
 - **WHEN** the user clicks a locked filled rectangle where nothing else is
 - **THEN** it is selected without handles, and its quick bar offers Unlock and no colours
+
+### Requirement: Frames are not grouped
+Ctrl+G and Group SHALL leave selected frames out of the group they make of the others, and a notice SHALL say that
+frames cannot be grouped and were left out. With frames and fewer than two other objects or groups selected, nothing
+SHALL be grouped, and the notice SHALL say why. The selection SHALL stay as it is.
+
+#### Scenario: Group with a frame
+- **WHEN** a frame and two notes beside it are selected and the user presses Ctrl+G
+- **THEN** the two notes are a group without the frame, and a notice says that frames cannot be grouped and the frame was left out
+
+#### Scenario: Nothing to group but frames
+- **WHEN** the user presses Ctrl+G with a frame and a note selected, and then with two frames
+- **THEN** nothing is grouped, and a notice says both times that frames cannot be grouped

@@ -1,3 +1,4 @@
+import { parseMindmap } from "@mermaid-js/diagram-mindmap/language";
 import { describe, expect, it } from "vitest";
 import { addChild, addSibling, mindmapNodes, moveUnder, remove, rename, reorder, setShape, type Edit, type MindmapShape } from "../src/engine/mindmap";
 
@@ -92,6 +93,59 @@ describe("naming", () => {
     expect(tree("mindmap\n  a\\-b \\*c\\*")).toEqual(["-1:a-b \\*c\\*"]);
   });
 
+  // The text between the brackets, how it opens, what the user makes of it, and how it is written then.
+  it.each([
+    ["one<br>two", "one two", "one two!", "one<br>two!"],
+    ["one<br/>two", "one two", "one, two", "one,<br/>two"],
+    ["one\\ntwo", "one two", "zero one two", "zero one\\ntwo"],
+    ["x #copy; y &mdash; #8594;", "x © y — →", "x © z — →", "x #copy; z &mdash; #8594;"],
+    ["#copy;#nbsp;2026", "© 2026", "© 2027", "#copy;#nbsp;2027"],
+    ["&copy 2026", "© 2026", "©2026", "©2026"],
+    ["#nope; a", "#nope; a", "#nope; ab", "#nope; ab"],
+    ["<b>x</b> y", "<b>x</b> y", "<b>x</b> yz", "<b>x</b> yz"],
+    ["2*3*4", "2*3*4", "2*3*4 = 24", "2*3*4 = 24"],
+    ["2*3*4", "2*3*4", "2*3*45 *x*", "2#42;3#42;45 *x*"],
+    ["\\*a\\* b", "\\*a\\* b", "\\*a\\* bc", "\\*a\\* bc"],
+    ['"a (b)<br>c"', "a (b) c", "a (b) cd", '"a (b)<br>cd"'],
+    ['"`**a** (b)`"', "**a** (b)", "**a** (b) `c`", '" **a** (b) `c`"'],
+    ['"x"', "x", "`x`", '" `x`"'],
+    ["a", "a", "a &copy b #copy;", "a #38;copy b #35;copy;"],
+  ])("keeps what was not touched in %s", (inner, opens, typed, then) => {
+    const source = (text: string) => `mindmap\n  r[${text}]`;
+    expect(mindmapNodes(source(inner))[0].label).toBe(opens);
+    expect(rename(source(inner), 0, typed)).toBe(source(then));
+    expect(mindmapNodes(source(then))[0].label).toBe(typed);
+    expect(rename(source(inner), 0, opens)).toBe(source(inner));
+  });
+
+  it("reads a changed name back as it was typed, whatever the source had", () => {
+    // A fixed sequence of numbers, so that a failure comes again.
+    let seed = 11;
+    const next = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    const written = ["a", "b c", " ", "*", "**", "_", "`", "\\", "<br>", "#copy;", "&mdash;", "&copy", "#foo;", "&", "#", "<", ">", "<b>", "</b>", "#42;", "#lt;", "%", "%%", ";", "copy;", "(", "]", "é", "\\n", "\\*", "#nbsp;", "mindmap", "-", ":"];
+    const typed = ["a", " ", "*", "**", "_", "`", "\\", "<", ">", "&", "#", ";", "copy;", "(", '"', "%", "b>", "mindmap", "-", ":"];
+    const quotes = [["", ""], ['"', '"'], ['"`', '`"']];
+    let tried = 0;
+    for (let k = 0; k < 1200; k++) {
+      const [open, close] = quotes[next(3)];
+      const inner = Array.from({ length: 1 + next(6) }, () => written[next(written.length)]).join("");
+      const source = `mindmap\n  r[${open}${inner}${close}]`;
+      const { ast, diagnostics } = parseMindmap(source);
+      if (diagnostics.length || ast.children[0].range.end !== source.length) continue;
+      const { label, shape } = mindmapNodes(source)[0];
+      if (!label || shape !== "rect") continue;
+      const at = next(label.length + 1);
+      const name = label.slice(0, at) + typed[next(typed.length)] + label.slice(at + (next(3) ? 0 : next(label.length - at + 1)));
+      const renamed = rename(source, 0, name);
+      // As in a node that had nothing to keep.
+      const expected = mindmapNodes(rename("mindmap\n  r[z]", 0, name))[0].label;
+      expect(mindmapNodes(renamed)[0].label, `${source} renamed to ${name}`).toBe(expected);
+      expect(mindmapNodes(setShape(renamed, 0, "default").source).map((n) => n.label), `${source} renamed to ${name}: ${renamed}`).toEqual([expected]);
+      tried++;
+    }
+    expect(tried).toBeGreaterThan(400);
+  });
+
   it("changes nothing but the name, an id before the brackets included", () => {
     expect(rename(MAP, 4, "New")).toBe(MAP.replace("A box", "New"));
     expect(rename(MAP, 0, "New")).toBe(MAP.replace("malzeit", "New"));
@@ -99,6 +153,65 @@ describe("naming", () => {
 
   it("shows a line break and quotes in a hand-written name as plain text", () => {
     expect(tree('mindmap\n  r["a<br/>b (c)"]')).toEqual(["-1:a b (c)"]);
+  });
+});
+
+describe("blanks between the brackets and the quotes", () => {
+  const BRACKETS: Record<string, [string, string]> = { rect: ["[", "]"], rounded: ["(", ")"], circle: ["((", "))"], hexagon: ["{{", "}}"], cloud: [")", "("], bang: ["))", "(("] };
+  const all = Object.entries(BRACKETS) as [MindmapShape, [string, string]][];
+  const map = (node: string) => `mindmap\n  root\n    ${node}\n      sub\n    last`;
+
+  // Mermaid refuses these sources, but they reach an open editor through the inspector, undo and a room.
+  it("keeps the quotes and a blank before the closing bracket, in every shape", () => {
+    for (const [shape, [open, close]] of all)
+      for (const id of ["b", ""])
+        for (const blank of [" ", "\t", "  "])
+          for (const [quote, end] of [['"', '"'], ['"`', '`"']]) {
+            const node = (text: string, [o, c] = [open, close]) => map(`${id}${o}${quote}${text}${end}${blank}${c}`);
+            expect(mindmapNodes(node("x"))[1]).toMatchObject({ label: "x", shape });
+            expect(rename(node("x"), 1, "new name")).toBe(node("new name"));
+            expect(tree(node("new name"))).toEqual(["-1:root", "0:new name", "1:sub", "0:last"]);
+            for (const [next, brackets] of all) expect(setShape(node("x"), 1, next).source).toBe(node("x", brackets));
+            expect(setShape(node("x"), 1, "default").source).toBe(map("x"));
+          }
+  });
+
+  it("reads any changed name back as it was typed", () => {
+    // A fixed sequence of numbers, so that a failure comes again.
+    let seed = 17;
+    const next = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    const parts = ["a", "b c", " ", "*", "_", "`", "\\", "<br>", "#copy;", "(", ")", "[", "]", "{", "}", "((", "}}", "-", ":", "%", ";", "&", '"', "mindmap"];
+    const make = (from: string[]) => Array.from({ length: 1 + next(5) }, () => from[next(from.length)]).join("");
+    let tried = 0;
+    for (let k = 0; k < 1500; k++) {
+      const [shape, [open, close]] = all[next(all.length)];
+      const [quote, end] = [['"', '"'], ['"`', '`"'], ["", ""]][next(3)];
+      const [before, after] = [[" ", ""], ["", " "], [" ", "\t"]][next(3)];
+      const source = map(`b${open}${before}${quote}${make(parts.filter((p) => !/["`]/.test(p)))}${end}${after}${close}`);
+      // Apart from the blank behind the quote, Mermaid has to take it.
+      const refused = quote && !before ? source.replace(`${end}${after}${close}`, end + close) : source;
+      if (parseMindmap(refused).diagnostics.length || mindmapNodes(refused)[1].shape !== shape || !mindmapNodes(refused)[1].label) continue;
+      const name = make(parts);
+      const expected = mindmapNodes(rename("mindmap\n  r[z]", 0, name))[0].label;
+      const renamed = rename(source, 1, name);
+      expect(tree(renamed), `${source} renamed to ${name}: ${renamed}`).toEqual(["-1:root", `0:${expected}`, "1:sub", "0:last"]);
+      const cut = (s: string) => [s.slice(0, s.indexOf(open) + open.length + before.length), s.slice(s.lastIndexOf(close) - after.length)];
+      expect(cut(renamed), `${source} renamed to ${name}`).toEqual(cut(source));
+      const bare = setShape(renamed, 1, "default").source;
+      expect(tree(bare), `${renamed} without brackets: ${bare}`).toEqual(["-1:root", `0:${expected}`, "1:sub", "0:last"]);
+      tried++;
+    }
+    expect(tried).toBeGreaterThan(700);
+  });
+
+  // Quotes behind a blank are a part of the name for Mermaid, which draws them.
+  it("writes a name as typed where the quotes are a part of it", () => {
+    for (const [, [open, close]] of all) {
+      const node = (text: string) => map(`b${open} ${text} ${close}`);
+      expect(tree(node('"x"'))[1]).toBe('0:"x"');
+      expect(rename(node('"x"'), 1, '"y"')).toBe(node('"y"'));
+      expect(rename(node('"x"'), 1, "new name")).toBe(node("new name"));
+    }
   });
 });
 
@@ -175,6 +288,7 @@ describe("shapes", () => {
     expect(setShape(MAP, 4, "circle").source).toBe(MAP.replace("b[A box]", "b((A box))"));
     expect(setShape("mindmap\n  r[a<br/>b]", 0, "cloud").source).toBe("mindmap\n  r)a<br/>b(");
     expect(setShape("mindmap\n  r[a<br/>b]", 0, "default").source).toBe("mindmap\n  a<br/>b");
+    expect(setShape('mindmap\n  r["a (#copy;)<br>b"]', 0, "default").source).toBe("mindmap\n  a #40;#copy;#41;<br>b");
   });
 });
 

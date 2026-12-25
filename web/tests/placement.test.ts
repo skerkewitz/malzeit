@@ -16,7 +16,7 @@ describe("barPlace (quick-bar spec, 'The quick bar at the selection')", () => {
     expect(at).toEqual({ x: 350, y: 70 + 80 + GAP, below: true });
   });
 
-  it("leaves room for the dots around a shape, above and below", () => {
+  it("leaves room for the connect dots around a shape, above and below", () => {
     expect(barPlace({ x: 400, y: 300, w: 100, h: 80 }, bar, area, bands, DOTS_GAP).y).toBe(300 - DOTS_GAP - 36);
     expect(barPlace({ x: 400, y: 70, w: 100, h: 80 }, bar, area, bands, DOTS_GAP).y).toBe(150 + DOTS_GAP);
   });

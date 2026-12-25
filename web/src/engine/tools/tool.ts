@@ -48,9 +48,9 @@ export interface ToolContext {
   /** The ids of the selected objects; tools change it and then call selectionChanged. */
   readonly selection: Selection;
   selectionChanged(): void;
-  /** Opens the text or note at `p` for writing with the text or note tool's field, while the
+  /** Opens the text or note `id` for writing with the text or note tool's field, while the
    * active tool stays; returns that tool, which then owns the open field. */
-  openForWriting(type: "text" | "note", p: Point): Tool;
+  openForWriting(type: "text" | "note", id: string): Tool;
   /** Opens the text of the shape `id` for writing, while the active tool stays; returns the
    * tool that owns the open field (shape-text spec). */
   openShapeText(id: string): Tool;
@@ -70,14 +70,22 @@ export interface ToolContext {
   textConflict(conflict: TextConflict): void;
   /** Opens the checked address `href` in a new tab that cannot reach this page (ADR-6HWPPGJK). */
   openLink(href: string): void;
-  /** Ticks or unticks the box on line `line` of the text of the object `id`, as one change. */
-  tick(id: string, line: number): void;
+  /** Ticks or unticks the box on line `line` of the text of the object `id`, of a connector the one at
+   * `place`, as one change. */
+  tick(id: string, line: number, place?: TextPlace): void;
   /** The pointer rests on `target` in a formatted text, or on nothing that Ctrl+click acts on. */
   targetHovered(target: TextTarget | null): void;
   /** The active tool did what it was picked for: it made or wrote the object `id`, or null when it
    * only selected. Goes back to Select, with that object alone selected, unless the user keeps the
    * tool (tool-selection spec, "Back to Select after use"). */
   used(id: string | null): void;
+  /** Escape, or Enter in a field of one line, ended writing in the object `id`, whichever tool opened it: it
+   * is selected if it is still on the board, unless the user keeps a tool that selects nothing (selection
+   * spec, "What is selected after writing"). */
+  written(id: string): void;
+  /** A press at `p` on the board ended writing with the active tool, which made or changed something. Goes
+   * back to Select as `used` does, with what a click there selects. */
+  writtenUntil(p: Point): void;
   /** Asks the UI to open the editor of the diagram `id` (mermaid-diagrams and mindmap-editor
    * specs), after a double-click at `at` on the board. */
   openDiagramEditor(id: string, at?: Point): void;
@@ -87,7 +95,7 @@ export interface ToolContext {
 
 /** What Ctrl+click or Cmd+click acts on in a formatted text, with its box on the board: a link,
  * which it opens (ADR-6HWPPGJK), or a box of a checklist, which it ticks (ADR-6HX080GS). */
-export type TextTarget = { kind: "link"; href: string; box: Box } | { kind: "check"; id: string; line: number; checked: boolean; box: Box };
+export type TextTarget = { kind: "link"; href: string; box: Box } | { kind: "check"; id: string; place: TextPlace; line: number; checked: boolean; box: Box };
 
 export interface Point {
   x: number;
@@ -128,6 +136,12 @@ export interface Tool {
   up(p: Point, e: PointerEvent): void;
   /** The drag ended without a release, such as a lost pointer. */
   cancel(): void;
+  /** Escape gave the drag up: forgets it, and records nothing. The engine then puts the board, the selection
+   * and the view back as they were at the press. Without it `cancel` does that. */
+  giveUp?(): void;
+  /** Whether giving up the present drag makes a difference, so that the hint bar names Escape;
+   * without it every drag does. */
+  givesUp?(): boolean;
   /** Draws what the tool is making on the live layer, in canvas units. */
   preview(ctx: CanvasRenderingContext2D): void;
   /** What the tool is making that is not on the board yet, such as a stroke being drawn, for

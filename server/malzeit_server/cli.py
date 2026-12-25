@@ -77,7 +77,7 @@ def _count(text: str) -> int:
 def _limit(text: str) -> int:
     """The value of --max-objects and --max-patches: a whole number from 1 up to the largest a
     browser reads exactly, as the welcome hands it to the browsers (room-server spec, "Options for
-    the board limits"). Above about 200,000 the 4 MB request and the 20 MB board decide first."""
+    the board limits"). Above about 500,000 the 24 MB request and the 20 MB board decide first."""
     try:
         count = int(text)
     except ValueError:
@@ -119,8 +119,9 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         type=_count,
         default=MAX_ROOMS,
         metavar="ROOMS",
-        help="the most rooms held at a time; at the limit a new room takes the place of the "
-        "one that has been empty longest (default: %(default)s)",
+        help="the most rooms held at a time; at the limit a new room takes the place of one "
+        "nobody is in: first the oldest that nobody ever joined, unless it was made in the last minute, "
+        "then the one that has been empty longest (default: %(default)s)",
     )
     parser.add_argument(
         "--max-objects",

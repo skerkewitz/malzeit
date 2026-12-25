@@ -11,7 +11,7 @@ they never cover what is being edited.
 ### Requirement: The quick bar at the selection
 While objects are selected with the Select or Lasso tool, a quick bar SHALL show just above the
 selection, below it when there is no room above, and always inside the board's area, and far
-enough away to leave the dots around a shape or note free (see `connect-from-dots`). It SHALL
+enough away to leave the connect dots around a shape or note free (see `connect-from-dots`). It SHALL
 follow the selection when the selection or the view moves. It SHALL be hidden while the user
 drags, draws, pans or writes a text or note, and
 while the menu at an arrow's end is open.
@@ -28,14 +28,12 @@ while the menu at an arrow's end is open.
 - **WHEN** the user drags the selected rectangle
 - **THEN** the quick bar is hidden during the drag and shows above the rectangle's new place after it
 
-#### Scenario: Clear of the dots
+#### Scenario: Clear of the connect dots
 - **WHEN** the user selects a rectangle in the middle of the board
-- **THEN** the quick bar is above the rectangle's top dot and does not cover it
+- **THEN** the quick bar is above the rectangle's top connect dot and does not cover it
 
 ### Requirement: What the quick bar holds
-The quick bar SHALL hold the line colour and the width when the selection holds a stroke,
-connector or shape and otherwise only texts, diagrams and images; the line colour, the text
-size and the font for texts alone; the note colours for notes alone; Details and Crop (Reset while
+The quick bar SHALL hold what "Style in the quick bar" says; the note colours for notes alone; Details and Crop (Reset while
 cropping) for one image; Edit
 source for one Mermaid diagram; and Delete and More always. Width, Text size and Font SHALL be buttons
 that open their controls (see `drawing-style`). What they share SHALL look
@@ -109,7 +107,8 @@ thin dashed line to the objects it belongs to, which follows the objects when th
 ### Requirement: Pin a panel to its objects
 The quick bar and each popover SHALL have a pin button at its right end that shows whether the
 panel is pinned. A pinned panel SHALL stay open where it is and stay tied to the objects it was
-opened for: it SHALL show and change those objects whatever is selected afterwards. Selecting
+opened for: it SHALL show and change those objects whatever is selected afterwards. A style picked in
+a pinned bar SHALL become the style for new objects as one from an unpinned bar does. Selecting
 other objects SHALL give them their own quick bar beside the pinned one.
 
 #### Scenario: Pinned details stay with the image
@@ -118,7 +117,7 @@ other objects SHALL give them their own quick bar beside the pinned one.
 
 #### Scenario: Change through a pinned bar
 - **WHEN** the user pins the quick bar of a rectangle, selects an ellipse, and picks red in the pinned bar
-- **THEN** the rectangle turns red and the ellipse keeps its colour
+- **THEN** the rectangle turns red, the ellipse keeps its colour, and the next object drawn is red
 
 ### Requirement: When a pinned panel goes away
 A pinned panel SHALL go away when the user unpins it, when the user picks a tool other than
@@ -249,14 +248,18 @@ SHALL act on the bar's objects, also a pinned bar's. Escape or a click elsewhere
 - **THEN** the menu shows Remove frame Ctrl+Shift+G and no Rename
 
 ### Requirement: Arranging in the More menu
-Between editing and Export…, More SHALL hold Group (Ctrl+G) when the bar's objects are more than one
-object or group, Ungroup (Ctrl+Shift+G) when they hold a group, Bring to front (PgUp), Bring forward
+Between editing and Export…, More SHALL hold Group (Ctrl+G) when the bar's objects without the frames
+among them are more than one object or group, Ungroup (Ctrl+Shift+G) when they hold a group, Bring to front (PgUp), Bring forward
 (Shift+PgUp), Send backward (Shift+PgDn), Send to back (PgDn) and Lock (Ctrl+Shift+L). See
 `arranging` for what they do.
 
 #### Scenario: Group from the menu
 - **WHEN** two notes are selected and the user chooses Group in More, and then opens More again
 - **THEN** the menu has Ungroup in place of Group
+
+#### Scenario: Group from the menu with a frame
+- **WHEN** a frame and two notes beside it are selected and the user chooses Group in More
+- **THEN** the notes are a group, and the notice of Ctrl+G shows (see "Frames are not grouped" in `arranging`)
 
 #### Scenario: Arrange from a pinned bar
 - **WHEN** the quick bar of a rectangle is pinned, an ellipse drawn later is selected, and the user chooses Bring to front in the pinned bar's More
@@ -375,7 +378,7 @@ The menu that offers what to add at the end of an arrow (see "Choose what comes 
 view moves.
 
 #### Scenario: Menu near the edge
-- **WHEN** the user drags an arrow from a dot to 10 pixels from the right edge of the board and releases it
+- **WHEN** the user drags an arrow from a connect dot to 10 pixels from the right edge of the board and releases it
 - **THEN** the whole menu shows inside the board's area
 
 ### Requirement: Styles in the More menu
@@ -462,9 +465,34 @@ place of the selection. See `selection` for what it adds.
 - **THEN** both rectangles and the arrow are selected, and the ellipse is not
 
 ### Requirement: Font in the quick bar
-For texts alone the quick bar SHALL have the button Font beside Text size, with two letters in the font the texts
+Beside Text size the quick bar SHALL have the button Font, with two letters in the font the texts
 share. It SHALL open the four fonts, each name in its own font (see `drawing-style`).
 
 #### Scenario: Font in the quick bar
 - **WHEN** a text is selected and the user opens Font in the quick bar, points at Handwritten, presses Escape, opens it again and picks Serif
 - **THEN** the text keeps its font at Escape, and is in Serif after the pick
+
+### Requirement: The key that opens
+In More, Enter SHALL show at Edit mind map, and at Edit source for any other diagram. The tooltips of these two and of Crop on the
+bar SHALL show it as well.
+
+#### Scenario: The key of a mind map
+- **WHEN** one flowchart is selected and the user opens More, and then does the same with a mind map
+- **THEN** the menu shows Edit source Enter for the flowchart, and Edit mind map Enter and Edit source without a key for the mind map
+
+#### Scenario: The key of Crop
+- **WHEN** one image is selected and the user rests the pointer on Crop in its quick bar
+- **THEN** the tooltip shows Enter
+
+### Requirement: Style in the quick bar
+When the selection holds a stroke, connector or shape, the quick bar SHALL hold the line colour and the width. When it
+holds a text and none of these, the bar SHALL hold the line colour, the text size and the font. Diagrams, images and
+frames in the selection SHALL make no difference to this; with a note in it the bar SHALL hold none of these.
+
+#### Scenario: A text and an image
+- **WHEN** a red text and an image are selected
+- **THEN** the quick bar shows the line colour red, Text size, Font, Align, Delete and More, and no width
+
+#### Scenario: A frame and a shape
+- **WHEN** a frame and a red rectangle beside it are selected
+- **THEN** the quick bar shows the line colour red, the width, Align, Delete and More

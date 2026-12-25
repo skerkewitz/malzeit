@@ -210,6 +210,56 @@ test("a group goes into a frame as a whole", { tag: "@regression" }, async ({ bo
   expect((await get(board, b)).x).toBeGreaterThan(400);
 });
 
+const said = (board: Board) => board.page.getByRole("alert").filter({ hasText: "cannot be grouped" });
+
+test("Group with a frame: the notes become a group without the frame, and a notice says so", async ({ board }) => {
+  const f = await draw(board, "f", 100, 150, 300, 300);
+  const a = await note(board, 500, 300);
+  const b = await note(board, 800, 300);
+  await board.press("v");
+  await board.press("Control+a");
+  await board.press("Control+g");
+  await expect(said(board)).toContainText("Frames cannot be grouped, so the frame was left out.");
+  expect((await get(board, a)).groups).toHaveLength(1);
+  expect((await get(board, b)).groups).toEqual((await get(board, a)).groups);
+  expect((await get(board, f)).groups).toBeUndefined();
+  expect((await board.selection()).sort()).toEqual([f, a, b].sort());
+});
+
+test("Group from the menu with a frame: the same group and the same notice", async ({ board }) => {
+  await draw(board, "f", 100, 150, 300, 300);
+  const a = await note(board, 500, 300);
+  await note(board, 800, 300);
+  await board.press("v");
+  await board.press("Control+a");
+  await board.quickBar().getByRole("button", { name: "More", exact: true }).click();
+  await board.page.getByRole("menuitem", { name: "Group", exact: true }).click();
+  await expect(said(board)).toContainText("Frames cannot be grouped, so the frame was left out.");
+  expect((await get(board, a)).groups).toHaveLength(1);
+});
+
+test("Nothing to group but frames: a frame and a note, or two frames, stay as they are, and a notice says why", async ({ board }) => {
+  const f = await draw(board, "f", 100, 150, 300, 300);
+  const n = await note(board, 600, 300);
+  await board.press("v");
+  await board.press("Control+a");
+  await board.press("Control+g");
+  await expect(said(board)).toContainText("Frames cannot be grouped, so nothing was grouped.");
+  expect((await get(board, n)).groups).toBeUndefined();
+  await said(board).getByRole("button", { name: "Dismiss" }).click();
+  await expect(said(board)).toHaveCount(0);
+
+  await board.press("Escape");
+  await board.click(600, 300);
+  await board.press("Delete");
+  await draw(board, "f", 500, 150, 700, 300);
+  await board.press("Control+a");
+  expect(await board.selection()).toHaveLength(2);
+  await board.press("Control+g");
+  await expect(said(board)).toContainText("Frames cannot be grouped, so nothing was grouped.");
+  expect((await get(board, f)).groups).toBeUndefined();
+});
+
 // --- picking, moving, resizing ---------------------------------------------------------------
 
 test("A box in a frame: a drag from an empty place inside selects what it surrounds", async ({ board }) => {
@@ -333,6 +383,17 @@ test("Rename by double-click; An empty name: the title is written where it stand
   expect((await get(board, f)).name).toBe("Login");
   await board.press("Control+z");
   expect((await get(board, f)).name).toBe("Frame 1");
+});
+
+test("Rename at the edge: a double-click on the right edge opens the name", async ({ board, page }) => {
+  const f = await draw(board, "f", 150, 250, 550, 450);
+  await board.press("Escape");
+  await page.mouse.dblclick(550, 350);
+  await expect(nameField(board)).toBeFocused();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.type("Login");
+  await board.press("Enter");
+  expect((await get(board, f)).name).toBe("Login");
 });
 
 test("Rename in the inspector: Name changes the title", async ({ board, page }) => {

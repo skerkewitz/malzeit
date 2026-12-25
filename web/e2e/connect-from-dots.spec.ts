@@ -1,4 +1,4 @@
-// The dots around a selected shape or note: a connected copy with a click, a connector with a drag,
+// The connect dots around a selected shape or note: a connected copy with a click, a connector with a drag,
 // and what comes at its end (connect-from-dots, quick-bar and undo-history specs).
 import { type Board, type BoardObject, expect, test } from "./fixtures";
 
@@ -37,14 +37,14 @@ async function first(board: Board): Promise<void> {
 }
 
 test.describe("the dots", () => {
-  test("Select a rectangle for its dots; Clear of the dots: one outside each side, and the quick bar covers none", async ({ board }) => {
+  test("Select a rectangle for its connect dots; Clear of the connect dots: one outside each side, and the quick bar covers none", async ({ board }) => {
     await first(board);
     expect(await dots(board, FIRST)).toEqual(ALL);
     const bar = (await board.quickBar().boundingBox())!;
     expect(bar.y + bar.height).toBeLessThanOrEqual(300 - 18 - 4);
   });
 
-  test("No dots: on two rectangles, a locked one and a text", async ({ board, page }) => {
+  test("No connect dots: on two rectangles, a locked one and a text", async ({ board, page }) => {
     await rect(board, 500, 300, 600, 380);
     await first(board);
     await page.keyboard.down("Shift");
@@ -69,7 +69,7 @@ test.describe("the dots", () => {
     expect(await dots(board, { x: box.x1 + 4, y: box.y1 + 4, w: box.x2 - box.x1 - 8, h: box.y2 - box.y1 - 8 })).toEqual(NONE);
   });
 
-  test("Too small for dots: none on a rectangle of 10 pixels at 10%", async ({ board, page }) => {
+  test("Too small for connect dots: none on a rectangle of 10 pixels at 10%", async ({ board, page }) => {
     await rect(board, 200, 300, 300, 400);
     await board.click(200, 320);
     while ((await board.view()).zoom > 0.11) await page.getByRole("button", { name: "Zoom out" }).click();
@@ -79,7 +79,7 @@ test.describe("the dots", () => {
     expect(await dots(board, { x: (200 - x) * zoom, y: (300 - y) * zoom, w: 100 * zoom, h: 100 * zoom })).toEqual(NONE);
   });
 
-  test("Rest on a dot: a faint arrow and rectangle show and go away, and the board is unchanged", async ({ board, page }) => {
+  test("Rest on a connect dot: a faint arrow and rectangle show and go away, and the board is unchanged", async ({ board, page }) => {
     await first(board);
     const changes = await board.boardChanges();
     await page.mouse.move(...RIGHT);
@@ -197,7 +197,7 @@ test.describe("while writing", () => {
     expect(await lines(board)).toMatchObject([{ start: { id: one.id, fx: 0.5, fy: 1 }, end: { id: other.id, fx: 0, fy: 0.5 } }]);
   });
 
-  test("Dots follow a growing shape: the lower dot stays 18 pixels below the box", async ({ board, page }) => {
+  test("Connect dots follow a growing shape: the lower dot stays 18 pixels below the box", async ({ board, page }) => {
     await first(board);
     await board.style("Grow").click();
     await page.mouse.dblclick(250, 340);
@@ -250,6 +250,20 @@ test.describe("a drag from a dot", () => {
     await expect(menu(board)).toHaveCount(0);
   });
 
+  test("Change of mind on a larger shape; To a shape on the shape: only what lies on the first object takes the end", async ({ board }) => {
+    await rect(board, 100, 200, 700, 600);
+    await first(board);
+    await board.drag([RIGHT, [400, 340], [250, 330]]);
+    expect(await lines(board)).toEqual([]);
+    await expect(menu(board)).toHaveCount(0);
+    await board.press("Escape");
+    await board.click(100, 250);
+    const [large, small] = await boxes(board);
+    expect(await board.selection()).toEqual([large.id]);
+    await board.drag([[718, 400], [500, 400], [270, 330]]);
+    expect(await lines(board)).toMatchObject([{ start: { id: large.id }, end: { id: small.id } }]);
+  });
+
   test("Pick a cloud: of the rectangle's size, the connector at the top of its outline", async ({ board, page }) => {
     await first(board);
     await board.drag([BELOW, [250, 450], [250, 500]]);
@@ -259,6 +273,17 @@ test.describe("a drag from a dot", () => {
     const [, cloud] = await boxes(board);
     expect(cloud).toMatchObject({ shape: "cloud", w: 100, h: 80, text: "Sky" });
     expect((await lines(board))[0]).toMatchObject({ x2: 250, y2: 500, end: { id: cloud.id, fx: 0.5 } });
+  });
+
+  test("Pick a circle: as wide and as high as the rectangle's shorter side, at the connector's end", async ({ board }) => {
+    await rect(board, 200, 300, 400, 380);
+    await board.click(200, 320);
+    await board.drag([[418, 340], [500, 340], [600, 340]]);
+    await menu(board).getByRole("menuitem", { name: "Circle", exact: true }).click();
+    await board.press("Escape");
+    const [, circle] = await boxes(board);
+    expect(circle).toMatchObject({ shape: "ellipse", x: 600, y: 300, w: 80, h: 80 });
+    expect((await lines(board))[0]).toMatchObject({ x2: 600, y2: 340, end: { id: circle.id } });
   });
 
   test("Same again: Enter adds an empty note like the first", async ({ board }) => {
@@ -402,4 +427,17 @@ test.describe("the connector's look", () => {
     await board.press("Escape");
     expect((await lines(board)).at(-1)!.color).toBe(green);
   });
+});
+
+test("An arrow from a connect dot after a pick: it looks like the last arrow, and one drawn with the tool takes the pick", async ({ board }) => {
+  await board.press("a");
+  await board.drag([[200, 550], [400, 550]]);
+  await first(board);
+  await board.lineColour("Red");
+  await board.drag([RIGHT, [450, 340], [500, 340]]);
+  await board.press("Escape");
+  expect((await lines(board)).map((l) => l.color)).toEqual(["#1e1e1e", "#1e1e1e"]);
+  await board.press("a");
+  await board.drag([[200, 620], [400, 620]]);
+  expect((await lines(board)).map((l) => l.color)).toEqual(["#1e1e1e", "#1e1e1e", "#e03131"]);
 });

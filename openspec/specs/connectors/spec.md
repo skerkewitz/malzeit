@@ -72,8 +72,8 @@ changed, its stuck ends SHALL keep their place relative to its box.
 
 ### Requirement: Unstick
 An end SHALL stop sticking when it is dragged by its handle off any object, when its connector
-is moved with other objects but without the one it sticks to, and when that object is removed.
-An end dragged onto another object SHALL stick to it. A connector moved with the objects it
+is moved or resized with other objects but without the one it sticks to, and when that object is removed.
+An end dragged onto another object SHALL stick to it. A connector moved or resized with the objects it
 sticks to SHALL stay stuck, and so SHALL one dragged on its own (see "Reshape a stuck connector
 by dragging it" in `move-and-resize`).
 
@@ -96,6 +96,10 @@ by dragging it" in `move-and-resize`).
 #### Scenario: Move everything
 - **WHEN** an arrow and both rectangles it sticks to are selected and moved
 - **THEN** the arrow still sticks to both
+
+#### Scenario: Resize the arrow with another object
+- **WHEN** an arrow is stuck to two rectangles, and the user selects the arrow and a note and resizes them
+- **THEN** the arrow is resized with the note and neither of its ends sticks any more
 
 ### Requirement: Stuck ends stay stuck in a room
 In a room, every end stuck to an object SHALL be shown at its place on that object on every
@@ -248,10 +252,10 @@ connector ends SHALL be able to stick to one point.
 
 ### Requirement: Ends snap to connection points
 An end drawn or moved to within 12 screen pixels of a connection point SHALL go onto it and stick there,
-also from outside the object. This SHALL hold for both ends drawn with the connector tool, for an end
-moved by its handle and for a connector drawn from a dot (see `connect-from-dots`). With Ctrl (Command on
-macOS), or with Shift, which keeps the line's angle, an end SHALL not snap to them. With Ctrl it SHALL also be
-drawn at its place (see "Ends at their place").
+also from outside the object. This SHALL hold for both ends drawn with the connector tool or recognised from the pen, for an end
+moved by its handle and for one drawn from a connect dot (see `connect-from-dots`). With Ctrl (Command on macOS), or
+with Shift, which keeps the line's angle, it SHALL not. With Ctrl it SHALL also be drawn at its
+place (see "Ends at their place").
 
 #### Scenario: Close to the middle of a side
 - **WHEN** the user draws an arrow that ends 8 pixels outside the middle of a rectangle's left side
@@ -289,7 +293,7 @@ by the side that has the most room between the outline and its other end.
 ### Requirement: Ends stick to a frame's edge
 An end placed on a frame's name, where the board draws it, or within 6 screen pixels of its edge, inside or outside, SHALL go onto the
 nearest place of the edge and stick there. Elsewhere inside a frame it SHALL NOT stick to it. Another object
-within reach SHALL win over the frame. With Shift the end SHALL move along its line to the edge, and SHALL NOT
+within reach SHALL win over the edge. With Shift the end SHALL move along its line to the edge, and SHALL NOT
 stick when the line runs beside it; with Ctrl (Command on macOS) the name SHALL NOT catch it.
 
 #### Scenario: Arrow to a frame
@@ -377,7 +381,7 @@ moved. At a frame Ctrl SHALL make no difference to this, as ends lie on its edge
 - **THEN** the arrow ends on the edge, as without Ctrl
 
 ### Requirement: Where ends can be at their place
-A start and an end drawn with the connector tool, an end moved by its handle and the end of a connector drawn from a dot
+A start and an end drawn with the connector tool, an end moved by its handle and the end of a connector drawn from a connect dot
 SHALL be able to be at their place, on every route and with Shift as well. The start SHALL go by whether Ctrl was
 held at the press, an end by whether it is held at the release. Both exports SHALL show it.
 
@@ -389,8 +393,8 @@ held at the press, an end by whether it is held at the release. Both exports SHA
 - **WHEN** the user presses with Ctrl held inside a rectangle, releases Ctrl and draws a line to the empty board
 - **THEN** the line begins at the place that was pressed
 
-#### Scenario: From a dot to a place inside
-- **WHEN** the user drags from a dot of a rectangle to a place inside an ellipse with Ctrl held
+#### Scenario: From a connect dot to a place inside
+- **WHEN** the user drags from a connect dot of a rectangle to a place inside an ellipse with Ctrl held
 - **THEN** the connector's head is at that place in the ellipse
 
 #### Scenario: Exported at its place
@@ -471,3 +475,21 @@ halfway between two opposite sides, as every connection point is, SHALL leave by
 #### Scenario: The left point of a wide triangle
 - **WHEN** an elbow starts at the left connection point of a triangle 400 wide and 80 high, which is nearer to the top of its box than to the left side, and ends lower and further left
 - **THEN** it leaves the triangle to the left
+
+### Requirement: The nearest connection point wins
+Within reach of several connection points or centres, of one object or of more, an end SHALL go onto the nearest,
+whichever object it belongs to, a frame among them. Of those at one place, it SHALL go to that of the object the end is on, else
+to that of the one drawn last. One that a frame hides SHALL NOT count. Without one within reach the end SHALL stick as described in "Ends stick
+where they are drawn".
+
+#### Scenario: A small box in a large one
+- **WHEN** a small rectangle lies in a large one and the user draws an arrow that ends 8 pixels left of the small one's left connection point
+- **THEN** the arrow ends at that point and sticks to the small rectangle
+
+#### Scenario: Between two boxes
+- **WHEN** two rectangles lie 28 pixels apart side by side, and the user draws an arrow that ends between them, 8 pixels from the connection point of the first and 20 from that of the second
+- **THEN** the arrow ends at the point of the first and sticks to it
+
+#### Scenario: A point behind a frame
+- **WHEN** a frame covers the right side of a rectangle, and the user draws an arrow to a place in the frame 8 pixels from where the rectangle's right connection point is
+- **THEN** the arrow ends where it was drawn and does not stick to the rectangle

@@ -10,6 +10,15 @@ export type TransportState = "connecting" | "open" | "lost" | "gone" | "outdated
  * (room-server spec, "A room's malzeit version"; ADR-6HR66APX). */
 export const OUTDATED = 409;
 
+/** The header in which the server says, for programs, why it refused something (room-server spec, "A
+ * refusal says why for programs"; ADR-6J34Q8J8). */
+const REFUSAL_HEADER = "Malzeit-Refusal";
+
+/** The server's reason in `response`, or null when it names none, as when a proxy answered. */
+export function refusalOf(response: Response): string | null {
+  return response.headers.get(REFUSAL_HEADER);
+}
+
 /** A message from the server; `type` says which. */
 export type Incoming = { type: string } & Record<string, unknown>;
 
@@ -18,8 +27,12 @@ export type Outgoing = { type: string } & Record<string, unknown>;
 
 /** Why a batch did not reach the room. */
 export class SendError extends Error {
-  /** The HTTP status, or 0 when the server could not be reached. */
-  constructor(readonly status: number) {
+  /** The HTTP status, or 0 when the server could not be reached, and the server's reason if it
+   * named one. */
+  constructor(
+    readonly status: number,
+    readonly reason: string | null = null,
+  ) {
     super(status ? `The server answered ${status}.` : "The server could not be reached.");
   }
 }
@@ -111,7 +124,7 @@ export class SseTransport implements Transport {
     } catch {
       throw new SendError(0);
     }
-    if (!response.ok) throw new SendError(response.status);
+    if (!response.ok) throw new SendError(response.status, refusalOf(response));
   }
 
   sendLast(messages: Outgoing[]): void {

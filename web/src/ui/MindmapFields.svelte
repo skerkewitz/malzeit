@@ -13,7 +13,7 @@
   import { DiagramEdit } from "./diagramEdit";
   import { hexOf, resetColors, switchColors } from "./mindmapColors";
 
-  let { engine, diagram }: { engine: Engine; diagram: { id: string; source: string; look: Look } } = $props();
+  let { engine, diagram, onsay }: { engine: Engine; diagram: { id: string; source: string; look: Look }; onsay: (message: string) => void } = $props();
 
   const CHOICES: Choice<MindmapColors>[] = [
     { value: "none", name: "Off", detail: "Grey, like the other diagrams" },
@@ -42,7 +42,7 @@
   let picking: DiagramEdit | null = null;
 
   function pick(slot: number, color: string): void {
-    picking ??= new DiagramEdit(engine, diagram.id);
+    picking ??= new DiagramEdit(engine, diagram.id, onsay);
     picking.show((now) => setPaletteColor(now, slot, color));
   }
 
@@ -58,7 +58,7 @@
 
   function change(how: (source: string) => string): void {
     picked();
-    const edit = new DiagramEdit(engine, diagram.id);
+    const edit = new DiagramEdit(engine, diagram.id, onsay);
     edit.show(how);
     void edit.end();
   }

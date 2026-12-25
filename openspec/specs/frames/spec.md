@@ -11,11 +11,11 @@ along with it.
 With the frame tool, a drag SHALL add a frame with the area it covered. The frame SHALL be named
 "Frame 1", or with the next free number, and take in every object, group and smaller frame whose middle is
 in it and that is in the same frame as the new one, or like it in none. Which tool is active then, and whether the frame is selected, is in
-"Back to Select after use" and "Keep the tool" in `tool-selection`. A drag shorter
+"Back to Select after use" and "Tool selection lock" in `tool-selection`. A drag shorter
 than 3 screen pixels SHALL add nothing.
 
 #### Scenario: A frame around two rectangles
-- **WHEN** Keep the tool is off, the board has two rectangles beside each other and one far away, and the user presses F and drags around the two
+- **WHEN** the tool selection lock is off, the board has two rectangles beside each other and one far away, and the user presses F and drags around the two
 - **THEN** a frame named "Frame 1" is there and selected with the Select tool, and it holds the two rectangles
 
 #### Scenario: The next name
@@ -119,10 +119,10 @@ is then inside SHALL belong to it.
 - **THEN** the note belongs to the outer frame
 
 ### Requirement: Name a frame
-A double-click on a frame's title, Enter with one frame selected, and Rename in More SHALL open the
+A double-click on a frame's title or edge, Enter with one frame selected, and Rename in More SHALL open the
 name for writing where it stands. Enter, Escape and a click elsewhere SHALL finish it. An empty name
 SHALL leave the one it had. The inspector SHALL show the name of the one selected frame to edit, also of
-an inner frame, for which Enter and More SHALL NOT offer it, since the board does not draw it.
+an inner frame, for which a double-click, Enter and More SHALL NOT open it, since the board does not draw it.
 
 #### Scenario: Rename by double-click
 - **WHEN** the user double-clicks the title of a frame, types "Login" and presses Enter
@@ -139,6 +139,10 @@ an inner frame, for which Enter and More SHALL NOT offer it, since the board doe
 #### Scenario: Rename an inner frame
 - **WHEN** an inner frame is selected, the user presses Enter, and then writes "Till" into Name in the inspector and presses Enter
 - **THEN** no field opened on the board, and the frame is named "Till"
+
+#### Scenario: Rename at the edge
+- **WHEN** the user double-clicks the right edge of a frame, types "Login" and presses Enter
+- **THEN** the frame is named "Login"
 
 ### Requirement: Delete or remove a frame
 Deleting or cutting a frame SHALL take what it holds with it through all levels, but for what is locked,
@@ -415,11 +419,25 @@ and what comes in SHALL lie on top in there.
 
 ### Requirement: Behind a frame
 An object that is sent below all others SHALL lie behind the frames beside it. What lies behind a frame SHALL be
-neither picked nor erased nor stuck to through the frame; what sticks out SHALL be.
+neither picked nor opened for writing nor erased nor stuck to through the frame; what sticks out SHALL be. A box or a
+lasso SHALL pass over an object that frames hide wholly, and pick one of which some part can be seen, a group when
+some part of it can be. What a frame holds is not behind it.
 
 #### Scenario: Send an object behind a frame
 - **WHEN** a filled rectangle half on a frame without being in it is sent to the back, and the user then clicks on the half the frame covers
 - **THEN** only the half outside the frame is seen, and the click does not pick the rectangle
+
+#### Scenario: A box over what a frame hides
+- **WHEN** a frame that holds a note hides one rectangle and half of another, and the user drags a box around all of them and presses Delete
+- **THEN** the note and the half hidden rectangle are gone, and the hidden one is still on the board
+
+#### Scenario: A lasso over what a frame hides
+- **WHEN** the user draws a loop with Alt held around the same objects
+- **THEN** the note and the half hidden rectangle are selected, and the hidden one is not
+
+#### Scenario: Write over what a frame hides
+- **WHEN** a frame hides a note and a text, and the user clicks over the note with the note tool, types, and does the same over the text with the text tool
+- **THEN** a new note and a new text are there, and the hidden ones are unchanged
 
 ### Requirement: Frames that hold each other
 When two people put frames into each other at the same moment, all frames of the circle SHALL stay on the

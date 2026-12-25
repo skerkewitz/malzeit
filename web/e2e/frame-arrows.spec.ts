@@ -65,6 +65,19 @@ test("A box at the edge of its frame: the arrow sticks to the box", async ({ boa
   expect(a.end).toMatchObject({ id: r.id });
 });
 
+test("A point behind a frame: an arrow into the frame does not go onto it", async ({ board }) => {
+  const objects = [
+    { id: "r", type: "shape", shape: "rect", x: 300, y: 300, w: 200, h: 100, color: "#1e1e1e", width: 3 },
+    { id: "f", type: "frame", x: 400, y: 200, w: 400, h: 300, name: "Front", layer: true },
+  ];
+  await openFile(board, "front.malzeit", JSON.stringify({ malzeit: FORMAT_VERSION, objects }));
+  await expect.poll(async () => (await board.objects()).length).toBe(2);
+  const { x, y } = await board.view();
+  const a = await arrow(board, [[700 - x, 450 - y], [600 - x, 400 - y], [508 - x, 350 - y]]);
+  expect(a.x2).toBeCloseTo(508, 5);
+  expect(a.end).toBeUndefined();
+});
+
 test("Shift at a frame: at 45 degrees it goes on to the edge, beside the edge it does not stick", async ({ board }) => {
   const f = await frame(board);
   const a = await arrow(board, [[250, 150], [300, 200], [397, 297]], "Shift");

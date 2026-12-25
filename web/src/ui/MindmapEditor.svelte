@@ -5,16 +5,16 @@
   // selected node, and shows its keys at the bottom. App.svelte loads this file, and Mermaid's
   // parser with it, only for a mind map.
   import { onDestroy, onMount, untrack } from "svelte";
-  import { isMindmap, type Engine, type EngineState } from "../engine";
+  import { isMindmap, keyOf, type Engine, type EngineState, type KeysAt } from "../engine";
   import { addChild, addSibling, mindmapNodes, moveUnder, remove, rename, reorder, setShape, type Edit, type MindmapNode, type MindmapShape } from "../engine/mindmap";
   import Button from "./Button.svelte";
   import type { Choice } from "./choice";
   import ChoiceRow from "./ChoiceRow.svelte";
-  import { DiagramEdit, enqueue, sourceOf } from "./diagramEdit";
+  import { DiagramEdit, enqueue, noRoom, sourceOf } from "./diagramEdit";
   import { drawnNodes } from "./drawnNodes";
   import KeyLine from "./KeyLine.svelte";
   import { bands, takesPlace } from "./overBoard.svelte";
-  import { keyLabel } from "./keys";
+  import { KEYS } from "./keys";
   import { barPlace, followDrawn, onScreen, sameRect, type Point, type Rect, type Size } from "./placement";
 
   let {
@@ -26,6 +26,7 @@
     start,
     onclose,
     onsource,
+    onsay,
   }: {
     engine: Engine;
     state: EngineState;
@@ -39,13 +40,15 @@
     onclose: () => void;
     /** Closes this editor and opens the source editor. */
     onsource: () => void;
+    /** Tells the user something. */
+    onsay: (message: string) => void;
   } = $props();
 
   /** The source as edited; the board follows as soon as Mermaid has drawn it. */
   let source = $state(untrack(() => sourceOf(engine, id)));
   let selected = $state(0);
-  /** The name being written: its edit, and what comes back with Escape. */
-  let naming: { edit: DiagramEdit; before: string; back: number; added: boolean } | null = $state.raw(null);
+  /** The name being written: its edit, what comes back when it is left empty, and whether the old name was opened. */
+  let naming: { edit: DiagramEdit; before: string; back: number; added: boolean; opened: boolean } | null = $state.raw(null);
   let text = $state("");
   let drag: { from: number; x: number; y: number; moved: boolean; target: number | null } | null = $state.raw(null);
   /** The edits not yet recorded. While there are any, `source` is ahead of the board. */
@@ -99,15 +102,26 @@
     void done.then(() => open--);
   }
 
+  /** Why the last change was not made: the source would be too long. */
+  let refused: string | null = null;
+
+  /** Whether a source fits into the diagram; says so when it does not. */
+  function fits(next: string): boolean {
+    refused = noRoom(next);
+    if (refused) onsay(refused);
+    return !refused;
+  }
+
   function show(edit: DiagramEdit, next: string): void {
+    if (!fits(next)) return;
     source = next;
     edit.show(() => next);
   }
 
   /** One action as one step in the history. */
   function act(next: Edit): void {
-    if (next.source === source) return;
-    const edit = new DiagramEdit(engine, id);
+    if (next.source === source || !fits(next.source)) return;
+    const edit = new DiagramEdit(engine, id, onsay);
     show(edit, next.source);
     track(edit.end());
     selected = next.select;
@@ -115,14 +129,15 @@
 
   /** Undo or redo: after what is still being drawn, and with the name being written confirmed. */
   export function history(step: () => void): void {
-    finishName(true);
+    finishName();
     track(enqueue(step));
   }
 
   // --- names --------------------------------------------------------------------------------------
 
   function startName(edit: DiagramEdit, value: string, before: string, back: number, added: boolean): void {
-    naming = { edit, before, back, added };
+    refused = null;
+    naming = { edit, before, back, added, opened: value !== "" };
     text = value;
     // At once, so that keys pressed before the node is drawn already land in the field.
     field!.value = value;
@@ -134,26 +149,32 @@
     const before = source;
     const back = selected;
     const next = how(source, selected, "");
-    const edit = new DiagramEdit(engine, id);
+    if (!fits(next.source)) return;
+    const edit = new DiagramEdit(engine, id, onsay);
     show(edit, next.source);
     selected = next.select;
     startName(edit, "", before, back, true);
   }
 
-  const startRename = (value: string) => startName(new DiagramEdit(engine, id), value, source, selected, false);
+  const startRename = (value: string) => startName(new DiagramEdit(engine, id, onsay), value, source, selected, false);
 
   function onInput(): void {
     if (!naming) return;
     text = field!.value;
-    // An emptied name keeps its place until it is confirmed or taken back.
-    show(naming.edit, rename(source, selected, text));
+    // An emptied name keeps its place until the field is left.
+    // From the opened name, so that a line break comes back with the blank that was deleted by mistake.
+    show(naming.edit, rename(naming.opened ? naming.before : source, selected, text));
   }
 
-  function finishName(keep: boolean): void {
+  /** Takes the name as it is; an empty one brings back what was there. */
+  function finishName(): void {
     if (!naming) return;
     const { edit, before, back } = naming;
     naming = null;
-    if (!keep || !text.trim()) {
+    // The end of the name is not in the map.
+    if (refused && text.trim()) onsay(refused);
+    refused = null;
+    if (!text.trim()) {
       source = before;
       selected = back;
       edit.takeBack();
@@ -171,15 +192,13 @@
       e.preventDefault();
       if (heldDown(e)) return;
       const goOn = e.key === "Tab" && text.trim() !== "";
-      finishName(e.key !== "Escape");
+      finishName();
       layer?.focus();
       if (goOn) add(addChild);
     }
   }
 
   // --- keys on a selected node -------------------------------------------------------------------
-
-  const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
   /** The nearest node in a direction, sideways distance counting double. */
   function neighbour([dx, dy]: [number, number]): number {
@@ -210,13 +229,33 @@
     return e.key.length === 1 && ((!e.ctrlKey && !e.metaKey && !e.altKey) || e.getModifierState("AltGraph"));
   }
 
+  type MapKey = KeysAt<"mindmap">;
+  const commands: Record<MapKey, () => void> = {
+    subNode: () => add(addChild),
+    sibling: () => add(addSibling),
+    nameNode: () => startRename(nodes[selected].label),
+    removeNode: () => act(remove(source, selected)),
+    nodeLeft: () => (selected = neighbour([-1, 0])),
+    nodeRight: () => (selected = neighbour([1, 0])),
+    nodeAbove: () => (selected = neighbour([0, -1])),
+    nodeBelow: () => (selected = neighbour([0, 1])),
+    nodeEarlier: () => act(reorder(source, selected, -1)),
+    nodeLater: () => act(reorder(source, selected, 1)),
+    mapDone: () => {
+      if (drag) drag = null;
+      else onclose();
+    },
+    mapUndo: () => history(() => engine.undo()),
+    mapRedo: () => history(() => engine.redo()),
+  };
+
   function onKey(e: KeyboardEvent): void {
     if (e.key === " ") spaceDown = true;
-    const key = e.key.toLowerCase();
-    if ((e.ctrlKey || e.metaKey) && !e.altKey && (key === "z" || key === "y")) {
+    const id = keyOf(e, "mindmap") as MapKey | null;
+    if (id === "mapUndo" || id === "mapRedo") {
       e.preventDefault();
       e.stopPropagation();
-      history(() => (key === "z" && !e.shiftKey ? engine.undo() : engine.redo()));
+      commands[id]();
       return;
     }
     const typed = writes(e);
@@ -229,18 +268,12 @@
       return;
     }
     if (e.key === "Tab" && e.shiftKey) return;
-    if (heldDown(e)) e.preventDefault();
-    else if (e.key === "Tab") add(addChild);
-    else if (e.key === "Enter") add(addSibling);
-    else if (e.key === "F2") startRename(nodes[selected].label);
-    else if (e.key === "Delete" || e.key === "Backspace") act(remove(source, selected));
-    else if (e.key === "Escape") {
-      if (drag) drag = null;
-      else onclose();
-    } else if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) act(reorder(source, selected, e.key === "ArrowUp" ? -1 : 1));
-    else if (ARROWS[e.key]) selected = neighbour(ARROWS[e.key]);
-    else return;
+    // A modifier makes no difference to a key that has no command with it, or Alt and an arrow would leave the page.
+    const pressed = (altKey: boolean) => keyOf({ key: e.key, ctrlKey: false, metaKey: false, altKey, shiftKey: false }, "mindmap") as MapKey | null;
+    const command = pressed(e.altKey) ?? pressed(false);
+    if (!command) return;
     e.preventDefault();
+    if (!heldDown(e)) commands[command]();
   }
 
   // --- the pointer ---------------------------------------------------------------------------------
@@ -257,7 +290,7 @@
       return;
     }
     if (e.button !== 0) return;
-    finishName(true);
+    finishName();
     // Confirming an empty new node takes it away again, and the places in the list with it.
     selected = nodeAt(onBoard(e)) ?? Math.min(i, nodes.length - 1);
     layer?.focus();
@@ -311,13 +344,13 @@
       show(naming.edit, setShape(source, selected, shape).source);
       return;
     }
-    finishName(true);
+    finishName();
     act(setShape(source, selected, shape));
   }
 
   /** After the last edit is recorded, so that the source editor starts from it. */
   function toSource(): void {
-    finishName(true);
+    finishName();
     void enqueue(onsource);
   }
 
@@ -330,8 +363,8 @@
   const onLeft = $derived((boxes[selected]?.x ?? 0) < (boxes[0]?.x ?? 0));
 
   type Hint = { keys: string[]; does: string };
-  const HINTS: Hint[] = [{ keys: ["Tab"], does: "sub-node" }, { keys: ["Enter"], does: "sibling" }, { keys: ["F2"], does: "or type to name" }, { keys: ["Del"], does: "remove" }, { keys: ["Drag"], does: "onto a node to move" }, { keys: [keyLabel("Alt+↑↓")], does: "order" }, { keys: ["Esc"], does: "done" }];
-  const NAME_HINTS: Hint[] = [{ keys: ["Enter"], does: "done" }, { keys: ["Tab"], does: "done, and a sub-node" }, { keys: ["Esc"], does: "take back" }];
+  const HINTS: Hint[] = [{ keys: [KEYS.subNode], does: "sub-node" }, { keys: [KEYS.sibling], does: "sibling" }, { keys: [KEYS.nameNode], does: "or type to name" }, { keys: [KEYS.removeNode], does: "remove" }, { keys: ["Drag"], does: "onto a node to move" }, { keys: [`${KEYS.nodeEarlier}↓`], does: "order" }, { keys: [KEYS.mapDone], does: "done" }];
+  const NAME_HINTS: Hint[] = [{ keys: ["Enter", "Esc"], does: "done" }, { keys: ["Tab"], does: "done, and a sub-node" }];
   /** While a node is dragged. */
   const DRAG_HINTS: Hint[] = [{ keys: ["Esc"], does: "leave the node where it is" }];
 
@@ -359,7 +392,7 @@
       window.removeEventListener("blur", spaceUp);
     };
   });
-  onDestroy(() => finishName(true));
+  onDestroy(() => finishName());
 
   /** The selected node in `next`: the same one, the one at its place when only names changed, or
    * its nearest parent that is still there. */
@@ -430,14 +463,14 @@
     onkeydown={onFieldKey}
     onblur={() => {
       // Not when the whole window loses the focus.
-      if (document.activeElement !== field) finishName(true);
+      if (document.activeElement !== field) finishName();
     }}
   />
 
   {#if !naming && !drag?.moved && boxes[selected]}
     {const box = $derived(boxes[selected]!)}
     <span class="at-node" style:left="{onLeft ? box.x - 14 : box.x + box.w + 14}px" style:top="{box.y + box.h / 2}px">
-      <Button class="plus" tip={{ label: "Add a sub-node", key: "Tab" }} icon="plus" iconSize={12} onclick={() => add(addChild)} />
+      <Button class="plus" tip={{ label: "Add a sub-node", key: KEYS.subNode }} icon="plus" iconSize={12} onclick={() => add(addChild)} />
     </span>
   {/if}
 
@@ -451,7 +484,7 @@
     <ChoiceRow look="loose" buttonClass="ui-icon-btn ui-small shape" iconSize={15} items={SHAPES} selected={nodes[selected]?.shape ?? null} onpick={pickShape} />
     <span class="ui-divider"></span>
     <Button class="ui-text-btn" tip={{ label: "Edit source", detail: "Opens the Mermaid editor" }} icon="code" iconSize={14} text="Edit source" onclick={toSource} />
-    <Button class="ui-text-btn" tip={{ label: "Done", key: "Esc" }} icon="check" iconSize={14} text="Done" onclick={onclose} />
+    <Button class="ui-text-btn" tip={{ label: "Done", key: KEYS.mapDone }} icon="check" iconSize={14} text="Done" onclick={onclose} />
   </div>
 {/if}
 

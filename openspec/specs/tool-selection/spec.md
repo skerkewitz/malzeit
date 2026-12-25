@@ -8,8 +8,8 @@ single key, so that switching costs no more than reaching for another pen.
 ## Requirements
 
 ### Requirement: Toolbar with the tools
-The toolbar (see "The controls around the board" in `page-layout`) SHALL hold the switch of "Keep the
-tool", one button each for select, lasso, pen, shape, connector, text, note, frame and eraser, the Mermaid
+The toolbar (see "The controls around the board" in `page-layout`) SHALL hold the switch of "Tool
+selection lock", one button each for select, lasso, pen, shape, connector, text, note, frame and eraser, the Mermaid
 button (`mermaid-diagrams`) and the recognition switch (`shape-recognition`), and nothing else.
 The pen, shape and connector buttons SHALL have a small arrow that picks the tool. Each tool's
 button SHALL show its key, look pressed while active, and name its tool and key on hover.
@@ -70,55 +70,55 @@ progress.
 - **WHEN** the pen is active and the user presses `F`
 - **THEN** the frame tool is active
 
-### Requirement: A row of choices for the active tool
-While the pen, the shape tool or the connector tool is active, a second row SHALL show below the
+### Requirement: The tool option bar
+While the pen, the shape tool or the connector tool is active, the tool option bar SHALL show below the
 toolbar with that tool's choices, picked with one click and the chosen ones pressed. It SHALL
 show when the tool is picked, by click, key or the small arrow, and SHALL go away when another
-tool is picked. The other tools have no row.
+tool is picked. The other tools have none.
 
-#### Scenario: The row comes and goes
+#### Scenario: The tool option bar comes and goes
 - **WHEN** the user presses R, then V
-- **THEN** the shape row shows after R and is gone after V
+- **THEN** the tool option bar shows after R and is gone after V
 
-#### Scenario: The arrow opens the row
-- **WHEN** Keep the tool is on, the select tool is active and the user clicks the small arrow beside the connector button
-- **THEN** the connector tool is active and its row shows Line, Arrow, the three routes and the words for arrows
+#### Scenario: The arrow opens the tool option bar
+- **WHEN** the tool selection lock is on, the select tool is active and the user clicks the small arrow beside the connector button
+- **THEN** the connector tool is active and the tool option bar shows Line, Arrow, the three routes and the words for arrows
 
-### Requirement: A row of diagram types
-The Mermaid button and its small arrow SHALL open a second row below the toolbar, in the place of
-the active tool's row, with the diagram types Flowchart, Mind map, Sequence, State, Class and Entity
+### Requirement: Diagram types in the tool option bar
+The Mermaid button and its small arrow SHALL show the diagram types in the tool option bar, in the place of
+the active tool's options: Flowchart, Mind map, Sequence, State, Class and Entity
 relationship, each with its name. A click on a type SHALL insert a diagram of it (see
-`mermaid-diagrams`) and close the row. Opening the row SHALL NOT change the active tool, and the
-button SHALL look pressed while it is open.
+`mermaid-diagrams`) and close them. Opening them SHALL NOT change the active tool, and the
+button SHALL look pressed while they are open.
 
 #### Scenario: Open the diagram types
 - **WHEN** the pen is active and the user clicks the Mermaid button
-- **THEN** the row shows the six diagram types in place of the pen's choices, and the pen is still active
+- **THEN** the tool option bar shows the six diagram types in place of the pen's choices, and the pen is still active
 
-### Requirement: Close the row of diagram types
+### Requirement: Close the diagram types
 A second click on the Mermaid button, Escape, a press on the board and picking a tool SHALL close the
-row of diagram types without inserting anything. The active tool's own row SHALL then show again.
+diagram types without inserting anything. The active tool's options SHALL then show again.
 
 #### Scenario: Close the diagram types with Escape
-- **WHEN** the row of diagram types is open over the pen's row and the user presses Escape
-- **THEN** the pen's row shows again and no diagram was added
+- **WHEN** the diagram types are open in place of the pen's options and the user presses Escape
+- **THEN** the pen's options show again and no diagram was added
 
-### Requirement: Words in the connector tool's row
-Only while Keep the tool is on, the connector tool's row SHALL also hold the seven words of "Words for a
+### Requirement: Words in the tool option bar
+Only while the tool selection lock is on, the tool option bar of the connector tool SHALL also hold the seven words of "Words for a
 new arrow" (`connector-text`) and Own…, which does what Enter does there. They SHALL be grey and do nothing
 while no words are offered. Their tooltips SHALL say what the word means and that an arrow starts at whoever
-acts, or, while grey, what to do first. In a window too narrow for one line, the row SHALL wrap and stay
+acts, or, while grey, what to do first. In a window too narrow for one line, the bar SHALL wrap and stay
 inside the board's area.
 
 #### Scenario: Grey until an arrow is drawn
-- **WHEN** Keep the tool is on, the user picks the connector tool and clicks "reads", and then draws an arrow between two rectangles
+- **WHEN** the tool selection lock is on, the user picks the connector tool and clicks "reads", and then draws an arrow between two rectangles
 - **THEN** the first click changed nothing, and the words are no longer grey after the arrow
 
 #### Scenario: What a word's tooltip says
 - **WHEN** words are offered and the pointer rests on "reads"
 - **THEN** the tooltip says "Gets data from what it points at" and "The arrow starts at whoever acts: Service reads Database"
 
-#### Scenario: Own word from the row
+#### Scenario: Own word from the tool option bar
 - **WHEN** words are offered and the user clicks Own… and types "asks"
 - **THEN** the arrow shows "asks", and the connector tool is still active
 
@@ -127,11 +127,11 @@ inside the board's area.
 - **THEN** the arrow shows "writes"
 
 #### Scenario: The words in a narrow window
-- **WHEN** the board's area is 480 pixels wide, Keep the tool is on and the connector tool is active
+- **WHEN** the board's area is 480 pixels wide, the tool selection lock is on and the connector tool is active
 - **THEN** all seven words and Own… are inside the board's area and can be clicked
 
 ### Requirement: Back to Select after use
-While Keep the tool is off, Select SHALL become the active tool, with only the new object selected,
+While the tool selection lock is off, Select SHALL become the active tool, with only the new object selected,
 after the shape, connector or frame tool added an object. After the lasso caught something, Select SHALL
 become active and what it caught SHALL stay selected. A tool that made or caught nothing SHALL stay
 active. The pen and the eraser SHALL always stay active.
@@ -153,33 +153,37 @@ active. The pen and the eraser SHALL always stay active.
 - **THEN** the pen was still active after the stroke, and the eraser is still active
 
 ### Requirement: Back to Select after writing
-While Keep the tool is off, Select SHALL become the active tool when the user ends writing with the text
-or note tool with Escape or a press on the board, with only the text or note selected that was written.
-Moving the focus to a control SHALL NOT change the tool.
+While the tool selection lock is off, Select SHALL become the active tool when the user ends writing with the text
+or note tool with Escape or a press on the board. After Escape only the text or note that was written SHALL be selected, after
+a press what a click there selects, and on the empty board nothing. Moving the focus to a control SHALL NOT change the tool.
 
 #### Scenario: A note, then Select
-- **WHEN** the user places a note, types "hello" and presses Escape, or presses on the board beside it
+- **WHEN** the user places a note, types "hello" and presses Escape
 - **THEN** Select is active, the note is selected, and there is no second note
+
+#### Scenario: A new note, then another object
+- **WHEN** the user places a note, types "a" and clicks the empty board, and does the same again but clicks a rectangle
+- **THEN** Select is active both times, with nothing selected the first time and the rectangle the second, and no click placed a note
 
 #### Scenario: A colour while writing
 - **WHEN** the user writes with the text tool and types a colour into the picker's Hex field
 - **THEN** the picker stays open, and the text tool is still active
 
-### Requirement: Keep the tool
-The toolbar SHALL begin with a switch, Keep the tool, that shows an open or a closed lock. A click
+### Requirement: Tool selection lock
+The toolbar SHALL begin with a switch, Tool selection lock, that shows an open or a closed lock. A click
 on it or `Q`, under the same conditions as the keys of the tools, SHALL switch it, without changing the
 active tool. While it is on, every tool SHALL stay active after use, with its chosen shape and without
 selecting what it made, until the user picks another. It SHALL be off at first, and the browser SHALL keep
 the choice for the next visit.
 
 #### Scenario: Several rectangles in a row
-- **WHEN** Keep the tool is on, the shape tool with the rectangle is active and the user draws a rectangle
+- **WHEN** the tool selection lock is on, the shape tool with the rectangle is active and the user draws a rectangle
 - **THEN** the shape tool is still active, and the next drag draws another rectangle
 
-#### Scenario: The lock keeps the tool
-- **WHEN** the frame tool is active, the user clicks the lock and draws a frame
-- **THEN** the lock is closed, and the frame tool is still active with nothing selected
+#### Scenario: The tool selection lock keeps the tool
+- **WHEN** the frame tool is active, the user clicks the tool selection lock and draws a frame
+- **THEN** the switch shows a closed lock, and the frame tool is still active with nothing selected
 
-#### Scenario: The lock after a reload
+#### Scenario: The tool selection lock after a reload
 - **WHEN** the user presses Q and reloads the page
-- **THEN** Keep the tool is still on
+- **THEN** the tool selection lock is still on

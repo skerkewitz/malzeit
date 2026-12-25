@@ -1,0 +1,404 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the keys of styles 1`] = `
+{
+  "choose": [
+    "english Meta+Alt+Shift+KeyV",
+    "english Ctrl+Alt+Shift+KeyV",
+    "english Ctrl+Meta+Alt+Shift+KeyV",
+    "macOS Meta+Alt+Shift+KeyV",
+    "macOS Ctrl+Alt+Shift+KeyV",
+    "macOS Ctrl+Meta+Alt+Shift+KeyV",
+  ],
+  "copy": [
+    "english Meta+Shift+KeyC",
+    "english Ctrl+Shift+KeyC",
+    "english Ctrl+Meta+Shift+KeyC",
+  ],
+  "paste": [
+    "english Meta+Shift+KeyV",
+    "english Ctrl+Shift+KeyV",
+    "english Ctrl+Meta+Shift+KeyV",
+  ],
+}
+`;
+
+exports[`the keys of the board, with something selected: false 1`] = `
+{
+  "arrange back": [
+    "english PageDown",
+  ],
+  "arrange backward": [
+    "english Shift+PageDown",
+  ],
+  "arrange forward": [
+    "english Shift+PageUp",
+  ],
+  "arrange front": [
+    "english PageUp",
+  ],
+  "arrange group": [
+    "english Meta+KeyG",
+    "english Ctrl+KeyG",
+    "english Ctrl+Meta+KeyG",
+  ],
+  "arrange lock": [
+    "english Meta+Shift+KeyL",
+    "english Ctrl+Shift+KeyL",
+    "english Ctrl+Meta+Shift+KeyL",
+  ],
+  "arrange ungroup": [
+    "english Meta+Shift+KeyG",
+    "english Ctrl+Shift+KeyG",
+    "english Ctrl+Meta+Shift+KeyG",
+  ],
+  "chooseShape ellipse, setTool shape": [
+    "english KeyO",
+    "english Shift+KeyO",
+  ],
+  "deleteSelection": [
+    "english Delete",
+    "english Backspace",
+    "english Shift+Delete",
+    "english Shift+Backspace",
+  ],
+  "duplicate": [
+    "english Meta+KeyD",
+    "english Ctrl+KeyD",
+    "english Ctrl+Meta+KeyD",
+  ],
+  "endOffer, selectOutwards, and the browser gets it": [
+    "english Escape",
+    "english Shift+Escape",
+  ],
+  "insertDiagram": [
+    "english KeyM",
+    "english Shift+KeyM",
+  ],
+  "nothing": [
+    "english Meta+Shift+KeyD",
+    "english Ctrl+Shift+KeyD",
+    "english Ctrl+Meta+Shift+KeyD",
+  ],
+  "nudge -1 0": [
+    "english ArrowLeft",
+  ],
+  "nudge -10 0": [
+    "english Shift+ArrowLeft",
+  ],
+  "nudge 0 -1": [
+    "english ArrowUp",
+  ],
+  "nudge 0 -10": [
+    "english Shift+ArrowUp",
+  ],
+  "nudge 0 1": [
+    "english ArrowDown",
+  ],
+  "nudge 0 10": [
+    "english Shift+ArrowDown",
+  ],
+  "nudge 1 0": [
+    "english ArrowRight",
+  ],
+  "nudge 10 0": [
+    "english Shift+ArrowRight",
+  ],
+  "openSelected": [
+    "english Enter",
+  ],
+  "redo": [
+    "english Meta+KeyY",
+    "english Meta+Shift+KeyZ",
+    "english Ctrl+KeyY",
+    "english Ctrl+Shift+KeyZ",
+    "english Ctrl+Meta+KeyY",
+    "english Ctrl+Meta+Shift+KeyZ",
+    "german Meta+KeyZ",
+    "german Meta+Shift+KeyY",
+    "german Ctrl+KeyZ",
+    "german Ctrl+Shift+KeyY",
+    "german Ctrl+Meta+KeyZ",
+    "german Ctrl+Meta+Shift+KeyY",
+  ],
+  "selectAll": [
+    "english Meta+KeyA",
+    "english Ctrl+KeyA",
+    "english Ctrl+Meta+KeyA",
+  ],
+  "setTool arrow": [
+    "english KeyA",
+    "english Shift+KeyA",
+  ],
+  "setTool eraser": [
+    "english KeyE",
+    "english Shift+KeyE",
+  ],
+  "setTool frame": [
+    "english KeyF",
+    "english Shift+KeyF",
+  ],
+  "setTool lasso": [
+    "english KeyS",
+    "english Shift+KeyS",
+  ],
+  "setTool line": [
+    "english KeyL",
+    "english Shift+KeyL",
+  ],
+  "setTool note": [
+    "english KeyN",
+    "english Shift+KeyN",
+  ],
+  "setTool pen": [
+    "english KeyP",
+    "english Shift+KeyP",
+  ],
+  "setTool select": [
+    "english KeyV",
+    "english Shift+KeyV",
+  ],
+  "setTool shape": [
+    "english KeyR",
+    "english Shift+KeyR",
+  ],
+  "setTool text": [
+    "english KeyT",
+    "english Shift+KeyT",
+  ],
+  "toggleGrid": [
+    "english KeyG",
+    "english Shift+KeyG",
+  ],
+  "toggleKeepTool": [
+    "english KeyQ",
+    "english Shift+KeyQ",
+  ],
+  "undo": [
+    "english Meta+KeyZ",
+    "english Ctrl+KeyZ",
+    "english Ctrl+Meta+KeyZ",
+    "german Meta+KeyY",
+    "german Ctrl+KeyY",
+    "german Ctrl+Meta+KeyY",
+  ],
+}
+`;
+
+exports[`the keys of the board, with something selected: true 1`] = `
+{
+  "align across": [
+    "english Alt+Shift+KeyH",
+    "macOS Alt+Shift+KeyH",
+  ],
+  "align bottom": [
+    "english Alt+KeyS",
+    "macOS Alt+KeyS",
+  ],
+  "align center": [
+    "english Alt+KeyH",
+    "macOS Alt+KeyH",
+  ],
+  "align down": [
+    "english Alt+Shift+KeyV",
+    "macOS Alt+Shift+KeyV",
+  ],
+  "align left": [
+    "english Alt+KeyA",
+    "macOS Alt+KeyA",
+  ],
+  "align middle": [
+    "english Alt+KeyV",
+    "macOS Alt+KeyV",
+  ],
+  "align right": [
+    "english Alt+KeyD",
+    "macOS Alt+KeyD",
+  ],
+  "align top": [
+    "english Alt+KeyW",
+    "macOS Alt+KeyW",
+  ],
+  "arrange back": [
+    "english PageDown",
+  ],
+  "arrange backward": [
+    "english Shift+PageDown",
+  ],
+  "arrange forward": [
+    "english Shift+PageUp",
+  ],
+  "arrange front": [
+    "english PageUp",
+  ],
+  "arrange group": [
+    "english Meta+KeyG",
+    "english Ctrl+KeyG",
+    "english Ctrl+Meta+KeyG",
+  ],
+  "arrange lock": [
+    "english Meta+Shift+KeyL",
+    "english Ctrl+Shift+KeyL",
+    "english Ctrl+Meta+Shift+KeyL",
+  ],
+  "arrange ungroup": [
+    "english Meta+Shift+KeyG",
+    "english Ctrl+Shift+KeyG",
+    "english Ctrl+Meta+Shift+KeyG",
+  ],
+  "chooseShape ellipse, setTool shape": [
+    "english KeyO",
+    "english Shift+KeyO",
+  ],
+  "deleteSelection": [
+    "english Delete",
+    "english Backspace",
+    "english Shift+Delete",
+    "english Shift+Backspace",
+  ],
+  "duplicate": [
+    "english Meta+KeyD",
+    "english Ctrl+KeyD",
+    "english Ctrl+Meta+KeyD",
+  ],
+  "endOffer, selectOutwards, and the browser gets it": [
+    "english Escape",
+    "english Shift+Escape",
+  ],
+  "insertDiagram": [
+    "english KeyM",
+    "english Shift+KeyM",
+  ],
+  "nothing": [
+    "english Meta+Shift+KeyD",
+    "english Ctrl+Shift+KeyD",
+    "english Ctrl+Meta+Shift+KeyD",
+  ],
+  "nudge -1 0": [
+    "english ArrowLeft",
+  ],
+  "nudge -10 0": [
+    "english Shift+ArrowLeft",
+  ],
+  "nudge 0 -1": [
+    "english ArrowUp",
+  ],
+  "nudge 0 -10": [
+    "english Shift+ArrowUp",
+  ],
+  "nudge 0 1": [
+    "english ArrowDown",
+  ],
+  "nudge 0 10": [
+    "english Shift+ArrowDown",
+  ],
+  "nudge 1 0": [
+    "english ArrowRight",
+  ],
+  "nudge 10 0": [
+    "english Shift+ArrowRight",
+  ],
+  "openSelected": [
+    "english Enter",
+  ],
+  "redo": [
+    "english Meta+KeyY",
+    "english Meta+Shift+KeyZ",
+    "english Ctrl+KeyY",
+    "english Ctrl+Shift+KeyZ",
+    "english Ctrl+Meta+KeyY",
+    "english Ctrl+Meta+Shift+KeyZ",
+    "german Meta+KeyZ",
+    "german Meta+Shift+KeyY",
+    "german Ctrl+KeyZ",
+    "german Ctrl+Shift+KeyY",
+    "german Ctrl+Meta+KeyZ",
+    "german Ctrl+Meta+Shift+KeyY",
+  ],
+  "selectAll": [
+    "english Meta+KeyA",
+    "english Ctrl+KeyA",
+    "english Ctrl+Meta+KeyA",
+  ],
+  "setTool arrow": [
+    "english KeyA",
+    "english Shift+KeyA",
+  ],
+  "setTool eraser": [
+    "english KeyE",
+    "english Shift+KeyE",
+  ],
+  "setTool frame": [
+    "english KeyF",
+    "english Shift+KeyF",
+  ],
+  "setTool lasso": [
+    "english KeyS",
+    "english Shift+KeyS",
+  ],
+  "setTool line": [
+    "english KeyL",
+    "english Shift+KeyL",
+  ],
+  "setTool note": [
+    "english KeyN",
+    "english Shift+KeyN",
+  ],
+  "setTool pen": [
+    "english KeyP",
+    "english Shift+KeyP",
+  ],
+  "setTool select": [
+    "english KeyV",
+    "english Shift+KeyV",
+  ],
+  "setTool shape": [
+    "english KeyR",
+    "english Shift+KeyR",
+  ],
+  "setTool text": [
+    "english KeyT",
+    "english Shift+KeyT",
+  ],
+  "toggleGrid": [
+    "english KeyG",
+    "english Shift+KeyG",
+  ],
+  "toggleKeepTool": [
+    "english KeyQ",
+    "english Shift+KeyQ",
+  ],
+  "undo": [
+    "english Meta+KeyZ",
+    "english Ctrl+KeyZ",
+    "english Ctrl+Meta+KeyZ",
+    "german Meta+KeyY",
+    "german Ctrl+KeyY",
+    "german Ctrl+Meta+KeyY",
+  ],
+}
+`;
+
+exports[`the keys of writing 1`] = `
+{
+  "bold": [
+    "english Meta+KeyB",
+    "english Ctrl+KeyB",
+    "english Ctrl+Meta+KeyB",
+  ],
+  "enter": [
+    "english Enter",
+  ],
+  "indent": [
+    "english Tab",
+  ],
+  "italic": [
+    "english Meta+KeyI",
+    "english Ctrl+KeyI",
+    "english Ctrl+Meta+KeyI",
+  ],
+  "outdent": [
+    "english Shift+Tab",
+  ],
+}
+`;

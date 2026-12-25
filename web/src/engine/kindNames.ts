@@ -3,7 +3,7 @@
 // is made, and the names of Mermaid's diagrams.
 import { diagramKeyword } from "./mindmapSettings";
 
-/** A kind of object as it reads in the middle of a sentence: "sticky note", "sticky notes". */
+/** A kind of object as it reads in the middle of a sentence: "note", "notes". */
 export interface KindName {
   one: string;
   many: string;

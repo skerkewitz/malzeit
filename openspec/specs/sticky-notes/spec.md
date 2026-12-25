@@ -61,8 +61,7 @@ text SHALL reach outside the note.
 
 ### Requirement: Note colours
 malzeit SHALL offer six note colours in place of the line colours while the note tool is active
-and while only notes are selected (where, see "Style in the inspector" in `inspector` and "What
-the quick bar holds" in `quick-bar`): yellow `#ffec99`, orange `#ffd8a8`, pink `#fcc2d7`, purple
+and for selected notes (when and where, see `inspector` and "What the quick bar holds" in `quick-bar`): yellow `#ffec99`, orange `#ffd8a8`, pink `#fcc2d7`, purple
 `#d0bfff`, blue `#a5d8ff` and green `#b2f2bb`, and all others behind a button (see "The palette" in
 `drawing-style`). Yellow SHALL be selected when the page loads. No widths SHALL be offered for notes.
 
@@ -126,3 +125,11 @@ colour SHALL count as it looks on white.
 #### Scenario: A dark note
 - **WHEN** a note with the text "API" is selected and the user types `#5f3dc4` into the picker's Hex
 - **THEN** the note is dark violet and its text is white, and dark again after the user picks yellow
+
+### Requirement: The name in the interface
+The interface SHALL call a sticky note "Note", and several "notes", in every control, menu, heading and message, and for
+screen readers.
+
+#### Scenario: One name everywhere
+- **WHEN** the user picks the note tool, places a note, selects it and draws an arrow from one of its connect dots to the empty board
+- **THEN** the toolbar, the inspector's heading for new notes and for the selected note, and the menu at the arrow's end all say Note

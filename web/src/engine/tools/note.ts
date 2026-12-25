@@ -8,7 +8,7 @@ import { fitNote, noteTextColor, NOTE_PADDING, NOTE_SIZE } from "../note";
 import { snapBox } from "../snap";
 import { refonted, remarked } from "../style";
 import { familyOf, inFont, LINE_HEIGHT } from "../text";
-import type { NoteObject } from "../types";
+import type { BoardObject, NoteObject } from "../types";
 import { EditField } from "./field";
 import { NEW_NOTE } from "./pointers";
 import { TextWatch } from "./textWatch";
@@ -42,9 +42,10 @@ export class NoteTool extends WritingTool {
     // Markdown switch turns Markdown on or off for it (formatted-text spec, "Markdown switch").
     const note = this.current();
     if (!note) return;
-    const { noteColor: color, noteMarkdown, font } = this.ctx.style();
-    let next = remarked({ ...note, color }, noteMarkdown);
-    // Only a font that was picked: a new colour leaves an older note in the system's font.
+    const { noteColor, noteMarkdown, font } = this.ctx.style();
+    // Only what was picked: a new colour leaves an older note in the system's font and as typed.
+    let next: BoardObject = changes.noteColor === undefined ? note : { ...note, color: noteColor };
+    if (changes.markdown !== undefined) next = remarked(next, noteMarkdown);
     if (changes.font !== undefined) next = refonted(next, font);
     if (JSON.stringify(next) === JSON.stringify(note)) return;
     this.replace(next as NoteObject);
@@ -110,30 +111,37 @@ export class NoteTool extends WritingTool {
 
   /** Opens the note at `p`, or a new one there. */
   open(p: Point): void {
-    const objects = this.ctx.board.objects;
     const original = this.openedAt(p);
-    let id: string;
     if (original) {
-      id = original.id;
-    } else {
-      const half = NOTE_SIZE / 2;
-      // Its corner goes onto the grid when that is on (layout spec).
-      const box = { x: p.x - half, y: p.y - half, w: NOTE_SIZE, h: NOTE_SIZE };
-      const by = snapBox(box, { ...this.ctx.snapTargets(new Set()), boxes: [] }, 0);
-      const note: NoteObject = {
-        id: newId(),
-        type: "note",
-        ...box,
-        x: box.x + by.x,
-        y: box.y + by.y,
-        text: "",
-        color: this.ctx.style().noteColor,
-        font: this.ctx.style().font,
-      };
-      if (this.ctx.style().noteMarkdown) note.markdown = true;
-      objects.push(note);
-      id = note.id;
+      this.write(original.id, original);
+      return;
     }
+    const half = NOTE_SIZE / 2;
+    // Its corner goes onto the grid when that is on (layout spec).
+    const box = { x: p.x - half, y: p.y - half, w: NOTE_SIZE, h: NOTE_SIZE };
+    const by = snapBox(box, { ...this.ctx.snapTargets(new Set()), boxes: [] }, 0);
+    const note: NoteObject = {
+      id: newId(),
+      type: "note",
+      ...box,
+      x: box.x + by.x,
+      y: box.y + by.y,
+      text: "",
+      color: this.ctx.style().noteColor,
+      font: this.ctx.style().font,
+    };
+    if (this.ctx.style().noteMarkdown) note.markdown = true;
+    this.ctx.board.objects.push(note);
+    this.write(note.id, null);
+  }
+
+  openObject(id: string): void {
+    const note = this.current(id);
+    if (note) this.write(id, note);
+  }
+
+  /** Opens the field over the note `id`, which was `original` before, or null for a new one. */
+  private write(id: string, original: NoteObject | null): void {
     const field = new EditField(this.ctx.container, this, {
       label: "Note",
       wrap: true,

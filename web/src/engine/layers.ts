@@ -71,6 +71,8 @@ export interface Layers {
   showAs(look: ((o: BoardObject) => BoardObject) | null, ids?: Iterable<string>): void;
   /** `o` as it shows now: with the look `showAs` gives it. */
   shown(o: BoardObject): BoardObject;
+  /** The objects of the board as the page shows them now, with what is being dragged, also by the others. */
+  current(): BoardObject[];
   setOthers(others: Other[]): void;
   /** Calls `listener` after every frame that drew something. Returns a function to stop. */
   onDrawn(listener: () => void): () => void;
@@ -164,6 +166,16 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
     if (drew) for (const listener of drawnListeners) listener();
   }
 
+  /** What the others are drawing or dragging, by id. */
+  const othersObjects = () => new Map(others.flatMap((other) => other.progress.objects.map((o) => [o.id, o] as [string, BoardObject])));
+
+  /** The board's objects with `replaced` in their place. What is dragged lies where it would if it were let
+   * go, so that a frame it goes into does not hide it on the way there. */
+  function inProgress(replaced: ReadonlyMap<string, BoardObject>): BoardObject[] {
+    const tool = context.tool();
+    return board.objects.map((o) => (editing.has(o.id) ? o : (replaced.get(o.id) ?? tool.landed?.(o) ?? o)));
+  }
+
   function draw(): void {
     const view = context.view();
     if (sceneDirty) {
@@ -172,16 +184,9 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
       const grid = boardGrid();
       if (grid) drawGrid(sceneCtx, visibleArea(), grid, view.zoom, size.dpr);
       // What the others are drawing, dragging or erasing shows in place (shared-board spec).
-      const replaced = new Map<string, BoardObject>();
-      const hidden = new Set<string>();
-      for (const other of others) {
-        for (const o of other.progress.objects) replaced.set(o.id, o);
-        for (const id of other.progress.hidden) hidden.add(id);
-      }
-      // What is dragged lies where it would if it were let go, so that a frame it goes into does not
-      // hide it on the way there.
-      const { landed } = context.tool();
-      const all = board.objects.map((o) => (editing.has(o.id) ? o : (replaced.get(o.id) ?? landed?.call(context.tool(), o) ?? o)));
+      const replaced = othersObjects();
+      const hidden = new Set(others.flatMap((other) => other.progress.hidden));
+      const all = inProgress(replaced);
       const known = new Set(board.objects.map((o) => o.id));
       const begun = [...replaced.values()].filter((o) => !known.has(o.id));
       const moved = all.some((o, i) => o !== board.objects[i]);
@@ -358,10 +363,11 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
       if (look === null && shownAs === null) return;
       shownAs = look && { look, ids: new Set(ids) };
       sceneChanged();
-      // The frame around the selection is as large as what shows.
+      // The selection border is as large as what shows.
       liveChanged();
     },
     shown: shownNow,
+    current: () => inProgress(othersObjects()).map(shownNow),
     setOthers(next) {
       // A pointer that moved redraws only the live layer; the board waits for work in progress.
       if (progressChanged(others, next)) sceneDirty = true;

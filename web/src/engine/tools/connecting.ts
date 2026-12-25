@@ -1,11 +1,11 @@
-// Connecting from the dots around the selected shape or note, while the Select or Lasso tool is
+// Connecting from the connect dots around the selected shape or note, while the Select or Lasso tool is
 // active (connect-from-dots spec): the preview at a dot, the copy a click adds, the connector a drag
 // draws, and the one that waits for what comes at its end.
-import { bindTo, boundPoint, withBinding } from "../connectors";
+import { bindTo, boundPoint, isTarget, withBinding } from "../connectors";
 import { newId } from "../ids";
 import { drawObject } from "../render";
 import { drawGuides } from "../snap";
-import { bounds } from "../transform";
+import { bounds, outlinePoints, pointInLoop } from "../transform";
 import type { BoardObject, ConnectorObject } from "../types";
 import { addedAt, connectionPoint, connectorLike, copyBeside, dotAt, drawDots, drawLine, drawPoints, drawPlace, opposite, endingAt, endingHints, type ConnectChoice, type Ending, type Side, type Source } from "./dots";
 import { drawHighlight } from "./handles";
@@ -33,7 +33,7 @@ export class Connecting {
     private readonly host: Host,
   ) {}
 
-  /** The pointer is at `p`, or away for null, and the dots of `source` show; whether it is on one. */
+  /** The pointer is at `p`, or away for null, and the connect dots of `source` show; whether it is on one. */
   hover(source: Source | null, p: Point | null): boolean {
     const side = (source && p && dotAt(source, p, this.ctx.view().zoom)?.side) ?? null;
     if (side !== this.hovered) {
@@ -60,7 +60,7 @@ export class Connecting {
     const { drag, ctx } = this;
     if (!drag) return;
     const from = connectionPoint(drag.source, drag.side, ctx.measure);
-    const ending = endingAt(ctx, p, from, shift, freely, () => ctx.snapTargets(new Set()), new Set([drag.source.id]));
+    const ending = endingAt(ctx, p, from, shift, freely, () => ctx.snapTargets(new Set()), outOfReach(drag.source, p, ctx));
     const to = ending.point;
     drag.ending = ending;
     drag.last = p;
@@ -125,7 +125,7 @@ export class Connecting {
     return { ...line, x1: from.x, y1: from.y };
   }
 
-  /** Draws the connector, or the dots of `source` with what a click on the one under the pointer
+  /** Draws the connector, or the connect dots of `source` with what a click on the one under the pointer
    * would add. */
   draw(c: CanvasRenderingContext2D, source: Source | null): void {
     const { board, measure } = this.ctx;
@@ -188,4 +188,20 @@ export class Connecting {
 function insideSource(source: Source, p: Point, ctx: ToolContext): boolean {
   const b = bounds(source, ctx.measure);
   return p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
+}
+
+/** The ids of what the end of a connector from `source` does not stick to with the pointer at `p`: itself, and
+ * while the pointer is on it everything but what lies on it, so that a release there adds nothing. */
+function outOfReach(source: Source, p: Point, ctx: ToolContext): ReadonlySet<string> {
+  const { objects } = ctx.board;
+  if (!pointInLoop(p.x, p.y, outlinePoints(source, ctx.measure))) return new Set([source.id]);
+  const at = objects.findIndex((o) => o.id === source.id);
+  return new Set(objects.filter((o, i) => isTarget(o) && (i <= at || !liesOn(o, source, ctx))).map((o) => o.id));
+}
+
+/** Whether `o`, drawn after `source`, covers a part of it and does not lie around it. */
+function liesOn(o: BoardObject, source: Source, ctx: ToolContext): boolean {
+  const [a, b] = [bounds(o, ctx.measure), bounds(source, ctx.measure)];
+  const apart = a.x >= b.x + b.w || b.x >= a.x + a.w || a.y >= b.y + b.h || b.y >= a.y + a.h;
+  return !apart && !(a.x <= b.x && a.y <= b.y && a.x + a.w >= b.x + b.w && a.y + a.h >= b.y + b.h);
 }

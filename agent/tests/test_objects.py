@@ -10,7 +10,7 @@ from typing import Any
 from tests import ROOT
 
 from board import NOT_OBJECTS
-from objects import COLOURS, TYPES, box_of, decode_points, encode_points, mistakes, properties, with_colour, with_defaults
+from objects import COLOURS, TYPES, box_of, decode_points, encode_points, mistakes, properties, with_colours, with_defaults
 
 CASES = ROOT / "testdata" / "objects"
 FIXTURES = ROOT / "web" / "tests" / "fixtures"
@@ -18,6 +18,12 @@ FIXTURES = ROOT / "web" / "tests" / "fixtures"
 
 def cases(name: str) -> list[dict[str, Any]]:
     return json.loads((CASES / name).read_text(encoding="utf-8"))
+
+
+def coloured(obj: dict[str, Any], key: str, name: str) -> dict[str, Any]:
+    """`obj` with the colour `name` in its property `key`, as the tool completes it."""
+    value = [{**grid, "color": name} for grid in obj[key]] if key == "grids" else name
+    return with_colours({**obj, key: value}, obj["type"])
 
 
 def newest_boards() -> list[dict[str, Any]]:
@@ -68,9 +74,28 @@ class RulesTest(unittest.TestCase):
 
 class HelpersTest(unittest.TestCase):
     def test_a_colour_goes_by_its_name(self):
-        self.assertEqual(with_colour({"color": "blue"}, "note")["color"], COLOURS["note"]["blue"])
-        self.assertEqual(with_colour({"color": "blue"}, "shape")["color"], COLOURS["line"]["blue"])
-        self.assertEqual(with_colour({"x": 1}, "shape"), {"x": 1})
+        line, light = COLOURS["line"], COLOURS["note"]
+        self.assertEqual(with_colours({"color": "blue"}, "note")["color"], light["blue"])
+        self.assertEqual(with_colours({"color": "blue", "textColor": "blue", "fill": "blue"}, "shape"), {"color": line["blue"], "textColor": line["blue"], "fill": light["blue"]})
+        self.assertEqual(with_colours({"x": 1, "text": "red"}, "shape"), {"x": 1, "text": "red"})
+        self.assertEqual(with_colours({"color": "red"}, None), {"color": "red"})
+
+    def test_every_colour_takes_every_name_its_message_offers(self):
+        # Each object that can be drawn, with one colour after the other as each name and as none.
+        every = {*COLOURS["line"], *COLOURS["note"]}
+        seen = set()
+        for case in cases("drawable.json"):
+            obj = case["object"]
+            for key, kind in properties(obj["type"]).items():
+                if key not in obj or not (kind.startswith("colour ") or kind == "grids"):
+                    continue
+                seen.add((obj["type"], key))
+                offered = mistakes(coloured(obj, key, "teal"))[key]
+                for name in every:
+                    with self.subTest(case=case["name"], key=key, name=name):
+                        self.assertRegex(offered, r"\b%s\b" % name)
+                        self.assertEqual(mistakes(coloured(obj, key, name)), {})
+        self.assertEqual(seen, {(kind, "color") for kind in ("shape", "connector", "text", "note", "stroke")} | {("shape", "textColor"), ("shape", "fill"), ("frame", "grids")})
 
     def test_defaults_fill_only_what_is_left_out(self):
         note = with_defaults({"type": "note", "w": 90})

@@ -1,9 +1,9 @@
 <script lang="ts">
   // The row of choices hanging below the toolbar while the pen, the shape tool or the connector
-  // tool is active (tool-selection spec, "A row of choices for the active tool"): the shapes,
+  // tool is active (tool-selection spec, "The tool option bar"): the shapes,
   // with a meaning, plain, and the further ones of a flowchart;
   // Line, Arrow, the routes of new connectors and the words for the arrow drawn last; the pen's colours, widths (as in the quick bar) and
-  // the recognition switch. The Mermaid button opens a row of diagram types in its place. Its buttons call the same engine methods as the inspector, so both show one state.
+  // the recognition switch. The Mermaid button opens the diagram types in its place. Its buttons call the same engine methods as the inspector, so both show one state.
   import { ARROW_RULE, ARROW_WORDS, DIAGRAM_TYPES, type Engine, type EngineState, type ShapeEntry } from "../engine";
   import Button from "./Button.svelte";
   import type { Choice, ChoiceGroup } from "./choice";
@@ -30,7 +30,7 @@
   }: {
     engine: Engine;
     state: EngineState;
-    /** Whether the row of diagram types is open, in place of the tool's row. */
+    /** Whether the diagram types are open, in place of the options of the tool. */
     types: boolean;
     /** Adds a diagram that starts with `source`. */
     ontype: (source: string) => void;
@@ -106,7 +106,7 @@
           {#each ARROW_WORDS as { word, says } (word)}
             <Button class="ui-text-btn" tip={{ label: `Write "${word}" on the arrow`, detail: offered ? `${says}. ${ARROW_RULE}` : wordDetail }} text={word} aria-disabled={!offered} onclick={() => pickWord(word)} />
           {/each}
-          <Button class="ui-text-btn" tip={{ label: "Write your own word", key: "Enter", detail: wordDetail }} text="Own…" aria-disabled={!offered} onclick={() => engine.writeOffered()} />
+          <Button class="ui-text-btn" tip={{ label: "Write your own word", key: KEYS.edit, detail: wordDetail }} text="Own…" aria-disabled={!offered} onclick={() => engine.writeOffered()} />
         </span>
       {/if}
     {:else}

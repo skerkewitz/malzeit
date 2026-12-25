@@ -35,7 +35,7 @@ the next visit.
 ### Requirement: What the inspector shows
 When exactly one Mermaid diagram is selected, the inspector SHALL show its source in a text
 box, the error line, and a button that opens the source editor. When the selection holds at
-least one pen stroke, it SHALL show a "Tidy up" button (see `shape-recognition`). With nothing
+least one pen stroke, it SHALL show a "Tidy up" button (see `shape-recognition`), whatever else is selected. With nothing
 selected it SHALL show the style for new objects (see "Style in the inspector") and, in a room,
 the room (see "The room link in the inspector"); otherwise a short hint of what it shows.
 
@@ -50,6 +50,10 @@ the room (see "The room link in the inspector"); otherwise a short hint of what 
 #### Scenario: Strokes selected
 - **WHEN** the user selects two pen strokes and a note
 - **THEN** the inspector shows the "Tidy up" button
+
+#### Scenario: Strokes and a diagram selected
+- **WHEN** the user selects a pen stroke that looks like a box and a Mermaid diagram, and clicks Tidy up
+- **THEN** the stroke becomes a rectangle, and the diagram and its looks in the inspector stay
 
 #### Scenario: Nothing selected
 - **WHEN** the user is not in a room, the Select tool is active and nothing is selected
@@ -105,8 +109,8 @@ With objects selected that take a colour, the inspector SHALL show their colours
 the text size for texts, or the note colours for notes, as the quick bar does; for shapes also the
 kinds, fills, outline styles, text sizes and text fits, which change only the shapes, and for
 rectangles their corners. With nothing selected and a tool active that draws with a style, it
-SHALL show that tool's style for new objects, for the shape tool also its kind, fill and outline
-style.
+SHALL show that tool's style for new objects, for the shape tool also its kind, fill, outline
+style and text size.
 
 #### Scenario: A rectangle selected
 - **WHEN** the user selects a red rectangle
@@ -122,7 +126,7 @@ style.
 
 #### Scenario: The shape tool active
 - **WHEN** nothing is selected and the shape tool is active
-- **THEN** the inspector shows the kinds, the line colours, the width, the fills and the outline styles for new shapes, and no text fits
+- **THEN** the inspector shows the kinds, the line colours, the width, the fills, the outline styles and the text sizes with 24 selected for new shapes, and no text fits
 
 #### Scenario: Change the text fit
 - **WHEN** a rectangle holding a long sentence is selected and the user picks overflow in the inspector
@@ -136,7 +140,7 @@ style.
 When connectors are among the selected objects, the inspector's style section SHALL also show
 the start heads, the end heads, the line styles and the routes, each with the value the
 connectors share looking selected (see "Connector style" in `drawing-style`). With nothing
-selected and the connector tool active, it SHALL show them for new connectors.
+selected and the connector tool active, it SHALL show them for new connectors, with the size of their texts.
 
 #### Scenario: An arrow selected
 - **WHEN** the user selects a straight solid arrow
@@ -144,15 +148,19 @@ selected and the connector tool active, it SHALL show them for new connectors.
 
 #### Scenario: The connector tool active
 - **WHEN** nothing is selected and the connector tool is active with Line
-- **THEN** the inspector shows the line colours, the widths, and the heads, line styles and routes for new connectors, both heads none
+- **THEN** the inspector shows the line colours, the widths, the heads, line styles and routes for new connectors, both heads none, and the text sizes with 16 selected
 
 ### Requirement: Locked objects in the inspector
 While the selection is locked, the inspector SHALL say so and offer Unlock in place of the
-selection's style, diagram, image and Tidy up.
+selection's style, diagram, image and Tidy up. The position and size SHALL show and take no value.
 
 #### Scenario: Unlock in the inspector
 - **WHEN** a locked rectangle is selected and the user clicks Unlock in the inspector
 - **THEN** the inspector shows the rectangle's colours again, and it can be moved
+
+#### Scenario: Position and size of a locked object
+- **WHEN** a locked rectangle is selected
+- **THEN** the inspector shows its X, Y, W and H, which take no value, and no lock for the proportions
 
 ### Requirement: Align in the inspector
 When at least two selected objects or groups can be aligned (see `layout`), the inspector SHALL show
@@ -192,22 +200,22 @@ are (see "Corner radius" in `shape-tools`).
 - **THEN** only its top left corner is sharp, and the field for all corners shows "Mixed"
 
 ### Requirement: Keep proportions in the inspector
-When the selection holds shapes, images or notes and is not locked, the inspector SHALL show a
-Keep proportions checkbox, in the group Shape where that shows, else in the group Size: ticked when all of them keep their proportions,
-clear when none does, and mixed otherwise. Ticking or clearing it SHALL switch the setting for all
-of them as one change, which Ctrl+Z undoes, and SHALL leave other selected objects as they are.
+When the selection holds shapes, images, notes, texts or Mermaid diagrams and is not locked, the inspector SHALL show a
+lock beside W and H with the tooltip Keep proportions: on when all of them keep their proportions,
+off when none does, and mixed otherwise. A click SHALL switch the setting for all shapes, images and notes
+as one change, which Ctrl+Z undoes, and SHALL leave other selected objects as they are; on a mixed lock it SHALL switch it on.
 
 #### Scenario: Keep proportions for two objects
-- **WHEN** a rectangle, a note and a pen stroke are selected and the user ticks Keep proportions
+- **WHEN** a rectangle, a note and a pen stroke are selected and the user clicks the lock
 - **THEN** the rectangle and the note keep their proportions, nothing changes size, and Ctrl+Z switches it off for both again
 
 #### Scenario: A pasted image
 - **WHEN** the user pastes a screenshot and selects it
-- **THEN** the inspector shows Keep proportions ticked
+- **THEN** the lock in the inspector is on
 
 #### Scenario: Mixed
 - **WHEN** a square and a rectangle are selected
-- **THEN** the Keep proportions checkbox shows mixed, and ticking it makes both keep their proportions
+- **THEN** the lock shows mixed, and a click makes both keep their proportions
 
 ### Requirement: Markdown switch in the inspector
 With only notes selected, and while the note tool is active, the inspector SHALL show the
@@ -308,26 +316,26 @@ the More menu does (see `quick-bar`). See `selection` for what it adds.
 - **WHEN** a rectangle nothing is connected to is selected, and another person in the room draws an arrow from it to another rectangle
 - **THEN** the inspector shows Select connected
 
-### Requirement: Groups in the inspector
-The inspector SHALL show the style settings of the selection, and those of the active tool for new objects, in
-groups in this order: Shape (kinds, corners, Keep proportions), Fill, Outline or, for connectors and pen strokes,
-Line (colour, width, style, route, heads, where stuck ends stop), Text (colour, size, font, width of texts, alignment, fit, Markdown or
-plain, long lines of code) and Size (Keep proportions where the group Shape does not show). Only groups and settings that apply SHALL show.
+### Requirement: Sections in the inspector
+Below the position and size the inspector SHALL show the style settings of the selection, and those of the active tool for new objects, in
+sections in this order: Shape (kinds, corners), Fill, Outline or, for connectors and pen strokes,
+Line (colour, width, style, route, heads, where stuck ends stop) and Text (colour, size, font, width of texts, alignment, fit, Markdown or
+plain, long lines of code). Only sections and settings that apply SHALL show.
 
-#### Scenario: A shape's settings in groups
+#### Scenario: A shape's settings in sections
 - **WHEN** the user selects a rectangle with text
-- **THEN** the inspector shows the groups Shape, Fill, Outline and Text, with the text colour in Text and the corners and Keep proportions in Shape
+- **THEN** the inspector shows the sections Shape, Fill, Outline and Text, with the text colour in Text and the corners in Shape
 
-#### Scenario: An arrow's settings in groups
+#### Scenario: An arrow's settings in sections
 - **WHEN** the user selects an arrow
 - **THEN** the inspector shows Line with colour, width, style, route, start and end, and Text, which says that its colour is that of the line
 
-#### Scenario: The groups of a tool
+#### Scenario: The sections of a tool
 - **WHEN** nothing is selected and the shape tool is active
 - **THEN** the inspector shows Shape, Fill, Outline and Text for new shapes, in this order
 
-### Requirement: A colour for several groups
-With shapes selected together with connectors or pen strokes, Outline and Line SHALL be one group, Outline and
+### Requirement: A colour for several sections
+With shapes selected together with connectors or pen strokes, Outline and Line SHALL be one section, Outline and
 line, whose colour and width are for both. The colour of text objects SHALL be in Text when nothing else selected
 takes a line colour. Where it is in Outline or Line, and for the texts of connectors, Text SHALL say that their
 colour is that of the outline or the line.
@@ -336,43 +344,43 @@ colour is that of the outline or the line.
 - **WHEN** a rectangle and an arrow are selected and the user picks red under Outline and line, then dashed as the line's style
 - **THEN** both are red, the arrow is dashed, and the rectangle's outline stays solid
 
-### Requirement: Collapse a group
-Every group SHALL be open at first. The heading of a group with several settings SHALL be a button that collapses
-and opens it with a click, Enter or Space. A group with a single setting SHALL NOT collapse. A collapsed group SHALL
+### Requirement: Collapse a section
+Every section SHALL be open at first. The heading of a section with several settings SHALL be a button that collapses
+and opens it with a click, Enter or Space. A section with a single setting SHALL NOT collapse. A collapsed section SHALL
 hide its settings and show its main values in the heading, such as the shape's icon or the outline's colour and
 width, and all of them in words in the heading's tooltip.
 
-#### Scenario: Read a collapsed group
+#### Scenario: Read a collapsed section
 - **WHEN** a red rectangle with a dashed outline 6 wide is selected and Outline is collapsed
 - **THEN** its heading shows red and 6, and its tooltip says red, width 6 and dashed
 
-#### Scenario: A group of one setting
+#### Scenario: A section of one setting
 - **WHEN** the user selects a rectangle
-- **THEN** Fill has no button to collapse it, and its colours stay in sight when the other groups are collapsed
+- **THEN** Fill has no button to collapse it, and its colours stay in sight when the other sections are collapsed
 
 #### Scenario: Collapse with the keyboard
 - **WHEN** a rectangle is selected, the heading of Outline has the keyboard focus and the user presses Enter
 - **THEN** Outline is collapsed, and the rectangle's text does not open
 
-### Requirement: Collapsed groups are kept
-Which groups are collapsed SHALL hold for every selection and tool and SHALL be kept in the browser; others in the
+### Requirement: Collapsed sections are kept
+Which sections are collapsed SHALL hold for every selection and tool and SHALL be kept in the browser; others in the
 room do not see it. Outline and line SHALL be collapsed when both Outline and Line are, and collapsing or opening it
 SHALL do so for both.
 
-#### Scenario: A collapsed group stays collapsed
+#### Scenario: A collapsed section stays collapsed
 - **WHEN** the user collapses Text with a rectangle selected, selects another rectangle and reloads the page
-- **THEN** Text is collapsed for the other rectangle and after the reload, and the other groups are open
+- **THEN** Text is collapsed for the other rectangle and after the reload, and the other sections are open
 
-### Requirement: Collapse all groups
-In the heading, beside what is selected or the active tool, one button SHALL collapse all groups, also those that do not show now,
-such as Line while a shape is selected. Once every group in sight that can collapse is collapsed, the button SHALL
-offer to expand all groups instead. Without a group in sight that can collapse there SHALL be no button.
+### Requirement: Collapse all sections
+In the heading, beside what is selected or the active tool, one button SHALL collapse all sections, also those that do not show now,
+such as Line while a shape is selected. Once every section in sight that can collapse is collapsed, the button SHALL
+offer to expand all sections instead. Without a section in sight that can collapse there SHALL be no button.
 
 #### Scenario: Collapse all and expand all
 - **WHEN** a rectangle is selected, the user presses Collapse all and then selects an arrow
-- **THEN** Line and Text of the arrow are collapsed, and Expand all opens them and the groups of the rectangle
+- **THEN** Line and Text of the arrow are collapsed, and Expand all opens them and the sections of the rectangle
 
-#### Scenario: Collapse the last open group
+#### Scenario: Collapse the last open section
 - **WHEN** an arrow is selected and the user collapses Line and then Text
 - **THEN** the button offers Expand all
 
@@ -398,28 +406,28 @@ when they differ. For objects without a font it SHALL say that they are in the s
 ### Requirement: What is selected
 With something selected, the inspector's heading SHALL say what it is. One object SHALL go by its kind, a shape by
 the name the chooser has for it, and a connector as Arrow when it has a head, else Line. Several objects of one kind
-SHALL be counted with its name, such as "3 sticky notes", and mixed ones as "5 objects", with each kind and its
+SHALL be counted with its name, such as "3 notes", and mixed ones as "5 objects", with each kind and its
 number in the tooltip and for screen readers.
 
 #### Scenario: One object
-- **WHEN** the user selects a sticky note and then a rectangle
-- **THEN** the heading says Sticky note and then Rectangle
+- **WHEN** the user selects a note and then a rectangle
+- **THEN** the heading says Note and then Rectangle
 
 #### Scenario: A line that gets a head
 - **WHEN** a line without heads is selected and the user picks an arrow as its end
 - **THEN** the heading changes from Line to Arrow
 
 #### Scenario: Several of one kind
-- **WHEN** the user selects three sticky notes
-- **THEN** the heading says "3 sticky notes", and shows no ID
+- **WHEN** the user selects three notes
+- **THEN** the heading says "3 notes", and shows no ID
 
 #### Scenario: Mixed objects
-- **WHEN** the user selects a rectangle and two sticky notes
-- **THEN** the heading says "3 objects", and its tooltip "2 sticky notes, 1 rectangle"
+- **WHEN** the user selects a rectangle and two notes
+- **THEN** the heading says "3 objects", and its tooltip "2 notes, 1 rectangle"
 
 #### Scenario: A locked object is named too
-- **WHEN** the user selects a locked sticky note
-- **THEN** the heading says Sticky note, and that it is locked
+- **WHEN** the user selects a locked note
+- **THEN** the heading says Note, and that it is locked
 
 ### Requirement: The type of a diagram
 A Mermaid diagram SHALL be named by its type, such as "Flowchart (Mermaid)", also for types the toolbar does not
@@ -479,7 +487,7 @@ For an end that sticks to nothing there SHALL be no such choice.
 - **THEN** neither choice looks selected, and picking At the edge lets both stop at the outline
 
 ### Requirement: Text width in the inspector
-With texts selected the inspector SHALL show the width they share in a number field in the group Text, below the font:
+With texts selected the inspector SHALL show the width they share in a number field in the section Text, below the font:
 empty with the word "Auto" when they have none, with "Mixed" when they differ. A number typed there SHALL give all of
 them that width, but not less than their text size, as one change. The quick bar SHALL NOT show it, and the text tool SHALL
 NOT offer it for new texts.
@@ -495,3 +503,190 @@ when none has one.
 #### Scenario: Take the width away in the inspector
 - **WHEN** a text with a width is selected and the user presses the button beside the field
 - **THEN** the text's lines break only where typed, the field shows "Auto", and the button is disabled
+
+### Requirement: Typing in the inspector's fields
+What the user types into a field of the inspector SHALL go to the objects it was typed for, also when the next press is on
+the board, on another object, on a tool or on another control. A field for a number that is left empty SHALL change
+nothing and show the old value again. The same fields in the Details and Grids popovers SHALL do the same.
+
+#### Scenario: A width and a press on another object
+- **WHEN** one of two rectangles is selected, the user types 12 into the width's field and clicks the other rectangle
+- **THEN** the first rectangle is 12 wide, the other one is selected and as wide as before
+
+#### Scenario: A frame's name and a press on the board
+- **WHEN** a frame is selected, the user types "Plan" into Name and clicks the empty board
+- **THEN** the frame is named "Plan" and nothing is selected
+
+#### Scenario: A number and a press on a tool
+- **WHEN** a frame with columns is selected, the user types 6 into Count and clicks the pen in the toolbar
+- **THEN** the frame has 6 columns and the pen is active
+
+### Requirement: Leave a field of the inspector
+Enter in a field of one line in the inspector SHALL take what was typed and leave the field. Escape SHALL leave every field: a text SHALL
+be kept as typed, and a number SHALL be dropped, so that the old value shows again. After both the selection SHALL stay,
+and the next key SHALL go to the board, or to the mind map editor while it is open.
+
+#### Scenario: Enter, then Delete
+- **WHEN** a frame is selected and the user types "Plan" into Name, presses Enter and then Delete
+- **THEN** the frame was named "Plan" and is deleted
+
+#### Scenario: Escape keeps a text
+- **WHEN** an image is selected and the user types into its description and presses Escape
+- **THEN** the image has the description and is still selected, and the next Escape selects nothing
+
+#### Scenario: Escape drops a number
+- **WHEN** a rectangle 3 wide is selected and the user types 12 into the width's field and presses Escape
+- **THEN** the field shows 3 again, the rectangle is 3 wide and still selected, and there is no change to undo for it
+
+### Requirement: Settings of a mixed selection
+The inspector SHALL show a style setting when at least one selected object has it, whatever else is selected. A pick
+SHALL change the objects that have the setting and leave the others as they are. Where those that have it differ,
+the setting SHALL show that they do, with no value looking selected. "Colours of notes among other objects" has
+the one exception.
+
+#### Scenario: A note and a shape together
+- **WHEN** a note in Sans with Markdown on and a rectangle with text in Serif with Markdown off are selected
+- **THEN** the inspector shows the fonts and Markdown and Plain with none pressed, and the rectangle's kind, corners, fill, outline style and text settings, but no line colour, width or note colours; picking Mono sets both, and picking light blue as the fill only the rectangle
+
+### Requirement: Colours of notes among other objects
+With notes selected together with strokes, connectors, shapes or texts, the inspector SHALL leave out the line colour,
+the width and the note colours, as the quick bar does. Beside diagrams, images and frames the note colours SHALL show.
+
+#### Scenario: A note and an image together
+- **WHEN** a note and an image are selected and the user picks Pink in the inspector
+- **THEN** the note is pink and the image is unchanged, and the quick bar shows no colours
+
+### Requirement: The colour of the other texts
+Beside the text colour of shapes, Text SHALL say that the other selected texts and those of connectors have the colour
+of the outline or the line. While the line colour is left out because of a note, it SHALL NOT say so.
+
+#### Scenario: A loose text beside a shape with text
+- **WHEN** a rectangle with text and a text are selected and the user picks white as the text colour
+- **THEN** the text in the rectangle is white and the other text is unchanged, and the inspector says that other texts are as the outline
+
+### Requirement: Position and size
+At the top of its settings the inspector SHALL show four fields for the box around the selection: X and Y of its top left
+corner, W and H, in board units, rounded to at most one decimal place. They SHALL show for every selection, belong to no
+section and not collapse. They SHALL follow the objects while the user or somebody else in the room drags or resizes them.
+Showing a value SHALL NOT change the object.
+
+#### Scenario: Read the position and size
+- **WHEN** a rectangle with its top left corner at (650, 200), 200 wide and 100 high, is selected
+- **THEN** the fields show 650, 200, 200 and 100
+
+#### Scenario: The fields follow a drag
+- **WHEN** the user drags a selected rectangle 50 to the right and has not released it yet
+- **THEN** X is 50 more
+
+#### Scenario: Somebody else drags it
+- **WHEN** Anna has a rectangle selected and Stefan drags it 100 to the right and has not released it yet
+- **THEN** X on Anna's page is 100 more
+
+### Requirement: Type a position or a size
+A value typed into X or Y SHALL move the selection, and one typed into W or H SHALL scale it from its top left corner, as a
+drag does but without snapping, as one change. A size below 1 SHALL become 1, at every zoom. The value
+the field shows already SHALL change nothing. A shape that grows with its text SHALL stay as tall as the text needs,
+and the field SHALL show the height it got.
+
+#### Scenario: Type an exact size
+- **WHEN** a rectangle is selected and the user types 320 into W and presses Enter
+- **THEN** it is 320 wide, its top left corner and its height are as before, and one Ctrl+Z makes it as wide as it was
+
+#### Scenario: Type a position
+- **WHEN** a rectangle is selected, an edge of another object is 3 further right than the value the user types into X
+- **THEN** its left edge is at the typed value
+
+#### Scenario: The shown value again
+- **WHEN** a rectangle 100.04 wide is selected and the user types 100 into W, which shows 100
+- **THEN** it is 100.04 wide as before, and there is no change to undo for it
+
+#### Scenario: Too small a size
+- **WHEN** the user types 0.2 into W for a rectangle, or 0
+- **THEN** it is 1 wide, and W shows 1
+
+#### Scenario: The same size at every zoom
+- **WHEN** the user types 3 into W at a zoom of 25%, of 100% and of 400%, for a rectangle or for several objects
+- **THEN** the selection is 3 wide each time
+
+#### Scenario: A height the text does not fit in
+- **WHEN** a shape grows with its text and the user types a height smaller than the text needs
+- **THEN** the shape is as tall as its text needs, and H shows that height
+
+### Requirement: Position in a frame
+X and Y of an object in a frame SHALL count from the top left corner of the innermost frame it is in, and else from the board's
+origin, which never moves. With several objects selected they SHALL count from a frame only when all of them are in it.
+While they count from a frame, X and Y SHALL have a light tint, and their tooltip SHALL name the frame. The object itself, also in a file,
+SHALL keep its place on the board.
+
+#### Scenario: An object in a frame
+- **WHEN** a rectangle at (140, 260) in Frame 1, whose corner is at (100, 200), is selected
+- **THEN** X is 40 and Y is 60, both are tinted, and the tooltip says "From the top left corner of Frame 1"
+
+#### Scenario: The frame moves
+- **WHEN** the user moves a frame by typing its X, and then selects an object in it
+- **THEN** the object went along, and its X and Y are as before
+
+#### Scenario: Out of the frame
+- **WHEN** the user drags an object out of its frame
+- **THEN** X and Y count from the board's origin, without the tint
+
+#### Scenario: One in the frame and one outside
+- **WHEN** an object in a frame and one in no frame are selected
+- **THEN** X and Y count from the board's origin
+
+### Requirement: Position and size of several objects
+With several objects selected the fields SHALL show the box around all of them, and a typed value SHALL move or scale them
+as a whole, with what a drag takes along: what a moved frame holds, and the ends of connectors that stick to the objects.
+
+#### Scenario: Scale two rectangles
+- **WHEN** two rectangles in a box 400 wide are selected and the user types 200 into W
+- **THEN** each is half as wide, and so is the gap between them
+
+#### Scenario: Move what an arrow sticks to
+- **WHEN** an arrow sticks to a rectangle and the user types another X for the rectangle
+- **THEN** the arrow still sticks to it and ends at its new place
+
+### Requirement: Position and size of a text
+For a single text W SHALL set the width at which its lines wrap, as dragging its side does, and H SHALL scale the text with its size, as
+dragging a corner does.
+
+#### Scenario: The width of a text by its field
+- **WHEN** a text without a width is selected and the user types half of its width into W
+- **THEN** its text size is as before, its lines wrap there, and H is more than before
+
+#### Scenario: The height of a text
+- **WHEN** a text is selected and the user types twice its height into H
+- **THEN** its text size is twice as large
+
+### Requirement: Position and size that only show
+The fields SHALL show their values but take none while the selection is locked, and for a single connector with an end that sticks.
+W or H of a selection without a width or without a height, such as a horizontal line, SHALL take none either.
+
+#### Scenario: A stuck arrow
+- **WHEN** an arrow with an end that sticks to a rectangle is selected
+- **THEN** its fields show its box and take no value
+
+#### Scenario: A horizontal line
+- **WHEN** a horizontal line is selected
+- **THEN** H shows 0 and takes no value, and X, Y and W take one
+
+### Requirement: Typing with kept proportions
+While the selection keeps its proportions, as with a lock that is on or mixed, a value typed into W SHALL change H in the same ratio, and the other way round. Neither
+side SHALL become less than 1 through that: the ratio stays, and the typed side is as small as the other one allows. A side that is less than 1 already SHALL NOT grow
+when the other is made smaller. The one exception is the width of a single text (see "Position and size of a text").
+
+#### Scenario: Type a width with the lock on
+- **WHEN** a rectangle 200 wide and 100 high keeps its proportions and the user types 300 into W
+- **THEN** it is 300 wide and 150 high, and typing 50 into H makes it 100 wide
+
+#### Scenario: The other side at the smallest size
+- **WHEN** a rectangle 200 wide and 100 high keeps its proportions and the user types 1 into W
+- **THEN** it is 2 wide and 1 high, and W shows 2
+
+### Requirement: The lock of texts and diagrams
+With only texts and Mermaid diagrams among what can keep its proportions, the lock SHALL be on and SHALL NOT be switched, as they always
+keep theirs.
+
+#### Scenario: The lock of a text
+- **WHEN** a text is selected
+- **THEN** the lock is on and cannot be clicked

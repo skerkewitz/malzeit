@@ -8,9 +8,9 @@ sketches stay readable and choosing is quick.
 ## Requirements
 
 ### Requirement: Six colours
-The inspector and the pen's row SHALL offer six colours side by side: black `#1e1e1e`, red `#e03131`, blue
+The inspector and the pen's tool option bar SHALL offer six colours side by side: black `#1e1e1e`, red `#e03131`, blue
 `#1971c2`, green `#2f9e44`, orange `#f08c00` and grey `#868e96`, where they show line colours (see `inspector` and
-"A row of choices for the active tool" in `tool-selection`), and all others behind a button (see "The palette").
+"The tool option bar" in `tool-selection`), and all others behind a button (see "The palette").
 Notes have their own (see `sticky-notes`). The selected colour SHALL look selected in each. Black SHALL be selected
 when the page loads.
 
@@ -22,12 +22,12 @@ when the page loads.
 - **WHEN** the Select tool is active and two notes are selected
 - **THEN** the inspector and the quick bar show the note colours
 
-#### Scenario: A colour from the pen's row
-- **WHEN** the pen is active and the user clicks blue in its row
-- **THEN** blue looks selected in the row and in the inspector, and the next stroke is blue
+#### Scenario: A colour from the pen's tool option bar
+- **WHEN** the pen is active and the user clicks blue in the tool option bar
+- **THEN** blue looks selected in the bar and in the inspector, and the next stroke is blue
 
 ### Requirement: Line widths
-The inspector, the quick bar and the pen's row SHALL offer the width where they show line colours:
+The inspector, the quick bar and the pen's tool option bar SHALL offer the width where they show line colours for more than texts:
 ten stops, 1, 1.5, 2, 3, 4, 6, 8, 12, 16 and 24 canvas units, and any width from 0.5 to 50 in steps
 of 0.1 (see "The width control"). 3 SHALL be the width when the page loads. Texts, notes, diagrams
 and images have no width.
@@ -36,8 +36,8 @@ and images have no width.
 - **WHEN** the line tool is active, the user picks 6 in the inspector and draws a line
 - **THEN** the line is 6 canvas units wide
 
-#### Scenario: A width from the pen's row
-- **WHEN** the pen is active, the user types 1.5 into the width of its row and draws a stroke
+#### Scenario: A width from the pen's tool option bar
+- **WHEN** the pen is active, the user types 1.5 into the width of the tool option bar and draws a stroke
 - **THEN** the stroke is 1.5 canvas units wide, and the inspector shows 1.5
 
 ### Requirement: Style applies to new objects
@@ -48,7 +48,7 @@ they were chosen. They SHALL NOT change objects already on the board, except sel
 through the note tool and back.
 
 #### Scenario: Change colour after drawing
-- **WHEN** Keep the tool is on (`tool-selection`), the user draws a rectangle in black and then picks blue
+- **WHEN** the tool selection lock is on (`tool-selection`), the user draws a rectangle in black and then picks blue
 - **THEN** the rectangle stays black, and the next object is blue
 
 #### Scenario: Switch tools
@@ -61,7 +61,7 @@ through the note tool and back.
 
 ### Requirement: Style applies to the selection
 Picking a style while objects are selected SHALL change the selected objects and become the
-style for new objects. A line colour SHALL change every selected object but notes, Mermaid
+style for new objects, as far as they take it over (see "What new objects take over"). A line colour SHALL change every selected object but notes, Mermaid
 diagrams and images, which keep their look, and a note colour every selected note. A width SHALL
 change the selected strokes, connectors and shapes, a text size the texts and the text of shapes and
 connectors, a fill or outline style the shapes.
@@ -105,7 +105,7 @@ be selected when the page loads.
 - **THEN** the rectangle is filled a transparent blue, none of the seven fills looks selected, and the button for the others shows that blue
 
 ### Requirement: Outline styles
-The inspector and the quick bar SHALL offer, where they show a shape's style, three outline
+The inspector SHALL offer, where it shows a shape's style, three outline
 styles: solid, dashed and dotted. Dashes and dots SHALL scale with the shape's width. The
 selected style SHALL look selected. Solid SHALL be selected when the page loads. Strokes SHALL
 stay solid; connectors have line styles of their own (see "Connector line styles" in
@@ -117,14 +117,14 @@ stay solid; connectors have line styles of their own (see "Connector line styles
 
 ### Requirement: Connector style
 A connector's start head, end head, line style and route SHALL be its connector style. Picking
-one in the inspector or the quick bar SHALL change the selected connectors and leave the other
-selected objects as they are, and SHALL become the style of new connectors. With nothing
+one in the inspector, or a head or the route in the quick bar, SHALL change the selected connectors
+and no other object, and SHALL become the style of new connectors, the heads until Line or Arrow is chosen (see `shape-tools`). With nothing
 selected and the connector tool active, a pick SHALL change only the style of new connectors.
 A new connector SHALL be solid and straight when the page loads.
 
 #### Scenario: Heads for the selection
 - **WHEN** an arrow and a rectangle are selected and the user picks the filled circle as start head
-- **THEN** the arrow has a filled circle at its start, the rectangle is unchanged, and the next connector drawn has one too
+- **THEN** the arrow has a filled circle at its start, the rectangle is unchanged, and after `A` the next connector drawn has no head at its start again
 
 #### Scenario: Style for new connectors
 - **WHEN** nothing is selected, the connector tool is active, and the user picks elbow and dashed in the inspector and draws a connector
@@ -132,8 +132,8 @@ A new connector SHALL be solid and straight when the page loads.
 
 ### Requirement: Text size
 Text SHALL take the selected colour and a size of its own: 16, 24, 36, 64 or 96 canvas units, or any other from 4
-to 400 in steps of 0.1 (see "The text size control"), chosen in the inspector, and in the quick bar when only
-texts are selected. 24 SHALL be selected when the page loads. The width SHALL NOT change texts.
+to 400 in steps of 0.1 (see "The text size control"), chosen in the inspector, and for texts in the quick
+bar (see "Style in the quick bar" in `quick-bar`). 24 SHALL be selected for the text tool when the page loads. The width SHALL NOT change texts.
 
 #### Scenario: Large text
 - **WHEN** the width is 1.5, the user picks 36 for the text tool and writes a text
@@ -285,15 +285,20 @@ text and its outline, the colour SHALL be as light as anywhere else in it. So SH
 ### Requirement: Recently used colours
 The panel SHALL show the last twelve colours of the picker that the palette does not have, the last one first.
 They SHALL be each person's own, kept in the browser and not in the document. A click SHALL pick one with the
-opacity it had.
+opacity it had. A colour the palette has SHALL NOT show there, whatever its opacity: the palette holds colours without
+one, so a see-through colour is picked as the palette's, and its opacity set in the picker.
 
 #### Scenario: Use a colour again
 - **WHEN** the user gave a rectangle `#7048e8` in the picker, reloads the page and opens More fills for an ellipse
 - **THEN** `#7048e8` is under Recently used, and one click fills the ellipse with it
 
+#### Scenario: A see-through colour of the palette
+- **WHEN** `#7048e8` at 50 percent is under Recently used, the user adds `#7048e8` to the palette, and later takes it out again
+- **THEN** it is not under Recently used while the palette has `#7048e8`, also after the panel was closed, and is there again afterwards
+
 ### Requirement: The loupe
 The colour picker SHALL have a loupe that takes a colour from the board as it is seen, pictures and see-through
-objects included, but not the selection's frame and handles. Over the board it SHALL show the pixels around the
+objects included, but not the selection border and handles. Over the board it SHALL show the pixels around the
 pointer enlarged and the hex value of the middle one; a click SHALL take that colour into the picker, which keeps its
 opacity and stays open. Over a control it SHALL show nothing, and a click SHALL only end it. The wheel SHALL still
 move and zoom the board.
@@ -439,3 +444,52 @@ grows with its text SHALL keep its height, and afterwards SHALL be as tall as th
 #### Scenario: A growing shape waits for the fonts
 - **WHEN** the user picks Mono for a growing shape while the fonts are not there
 - **THEN** its height stays, and is that of the text in Mono once they are there
+
+### Requirement: What new objects take over
+New objects SHALL, but for "What goes by another object", take over the last pick of each of these: the line colour, the colour of notes, the width, the
+fill, the outline style, the kind of shape, a connector's line style and route, its heads until Line or Arrow sets
+them (see `shape-tools`), the font, Markdown or Plain (see `formatted-text`) and the text size (see "A text size for
+each kind"). A pick for a tool, for selected objects or in a pinned quick bar SHALL count.
+
+#### Scenario: Picks for the next shape
+- **WHEN** a rectangle is selected, the user picks red, dashed, a light blue fill and Serif for it and draws another rectangle
+- **THEN** the other one is red and dashed, filled light blue, with the font Serif
+
+### Requirement: What stays with an object
+New objects SHALL NOT take over the corners, the text colour, the text alignment, the text fit, the width of a
+text, how long lines of code show, where a stuck end stops and Keep proportions. Copies SHALL have all of these from
+what they copy.
+
+#### Scenario: Not for new objects
+- **WHEN** a rectangle is selected, the user picks left, Grow, the corner radius 16 and Keep proportions for it and draws another rectangle
+- **THEN** the other one has sharp corners, centred text that shrinks, and does not keep its proportions
+
+### Requirement: A text size for each kind
+The text size SHALL be remembered separately for texts, for shapes and for connectors: a size picked for one kind
+SHALL go to the next object of that kind and leave the others as they are. With several kinds selected, a picked size
+SHALL be remembered for each of them. Until one is picked, new texts and shapes SHALL have 24 and new connectors 16.
+Recognized shapes, and a shape added at the end of an arrow from a note, SHALL have the size of new ones too.
+
+#### Scenario: A size for the next shape
+- **WHEN** a rectangle is selected and the user picks the text size 36, draws another rectangle, and then takes the text tool
+- **THEN** the other rectangle has the text size 36, and the inspector shows 24 for new texts
+
+#### Scenario: A size for the next connector
+- **WHEN** the connector tool is active and the user picks the text size 24 and draws two arrows
+- **THEN** both have the text size 24, and the next text and the next shape have the sizes they had
+
+#### Scenario: A size for several kinds
+- **WHEN** a rectangle and an arrow are selected and the user picks the text size 36
+- **THEN** the inspector shows 36 for the shape tool and for the connector tool, and 24 for the text tool
+
+#### Scenario: A size for a recognized box
+- **WHEN** the text size 36 was picked for the shape tool and the pen draws a rough box that becomes a rectangle
+- **THEN** the rectangle has the text size 36
+
+### Requirement: What goes by another object
+A connector drawn from a connect dot and what is added at its end SHALL look as `connect-from-dots` says, and recognized shapes as
+`shape-recognition` says, whatever was picked last.
+
+#### Scenario: An arrow from a connect dot after a pick
+- **WHEN** the last arrow drawn is black, and the user picks red for a rectangle and drags an arrow from its right connect dot
+- **THEN** the new arrow is black, and an arrow drawn with the connector tool afterwards is red

@@ -8,7 +8,7 @@ diagram stays the truth, and nobody has to count its indentation.
 ## Requirements
 
 ### Requirement: Open the mind map editor
-The mind map editor SHALL open on a double-click on a mind map, on inserting one, and from the quick
+The mind map editor SHALL open on a double-click on a mind map, on Enter with only it selected, on inserting one, and from the quick
 bar (see `quick-bar`). It SHALL work on the board itself: the map stays where it is, and the rest of
 the page stays usable. A double-click on a node SHALL open it with that node selected, anything else
 with the root selected. A locked mind map SHALL NOT open. For a mind map whose source has an error,
@@ -62,9 +62,9 @@ underlined shape when it has none. Keys typed before the new node is drawn SHALL
 
 ### Requirement: Name a node
 Typing with a node selected SHALL replace its name; F2 and a double-click on it SHALL open the name
-as it is. The map SHALL follow while the user types. Enter and a press elsewhere SHALL confirm the
-name, and Tab SHALL confirm it and add a sub-node. Escape SHALL bring back the old name, and take a
-new node away again; so SHALL confirming an empty name.
+as it is. The map SHALL follow while the user types. Enter, Escape and a press elsewhere SHALL
+keep the name as typed, and Tab SHALL keep it and add a sub-node. An empty name SHALL bring back the old one, and take a
+new node away again.
 
 #### Scenario: Type over a name
 - **WHEN** "Food" is selected and the user types "Meals" and presses Enter
@@ -74,8 +74,12 @@ new node away again; so SHALL confirming an empty name.
 - **WHEN** the user presses Tab, types "Travel", presses Tab, types "Train" and presses Enter
 - **THEN** "Train" is a sub-node of "Travel"
 
+#### Scenario: Escape keeps a name
+- **WHEN** "Food" is selected and the user types "Meals" and presses Escape
+- **THEN** the node is called "Meals" and is selected, and the mind map editor is still open
+
 #### Scenario: Take back a new node
-- **WHEN** the user presses Tab, types "oops" and presses Escape
+- **WHEN** the user presses Tab and then Escape without typing
 - **THEN** no node was added, and the node that was selected before is selected
 
 ### Requirement: Any text as a name
@@ -193,3 +197,25 @@ the name SHALL keep how the node looks, also for names saved before Markdown cou
 #### Scenario: A name saved with stars
 - **WHEN** a map saved by an older version shows a node as "**d**" with its stars, and the user presses F2, adds "!" and presses Enter
 - **THEN** the field opened with `\*\*d\*\*`, and the node shows "**d**!" with its stars
+
+### Requirement: What a renamed node keeps
+A name SHALL open with the signs Mermaid draws, also those written by name or number, and with a line break as a blank.
+Changing the name SHALL leave what the user did not touch as it was written in the source: line breaks, signs written by
+name or number, tags and quotes. A name typed over the old one SHALL be a new one.
+
+#### Scenario: Signs written by name
+- **WHEN** a node is written `x #copy; y &mdash; z` and the user presses F2, adds "!" and presses Enter
+- **THEN** the field opened with "x © y — z", the node shows "x © y — z!", and the source holds `x #copy; y &mdash; z!`
+
+#### Scenario: A name on two lines
+- **WHEN** a node is written `[one<br>two]` and the user presses F2, adds " three" and presses Enter
+- **THEN** the field opened with "one two", and the source holds `[one<br>two three]`
+
+### Requirement: A mind map without room
+A change that would make the source of a mind map longer than its limit (see `mermaid-diagrams`, "A source that is too
+long") SHALL NOT be made, and a message SHALL say why, also for the colours in the inspector. A name being written SHALL stay
+in the field, and the map SHALL keep the last one that fits.
+
+#### Scenario: No room for another node
+- **WHEN** the source of a mind map has 49,997 characters, the user presses Tab, and then adds "1234" to the name "Food"
+- **THEN** no node is added, the node is called "Food123", and a message each time names the length and the limit

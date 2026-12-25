@@ -1,7 +1,7 @@
 // The align and distribute commands as the inspector and the quick bar show them (layout spec).
-import { MIN_TO_ALIGN, MIN_TO_DISTRIBUTE, type AlignCommand } from "../engine";
+import { KEY_TABLE, MIN_TO_ALIGN, MIN_TO_DISTRIBUTE, type AlignCommand, type KeyId } from "../engine";
 import type { IconName } from "./icons";
-import { keyLabel } from "./keys";
+import { KEYS } from "./keys";
 
 export interface AlignItem {
   command: AlignCommand;
@@ -12,17 +12,18 @@ export interface AlignItem {
   needs: number;
 }
 
-const item = (command: AlignCommand, label: string, icon: IconName, keys: string, needs = MIN_TO_ALIGN): AlignItem => ({ command, label, icon, keys: keyLabel(keys), needs });
+/** An item with the words and the key of the command `id`. */
+const item = (command: AlignCommand, id: KeyId, icon: IconName, needs = MIN_TO_ALIGN): AlignItem => ({ command, label: KEY_TABLE[id].does, icon, keys: KEYS[id], needs });
 
 export const ALIGN_ITEMS: readonly AlignItem[] = [
-  item("left", "Align left", "alignLeft", "Alt+A"),
-  item("center", "Align centre", "alignCenter", "Alt+H"),
-  item("right", "Align right", "alignRight", "Alt+D"),
-  item("top", "Align top", "alignTop", "Alt+W"),
-  item("middle", "Align middle", "alignMiddle", "Alt+V"),
-  item("bottom", "Align bottom", "alignBottom", "Alt+S"),
-  item("across", "Distribute horizontally", "distributeAcross", "Alt+Shift+H", MIN_TO_DISTRIBUTE),
-  item("down", "Distribute vertically", "distributeDown", "Alt+Shift+V", MIN_TO_DISTRIBUTE),
+  item("left", "alignLeft", "alignLeft"),
+  item("center", "alignCenter", "alignCenter"),
+  item("right", "alignRight", "alignRight"),
+  item("top", "alignTop", "alignTop"),
+  item("middle", "alignMiddle", "alignMiddle"),
+  item("bottom", "alignBottom", "alignBottom"),
+  item("across", "distributeAcross", "distributeAcross", MIN_TO_DISTRIBUTE),
+  item("down", "distributeDown", "distributeDown", MIN_TO_DISTRIBUTE),
 ];
 
 /** The switch below them: what it is called and what it does. */

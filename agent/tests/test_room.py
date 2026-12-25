@@ -235,6 +235,19 @@ class CommandTest(RoomCase):
         self.assertEqual(self.ok("undo")["left_as_it_is"], [])
         self.assertEqual(self.room.objects, drawn)
 
+    def test_undo_keeps_the_note_that_stefan_wrote_in(self):
+        joined = self.join()
+        ids = self.ok("change", "-", stdin=[{"add": {"id": name, "type": "note", "x": 300, "y": 0, "text": "Agent"}} for name in "ab"])["added"]
+        self.ok("change", "-", stdin=[{"set": "a", "props": {"color": "pink"}}, {"set": "b", "props": {"color": "pink"}}])
+        # What happens while the connection is down counts as well.
+        self.cut()
+        self.stefan({"set": ids["a"], "props": {"text": "Stefan's words"}})
+        self.assertIn("connection lost", joined.stdout.readline())
+        self.assertIn("in the room", joined.stdout.readline())
+        self.assertEqual(self.ok("undo")["left_as_it_is"], [])
+        self.assertEqual(self.ok("undo"), {"taken_back": 1, "left_as_it_is": ["%s: kept, as somebody else changed its text" % ids["a"]], "more_to_undo": 0})
+        self.assertEqual([o.get("text") for o in self.room.objects], ["Lunch", None, "Stefan's words"])
+
     def test_the_same_drawing_again_after_undo(self):
         self.join()
         drawing = [{"add": {"id": "legend", "type": "text", "x": 0, "y": 300, "text": "Legend"}}]
@@ -267,6 +280,13 @@ class CommandTest(RoomCase):
         self.join()
         self.assertIn("more than 2 objects", self.refused("change", "-", stdin=[{"add": {"type": "text", "x": 0, "y": 0, "text": "a"}}]))
         self.assertIn("no change of yours", self.refused("undo"))
+
+    def test_a_change_larger_than_the_request_of_older_servers(self):
+        # A room takes a change as large as a board; the command that carries it has to fit as well.
+        self.join()
+        note = {"type": "note", "x": 0, "y": 0, "text": "x" * 3_000_000}
+        made = self.ok("change", "-", "--no-warnings", stdin=[{"add": {**note, "x": 300 * i}} for i in range(3)])
+        self.assertEqual(len(made["added"]), 3)
 
 
 class KeyTest(RoomCase):

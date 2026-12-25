@@ -1,4 +1,4 @@
-// The dots around a shape or note and what is added from them (connect-from-dots spec), and the
+// The connect dots around a shape or note and what is added from them (connect-from-dots spec), and the
 // connection points that ends of connectors snap to (connectors spec): where they are, and how they
 // are drawn. connecting.ts holds what the user does with the dots.
 import { connectorGeometry, headsOf, keepGeometry, routeOf } from "../connectorPath";
@@ -12,7 +12,7 @@ import { onTitle } from "../objects/frame";
 import { PENTAGON } from "../polygon";
 import { drawObject } from "../render";
 import { guidesOfEnd, snapEnd, type Guide, type SnapTargets } from "../snap";
-import { newTextIn, reconnected, reshaped, type Style } from "../style";
+import { newTextIn, newTextOn, reconnected, reshaped, type Style } from "../style";
 import type { Measure } from "../text";
 import { bounds, outlinePoints, type Box } from "../transform";
 import type { BoardObject, ConnectorObject, FrameObject, NoteObject, ShapeEntry, ShapeObject, TextObject } from "../types";
@@ -43,6 +43,8 @@ const DOT_COLOR = "#4c6ef5";
  * NEAR of an object they show. */
 const MAGNET = 12;
 const NEAR = 24;
+/** Places closer than this, in canvas units, are one. */
+const SAME = 1e-6;
 /** From an object to its copy, and what a copy keeps clear of others, in canvas units. */
 const COPY_GAP = 100;
 const CLEAR = 20;
@@ -118,16 +120,33 @@ export interface Stick {
  * outline (connectors spec, "Ends at their place"). */
 export const endsExactly = ({ target }: Pick<Stick, "target">, ctrl: boolean): boolean => ctrl && target !== null && !isFrame(target);
 
-/** The spot of `o` within MAGNET of `p` that is nearest to it, or null. */
-function spotNear(o: Target, p: Point, measure: Measure, zoom: number): Spot | null {
-  let best = MAGNET;
-  let spot: Spot | null = null;
-  for (const s of spotsOf(o)) {
-    const q = spotPoint(o, s, measure);
-    const d = Math.hypot(q.x - p.x, q.y - p.y) * zoom;
-    if (d <= best) [best, spot] = [d, s];
+/** Whether a frame above `objects[index]` hides `q`, a place on it; at the frame's very edge it still shows. */
+const hiddenAt = (objects: readonly BoardObject[], index: number, q: Point): boolean =>
+  objects.some((f, i) => i > index && isFrame(f) && q.x > f.x + SAME && q.x < f.x + f.w - SAME && q.y > f.y + SAME && q.y < f.y + f.h - SAME);
+
+/** The spot nearest to `p` within MAGNET, of whichever object that is not in `without`. Of spots at one
+ * place, as the centres of two boxes in each other, that of `on` goes first, then that of the object drawn last. */
+function nearestSpot(ctx: ToolContext, p: Point, without: ReadonlySet<string>, on: Target | null): (Stick & { target: Target }) | null {
+  const { objects } = ctx.board;
+  const reach = MAGNET / ctx.view().zoom;
+  let best = Infinity;
+  let found: (Stick & { target: Target }) | null = null;
+  for (let i = objects.length - 1; i >= 0; i--) {
+    const o = objects[i];
+    if (!isTarget(o) || without.has(o.id)) continue;
+    const b = bounds(o, ctx.measure);
+    // No spot is outside the box, and finding them costs an outline.
+    if (p.x < b.x - reach || p.x > b.x + b.w + reach || p.y < b.y - reach || p.y > b.y + b.h + reach) continue;
+    for (const spot of spotsOf(o)) {
+      const point = spotPoint(o, spot, ctx.measure);
+      const d = Math.hypot(point.x - p.x, point.y - p.y);
+      const first = d < best - SAME || (d <= best + SAME && o === on && found?.target !== on);
+      if (d > reach || !first || hiddenAt(objects, i, point)) continue;
+      best = d;
+      found = { point, target: o, near: o, spot };
+    }
   }
-  return spot;
+  return found;
 }
 
 /** Where the line from `from` to `p`, kept at its angle, meets the edge of `frame` close to `p`;
@@ -156,17 +175,13 @@ export function stickAt(ctx: ToolContext, p: Point, freely: boolean, skip: Reado
   const at = (reach: number) => targetAt(objects, p.x, p.y, reach / zoom, ctx.measure, without);
   const target = at(STICK_REACH);
   if (!freely) {
-    const near = at(NEAR);
-    // At the edge of a frame, the points of what lies beside the edge go first.
-    for (const o of [...(target && isFrame(target) ? [near] : []), target ?? near]) {
-      const spot = o && spotNear(o, p, ctx.measure, zoom);
-      if (spot) return { point: spotPoint(o, spot, ctx.measure), target: o, near: o, spot };
-    }
+    const nearest = nearestSpot(ctx, p, without, target);
+    if (nearest) return nearest;
     // The name of a frame stands for the edge below it.
     const inner = target ? null : innerFrames(objects);
     const frame = target ?? uncovered(objects, p.x, p.y).filter((o) => isFrame(o) && !without.has(o.id) && !inner!.has(o.id) && onTitle(o, p.x, p.y, ctx.measure, zoom)).at(-1);
     if (frame && isFrame(frame)) return { point: onEdge(frame, p.x, p.y), target: frame, near: frame, spot: null };
-    return { point: p, target, near: target ?? near, spot: null };
+    return { point: p, target, near: target ?? at(NEAR), spot: null };
   }
   if (!target || !isFrame(target)) return { point: p, target, near: null, spot: null };
   const point = from ? alongToEdge(target, from, p, (2 * STICK_REACH) / zoom) : onEdge(target, p.x, p.y);
@@ -209,7 +224,7 @@ export function endingHints(ctx: ToolContext, p: Point, targets: () => SnapTarge
 
 /** A new connector that looks like `look`, the one created last, or as the style says without one. */
 export function connectorLike(look: ConnectorObject | null, style: Style, id: string, from: Point, to: Point): ConnectorObject {
-  const as = look ?? { color: style.color, width: style.width, textSize: undefined, ...newTextIn(style) };
+  const as = look ?? { color: style.color, width: style.width, textSize: undefined, ...newTextOn("connector", style) };
   const line: ConnectorObject = {
     id,
     type: "connector",
@@ -290,7 +305,7 @@ function madeFor(choice: ConnectChoice, source: Source, style: Style): Source | 
     const made = reshaped(blank(source, 0, 0), choice) as ShapeObject;
     return choice === "polygon" && source.shape !== "polygon" ? pentagon(made) : made;
   }
-  const shape: ShapeObject = { id: newId(), type: "shape", shape: "rect", x: 0, y: 0, w: source.w, h: source.h, color: style.color, width: style.width, ...newTextIn(style) };
+  const shape: ShapeObject = { id: newId(), type: "shape", shape: "rect", x: 0, y: 0, w: source.w, h: source.h, color: style.color, width: style.width, ...newTextOn("shape", style) };
   if (style.fill !== null) shape.fill = style.fill;
   if (style.outline !== "solid") shape.outline = style.outline;
   return choice === "polygon" ? pentagon(shape) : (reshaped(shape, choice) as ShapeObject);
@@ -311,7 +326,7 @@ function disc(c: CanvasRenderingContext2D, p: Point, r: number): void {
   c.stroke();
 }
 
-/** The dots around `o`; the one under the pointer is large, with an arrow in it. */
+/** The connect dots around `o`; the one under the pointer is large, with an arrow in it. */
 export function drawDots(c: CanvasRenderingContext2D, o: Source, hovered: Side | null, zoom: number): void {
   const px = 1 / zoom;
   c.save();
