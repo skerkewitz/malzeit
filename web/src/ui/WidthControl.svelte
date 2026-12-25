@@ -286,9 +286,11 @@
   }
 
   /* No number arrows: Chromium keeps 15 pixels for them even while they are hidden, which cut the
-     value off. The track beside the field and the arrow keys in it change the width in steps. */
+     value off. The track beside the field and the arrow keys in it change the width in steps. Wide enough for 199.9 in the
+     wider of the system fonts. */
   .number {
-    width: 46px;
+    width: 48px;
+    padding: 0 5px;
     flex: none;
     appearance: textfield;
   }
