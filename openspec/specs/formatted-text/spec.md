@@ -389,7 +389,7 @@ code"). In a text without a width no line SHALL wrap or be cut off.
 
 ### Requirement: Opening a link in Zen Mode
 In Zen Mode (see `page-layout`) Ctrl+click or Cmd+click on a link SHALL open it as "Opening a link" says, whatever tool is active, and
-the pointer SHALL be a hand over a link while Ctrl or Cmd is held. No tooltip SHALL show. A drag that starts on a link SHALL pan, and
+the pointer SHALL be a hand over a link while Ctrl or Cmd is held. No tooltip SHALL show. A drag with Ctrl or Cmd held that starts on a link SHALL pan, and
 a click on a box SHALL NOT tick it.
 
 #### Scenario: Open a link in Zen Mode
@@ -414,7 +414,6 @@ A link and the box of a list item in a shape or text at an angle SHALL be opened
 #### Scenario: Tick a box in a shape at an angle
 - **WHEN** a shape at 90° has a checklist and the user presses Ctrl and clicks one of its boxes where it is on the board
 - **THEN** the box is ticked
-
 
 ### Requirement: Weight and letter spacing in formatted text
 In a formatted text with a weight, bold words, headings and the header of a table SHALL stay bold, and all the rest SHALL

@@ -1,6 +1,6 @@
 // The laser pointer (laser-pointer spec, ADR-6J41JTXY), for one person. In a room: laser-room.spec.ts.
 import { readFile } from "node:fs/promises";
-import { expect, test, type Board } from "./fixtures";
+import { expect, test, toolbar, type Board } from "./fixtures";
 import { save } from "./files";
 import { cursorOf, hold, inkAt, stopClock, trailAt } from "./laser";
 import { leaveZen, zen } from "./zen";
@@ -136,13 +136,11 @@ test("Nothing is left behind: not on the board, in the history, the clipboard, t
   await expect.poll(async () => (await board.objects()).map((o) => o.type)).toEqual(["shape", "shape"]);
 });
 
-test("Point in Zen Mode: a dot, a trail, and neither the view nor the board changes", async ({ board }) => {
+test("Point in Zen Mode: a dot and a trail at once, and neither the view nor the board changes", async ({ board }) => {
   await stopClock(board);
   await board.press("p");
-  await zen(board);
   await board.page.mouse.move(300, 300);
-  expect(await cursorOf(board)).toBe("grab");
-  await board.press("k");
+  await zen(board);
   expect(await cursorOf(board)).toContain("svg");
   const view = await board.view();
   await hold(board, [[300, 300], [600, 300]]);
@@ -154,7 +152,6 @@ test("Point in Zen Mode: a dot, a trail, and neither the view nor the board chan
 
 test("Move the view while pointing: the wheel, the middle button and Space", async ({ board, page }) => {
   await zen(board);
-  await board.press("k");
   await page.mouse.move(500, 400);
   await page.mouse.wheel(0, -200);
   await expect.poll(async () => (await board.view()).zoom).toBeGreaterThan(1);
@@ -169,25 +166,51 @@ test("Move the view while pointing: the wheel, the middle button and Space", asy
   expect(await cursorOf(board)).toContain("svg");
 });
 
-test("Back to panning: K or Escape ends it, and the next Escape leaves Zen Mode", async ({ board, page }) => {
+test("Back to panning; The laser pointer is on again the next time: after K one Escape leaves Zen Mode, and K is forgotten", async ({ board, page }) => {
+  await stopClock(board);
   await board.press("p");
   await zen(board);
-  for (const key of ["k", "Escape"]) {
-    await board.press("k");
-    await board.press(key);
-    await expect(leaveZen(page)).toBeVisible();
-    const { x } = await board.view();
-    await board.drag([[600, 400], [500, 400]]);
-    expect((await board.view()).x).toBe(x + 100);
-  }
+  await board.press("k");
+  expect(await cursorOf(board)).toBe("grab");
+  const { x } = await board.view();
+  await board.drag([[600, 400], [500, 400]]);
+  expect((await board.view()).x).toBe(x + 100);
+  // K goes both ways.
+  await board.press("k");
+  expect(await cursorOf(board)).toContain("svg");
+  await board.press("k");
   await board.press("Escape");
   await expect(leaveZen(page)).toHaveCount(0);
   expect(await board.tool()).toBe("Pen");
-  await board.drag([[300, 300], [400, 300]]);
+  await zen(board);
+  await hold(board, [[300, 300], [600, 300]]);
+  expect(await inkAt(board, 450, 300)).toBeGreaterThan(200);
+  await page.mouse.up();
+  expect((await board.view()).x).toBe(x + 100);
+  // With the laser pointer on too, one Escape leaves.
+  await board.press("Escape");
+  await expect(leaveZen(page)).toHaveCount(0);
+  await board.drag([[300, 500], [400, 500]]);
   expect(await board.objects()).toHaveLength(1);
 });
 
-test("Zen Mode with the laser pointer active: it is on at once, and active again after leaving", async ({ board, page }) => {
+test("Give up a trail in Zen Mode: it is gone at once, and the next Escape leaves", async ({ board, page }) => {
+  await stopClock(board);
+  await board.press("p");
+  await zen(board);
+  await hold(board, [[300, 300], [600, 300]]);
+  expect(await inkAt(board, 450, 300)).toBeGreaterThan(200);
+  await board.press("Escape");
+  expect(await inkAt(board, 450, 300)).toBe(0);
+  await page.mouse.up();
+  await expect(leaveZen(page)).toBeVisible();
+  expect(await cursorOf(board)).toContain("svg");
+  await board.press("Escape");
+  await expect(leaveZen(page)).toHaveCount(0);
+  expect(await board.tool()).toBe("Pen");
+});
+
+test("Zen Mode with the laser pointer active: it stays on, and is active again after leaving", async ({ board, page }) => {
   await stopClock(board);
   await board.press("k");
   await zen(board);
@@ -202,4 +225,22 @@ test("Zen Mode with the laser pointer active: it is on at once, and active again
   expect((await board.view()).x).toBe(view.x + 100);
   await board.press("Escape");
   expect(await board.tool()).toBe("Laser pointer");
+});
+
+test("No laser pointer on a phone: with it active or in Zen Mode before, the viewing page pans", async ({ board, page }) => {
+  await stopClock(board);
+  const cdp = await page.context().newCDPSession(page);
+  for (const begin of [() => board.press("k"), () => zen(board)]) {
+    await begin();
+    await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+    await expect(page.getByText("View only")).toBeVisible();
+    await board.press("k");
+    const { x } = await board.view();
+    await hold(board, [[600, 400], [500, 400]]);
+    expect((await board.view()).x).toBe(x + 100);
+    expect(await inkAt(board, 550, 400)).toBe(0);
+    await page.mouse.up();
+    await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+    await expect(toolbar(page)).toBeVisible();
+  }
 });

@@ -25,7 +25,7 @@ test("Present in the room: Stefan keeps his controls and sees Anna's pointer, an
   await expect(leaveZen(anna.page)).toBeVisible();
   // Stefan can follow her as before.
   await stefan.page.getByRole("button", { name: "Anna" }).click();
-  await anna.drag([[600, 400], [700, 400]]);
+  await anna.drag([[600, 400], [700, 400]], { button: "middle" });
   const middle = async (p: Person) => (await p.area()).x + (await p.area()).w / 2;
   await expect.poll(async () => Math.abs((await middle(stefan)) - (await middle(anna)))).toBeLessThan(0.5);
 });
@@ -38,7 +38,10 @@ test("Follow in Zen Mode: the view goes with Stefan's until Anna pans herself", 
   const before = await anna.view();
   await stefan.drag([[500, 500], [700, 600]], { button: "middle" });
   await expect.poll(async () => (await anna.view()).x).toBeLessThan(before.x);
+  // The laser pointer does not move her view.
   await anna.drag([[600, 400], [620, 400]]);
+  expect((await anna.room())?.following).not.toBeNull();
+  await anna.drag([[600, 400], [620, 400]], { button: "middle" });
   await expect.poll(async () => (await anna.room())?.following).toBeNull();
 });
 

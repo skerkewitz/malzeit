@@ -176,8 +176,8 @@ test.describe("The commands", () => {
   test("The whole board in Zen Mode: 1 works, 2 and W do nothing", async ({ board, page }) => {
     await open(board, FAR);
     await zen(board);
-    await board.drag([[600, 400], [100, 100]]);
-    await board.drag([[600, 400], [100, 100]]);
+    await board.drag([[600, 400], [100, 100]], { button: "middle" });
+    await board.drag([[600, 400], [100, 100]], { button: "middle" });
     expect(await inWindow(board, "near")).toBe(false);
     await board.press("1");
     expect([await inWindow(board, "near"), await inWindow(board, "far")]).toEqual([true, true]);
