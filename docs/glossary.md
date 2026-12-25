@@ -143,7 +143,8 @@ jumps the last few pixels to a line or a point. Snapping is over after the relea
 | Tidy up | The same afterwards, for selected strokes | |
 | align, distribute | To put objects on one line, and to space them evenly | |
 | rotate | To turn objects about their middle: Rotate right and Rotate left by 90°, the rotate handle by any angle | |
-| step | What one press of an arrow key moves the selection by: 1 unit, with Shift 10. Presses that follow each other are a **run**, which is one change | nudge |
+| step | What one press of an arrow key moves the selection by: 1 unit, with Shift 10. Presses that follow each other are a **run**, which is one change. Also what a key or a turn of the wheel changes a value by in a control: Shift makes every step larger | nudge |
+| stop | One of the ten fixed widths on the track of the width control. Ctrl leaves the stops, for steps of 0.1 | |
 | place freely | To hold Ctrl (Command on macOS) so that nothing snaps | |
 | convert | To make something else of objects and leave them as they are, as in Convert to Mermaid | |
 
