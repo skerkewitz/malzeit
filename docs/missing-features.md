@@ -154,7 +154,6 @@ a finished product (ADR-6J3TZBBB).
 | Scaling as a picture | Making a selection larger or smaller together with its line widths, text sizes and corners (issue #415). |
 | Shadows | A shape that looks raised or sunken (issue #418). |
 | Polygons with curved sides | Corners that the outline runs through as a curve, without Bezier handles (issue #419). |
-| Letter spacing and more weights | For texts and the text in shapes (issue #421). |
 
 ### Later
 
