@@ -149,7 +149,6 @@ a finished product (ADR-6J3TZBBB).
 
 | Feature | Notes |
 |---|---|
-| Shape libraries | One mechanism for all libraries, and a first one with pieces for user interfaces, such as window, button, text field, slider and knob (issue #81). Could be a killer feature. BPMN and architecture shapes come later with the same mechanism, so BPMN does not go into the core. It needs the shapes and grouping of the second version, which are built. |
 | Arcs, rings and pie pieces | One more kind of shape, for the value ring around a knob, gauges, progress rings and pie charts (issue #413). |
 | Flat line ends | A choice between round and flat ends, for arcs and for connectors without a head at that end (issue #414). |
 | Scaling as a picture | Making a selection larger or smaller together with its line widths, text sizes and corners (issue #415). |
@@ -171,7 +170,7 @@ a finished product (ADR-6J3TZBBB).
 
 | Feature | Notes |
 |---|---|
-| Further shape libraries | BPMN and architecture shapes, with the mechanism planned for 0.14.0. |
+| Libraries | Shape libraries with wireframe pieces (window, button, input), BPMN and architecture shapes. Could be a killer feature. One mechanism covers all of them, so BPMN does not go into the core. It needs the shapes and grouping of the second version, which are built. A brainstorm comes first (issue #81). |
 | Formatted text | Markdown in sticky notes, shapes, texts and on connectors is built, with a switch per object between Markdown and plain text, on a text layout of its own (ADR-6HVXRQRS), with code blocks whose long lines wrap or are cut off (ADR-6HZZ24D6), in colours for Gosu, Java, SQL, JSON, JavaScript and TypeScript (ADR-6J02G2WY), with tables as on GitHub (ADR-6J02JGMT), with Ctrl+B, Ctrl+I and Enter in lists to help while writing (ADR-6HVZZK1N). Links open on Ctrl+click, for `http`, `https` and `mailto` addresses only (ADR-6HWPPGJK). A shape's text is centred or aligned left (ADR-6HWXVPPZ). Ctrl+click also ticks a box of a checklist, in notes, shapes, texts (ADR-6HXAY505) and the texts of connectors (ADR-6J37YK5G) alike, and two people can tick different boxes at once (ADR-6HX080GS). Embedding videos, web pages or PDFs is not wanted: a link keeps the file small. |
 | Comments | Would be nice. People in a call can talk, and a sticky note does much of the job, so it is not urgent. How it should work is open. |
 | Voting, timer, stamps | Nice to have. |
@@ -215,7 +214,7 @@ The second version builds on itself, so the order matters:
 3. Align, distribute, snap and grid. Built.
 4. Frames, which hold other objects. Built.
 
-Libraries come after that, in 0.14.0, because a library piece is a group of shapes.
+Libraries come after that, because a library piece is a group of shapes.
 
 ## Sources
 
