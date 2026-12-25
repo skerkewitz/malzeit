@@ -1,4 +1,4 @@
-// Copying the style of objects and pasting it onto others (copy-style spec, ADR-6HYAVKDV): a copied
+// Copying the style of objects and pasting it onto others (copy-style spec, ADR-6J5CE1DV): a copied
 // style is a set of attributes, and each object takes those it has. The commands that change one
 // attribute are style.ts's; what is particular here is which attributes there are and how one
 // object's attribute becomes another's.

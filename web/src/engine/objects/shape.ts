@@ -69,7 +69,7 @@ function cornersTimes(radius: Corners, by: number): Corners {
 }
 
 export const shape = turnable<ShapeObject>({
-  /** The `rect` and `ellipse` objects of 0.2.0 and older become shapes this way (ADR-6HPC35GD),
+  /** The `rect` and `ellipse` objects of 0.2.0 and older become shapes this way (ADR-6J5CE0X0),
    * and a rounded box of format 12 and older a rectangle with the radius it was drawn with
    * (ADR-6HVT8MTV). Only rectangles draw a radius; one left on another kind, as by a change of
    * kind and a change of radius meeting in a room, is kept and not drawn. So is a meaning whose

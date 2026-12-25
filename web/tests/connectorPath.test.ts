@@ -278,7 +278,7 @@ const closest = (points: number[], x: number, y: number) => {
   return best;
 };
 
-describe("control points (connectors spec, ADR-6HRZN130)", () => {
+describe("control points (connectors spec, ADR-6J5CE00R)", () => {
   it("reads an old bend as one point in the middle, to the left of the way", () => {
     expect(viaOf(line({ route: "curve", bend: 50 }))).toEqual([{ t: 0.5, dx: -0, dy: 50 }]);
     expect(viaOf(line({ bend: 50 }))).toEqual([]);

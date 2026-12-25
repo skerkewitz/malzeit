@@ -158,7 +158,7 @@ class AppHandler(SimpleHTTPRequestHandler):
         path = urlsplit(self.path).path
         messages = ROOM_MESSAGES.match(path)
         short_link = ROOM_SHORT_LINK.match(path)
-        # While short links are off, there is no such address (ADR-6HTEJJTC).
+        # While short links are off, there is no such address (ADR-6J5CE00M).
         if self.server.rooms.shortener is None:
             short_link = None
         if path != "/api/rooms" and not messages and not short_link:

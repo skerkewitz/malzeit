@@ -1,9 +1,9 @@
 // The Markdown of notes, shapes and texts, read into the parsed form of richText.ts (formatted-text spec,
-// "Marks inside a line" and "Headings and lists"; ADR-6HVXRQRS). Written here rather than taken from a library: it reads
-// only the marks a note shows, and nothing is loaded from outside (ADR-6HK9Y204). Each typed
+// "Marks inside a line" and "Headings and lists"; ADR-6J5CE0D7). Written here rather than taken from a library: it reads
+// only the marks a note shows, and nothing is loaded from outside (ADR-6J5CE00M). Each typed
 // line stays a line of its own, as in the note's plain text: a note is too small for Markdown's
 // paragraphs that join lines. Only a block that is found first takes several lines: a code block
-// between its fences ("Code blocks"; ADR-6HZYVT2K) and a table (markdownTable.ts; "Tables"). Links are read too, and only to addresses that allowedLink lets
+// between its fences ("Code blocks"; ADR-6J5CE0D7) and a table (markdownTable.ts; "Tables"). Links are read too, and only to addresses that allowedLink lets
 // through (formatted-text spec, "Links in formatted text" and "Allowed addresses").
 import { cellTexts, tableAt, type TypedTable } from "./markdownTable";
 import { splitLines } from "./text";

@@ -1,5 +1,5 @@
 // Formatted text: the parsed form a note's Markdown is read into (markdown.ts), and its layout in
-// lines of runs, each run in one font (ADR-6HVXRQRS), for notes, shapes and texts. Links are a span property, drawn underlined (ADR-6HWPPGJK).
+// lines of runs, each run in one font (ADR-6J5CE0D7), for notes, shapes and texts. Links are a span property, drawn underlined (ADR-6HWPPGJK).
 import type { Box } from "./box";
 import { CODE_COLORS, CODE_PAPER, type CodeInk } from "./codeColors";
 import { colouredCode } from "./codeTokens";
@@ -33,7 +33,7 @@ export type Marker = { kind: "bullet" } | { kind: "number"; label: string } | { 
 
 /** A part of the text, `line` being its first line as typed, from 0. A paragraph, a heading of level 1
  * to 6 and a list item at `depth`, 0 for the outermost, are one line each; an empty line is a
- * paragraph without spans. A code block spans several (ADR-6HZYVT2K): `line` is that of its opening
+ * paragraph without spans. A code block spans several (ADR-6J5CE0D7): `line` is that of its opening
  * fence, `lines` hold the code between the fences, and `language` is the word after the first, or "".
  * A table spans several too: `rows` hold the spans of its cells, the header first, at most as many as
  * `aligns` but maybe fewer, and `typed` are its lines as typed. */
@@ -410,7 +410,7 @@ function codeAt(block: CodeBlock, top: number, width: number, size: number, meas
 /**
  * The layout of `text` in an area `w` by `h`: with `shrink`, at the largest body size up to
  * `size` at which it fits and the words of tables do; otherwise at `size`, however tall it becomes. Lines of code too long for
- * the area wrap, or are cut off with `cutCode` (ADR-6HZZ24D6). With `inWords` lines of words break after
+ * the area wrap, or are cut off with `cutCode` (ADR-6J5CE1D6). With `inWords` lines of words break after
  * hyphens as well (ADR-6J0Y5C5V).
  */
 export function layoutRich(text: RichText, w: number, h: number, size: number, fit: TextFit, measure: Measure, align: RichAlign = "left", cutCode = false, inWords = false): RichLayout {

@@ -77,7 +77,7 @@ async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
           break;
         }
         // The first control point, or the middle of an elbow's first moved segment, from its start
-        // to the next one (ADR-6HRZN130, ADR-6HS6GHSY).
+        // to the next one (ADR-6J5CE00R).
         const [via] = (o.via ?? []) as { t: number; dx: number; dy: number }[];
         const [leg, next] = (o.legs ?? []) as { t: number; d: number }[];
         if (via || leg) {
@@ -86,7 +86,7 @@ async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
           expect(await shows(board, await at(px, py), String(o.color)), `${o.type} ${o.id}`).toBe(true);
           break;
         }
-        // The middle of the line, which a curve's bend moves aside along the normal (ADR-6HRP3AY2);
+        // The middle of the line, which a curve's bend moves aside along the normal (ADR-6J5CE00R);
         // an elbow between free ends passes through the middle.
         const length = Math.hypot(n.x2 - n.x1, n.y2 - n.y1) || 1;
         const bend = o.route === "curve" ? Number(o.bend ?? 0) : 0;

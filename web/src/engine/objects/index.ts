@@ -14,8 +14,8 @@ type Definitions = { [K in BoardObject["type"]]: ObjectDefinition<Extract<BoardO
 
 const DEFINITIONS: Definitions = { stroke, connector, shape, text, note, mermaid, image, frame };
 
-/** The names older versions gave types that are now kinds of another (ADR-6HPC35GD,
- * ADR-6HRP3AY2); the type's check takes them. */
+/** The names older versions gave types that are now kinds of another (ADR-6J5CE0X0,
+ * ADR-6J5CE00R); the type's check takes them. */
 const OLD_NAMES: Record<string, BoardObject["type"]> = { rect: "shape", ellipse: "shape", line: "connector", arrow: "connector" };
 
 /** What `o`'s type says of it. */

@@ -1,5 +1,5 @@
 // Keeping the current board in the browser, so a reload or a closed tab does not lose it
-// (board-storage spec, ADR-6HKP79KV). The user's own board and each room's board have keys of
+// (board-storage spec, ADR-6J5CE0G9). The user's own board and each room's board have keys of
 // their own, so a room never writes over the own board (spec "Room boards kept apart").
 import { parseBoard, storedForm, type BoardEntry, type View } from "../engine";
 

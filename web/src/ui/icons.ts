@@ -1,5 +1,5 @@
 // The one set of inline icons, on a 24 x 24 grid and drawn as strokes 2 wide in the current
-// colour (ADR-6HK9Y204: nothing is loaded from outside). Icon.svelte draws them.
+// colour (ADR-6J5CE00M: nothing is loaded from outside). Icon.svelte draws them.
 //
 // The standard icons are copied from Lucide 1.94.0 (lucide.dev; its licence is LICENSE-lucide),
 // each with its Lucide name in a comment. `python3 dev/lucide_icon.py name=lucide-name.svg`

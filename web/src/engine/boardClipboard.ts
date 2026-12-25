@@ -127,7 +127,7 @@ export function createBoardClipboard(context: BoardClipboardContext): BoardClipb
       return;
     }
     // A picture wins over text; a picture given only as an address in HTML is not loaded
-    // (images spec, "Paste a picture"; ADR-6HK9Y204).
+    // (images spec, "Paste a picture"; ADR-6J5CE00M).
     const files = [...e.clipboardData.files].filter((f) => PICTURE_FILE_TYPES.includes(f.type));
     if (files.length) {
       e.preventDefault();

@@ -91,7 +91,7 @@ puts a word on the arrow drawn last. They are there only while the tool selectio
 selected, and its quick bar has them under Word. They are grey while there is none, so that nothing moves when they
 can be used, and grey words still have a tooltip, which says what to do first. They stand there and
 not beside the arrow, where they would lie over the drawing and in the way of the next arrow
-(ADR-6HXDHHVG). They are not in the inspector's tool section. An offer that follows an action goes into a
+(ADR-6J5CE17W). They are not in the inspector's tool section. An offer that follows an action goes into a
 fixed place like this one, and never takes a press or a letter key from the next action.
 
 The Mermaid button is no tool, but the bar serves it too, with the six diagram types to start from. They take

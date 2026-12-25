@@ -23,7 +23,7 @@ function measuredIn<T>(svg: string, read: (ruler: HTMLElement) => T): T {
   ruler.setAttribute("aria-hidden", "true");
   Object.assign(ruler.style, { position: "absolute", width: "0", height: "0", overflow: "hidden", visibility: "hidden" });
   const parsed = new DOMParser().parseFromString(plain, "image/svg+xml");
-  // Nothing is loaded or run for a measurement: a source can name pictures (ADR-6HK9Y204).
+  // Nothing is loaded or run for a measurement: a source can name pictures (ADR-6J5CE00M).
   for (const e of parsed.querySelectorAll("*")) {
     if (["script", "foreignObject", "style"].includes(e.localName)) e.remove();
     for (const name of e.getAttributeNames()) if (/^(on|(xlink:)?href$)/i.test(name)) e.removeAttribute(name);

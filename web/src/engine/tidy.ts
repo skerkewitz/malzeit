@@ -27,7 +27,7 @@ function placeOf({ groups, opacity, groupOpacity, order }: Arranged): Arranged {
 }
 
 /** A straight connector from the first of `points` through the others to the last: each corner
- * a control point at its share of the way along the line (ADR-6HRZN130). */
+ * a control point at its share of the way along the line (ADR-6J5CE00R). */
 function cornerLine(points: [number, number][], id: string, color: string, width: number): ConnectorObject {
   const [x1, y1] = points[0];
   const [x2, y2] = points[points.length - 1];

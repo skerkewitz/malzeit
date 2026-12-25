@@ -1,4 +1,4 @@
-// The built app loads nothing from other hosts (ADR-6HK9Y204). Runs after `npm run build`.
+// The built app loads nothing from other hosts (ADR-6J5CE00M). Runs after `npm run build`.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
