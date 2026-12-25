@@ -371,6 +371,19 @@ class RoomTest(unittest.TestCase):
         self.assertEqual(got[0]["pointer"], {"x": 1, "y": 2})
         self.assertEqual(self.room.objects, [note("n")])
 
+    def test_a_trail_of_the_laser_pointer_goes_to_the_others_and_is_not_kept(self):
+        anna, stefan = self.room.join("anna", "Anna", V), self.room.join("stefan", "Stefan", V)
+        events_of(anna), events_of(stefan)
+        piece = {"id": 1, "points": [1, 2, 0], "ended": True}
+        self.room.handle("anna", [{"type": "presence", "laser": [dict(piece, more="x" * 1000)]}], V)
+        self.room.handle("anna", [{"type": "presence"}], V)
+        self.assertEqual(events_of(anna), [])
+        self.assertEqual([e.get("laser") for e in events_of(stefan)], [[piece], None])
+        # Whoever joins, or comes back, gets the board and nothing of the trail.
+        for client in ("tom", "stefan"):
+            self.assertNotIn("points", encode(events_of(self.room.join(client, client, V))))
+        self.assertEqual(self.room.objects, [note("n")])
+
     def test_nine_people_get_eight_different_colours_first(self):
         for i in range(9):
             self.room.join("p%d" % i, "Tom", V)

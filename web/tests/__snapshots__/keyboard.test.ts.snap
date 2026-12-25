@@ -148,6 +148,10 @@ exports[`the keys of the board, with something selected: false 1`] = `
     "english KeyH",
     "english Shift+KeyH",
   ],
+  "setTool laser": [
+    "english KeyK",
+    "english Shift+KeyK",
+  ],
   "setTool lasso": [
     "english KeyS",
     "english Shift+KeyS",
@@ -349,6 +353,10 @@ exports[`the keys of the board, with something selected: true 1`] = `
   "setTool highlighter": [
     "english KeyH",
     "english Shift+KeyH",
+  ],
+  "setTool laser": [
+    "english KeyK",
+    "english Shift+KeyK",
   ],
   "setTool lasso": [
     "english KeyS",

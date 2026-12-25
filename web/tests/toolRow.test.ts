@@ -10,6 +10,6 @@ describe("rowOf", () => {
   });
 
   it("gives the other tools none", () => {
-    for (const tool of ["select", "lasso", "text", "note", "eraser"] as const) expect(rowOf(tool)).toBeNull();
+    for (const tool of ["select", "lasso", "text", "note", "eraser", "laser"] as const) expect(rowOf(tool)).toBeNull();
   });
 });

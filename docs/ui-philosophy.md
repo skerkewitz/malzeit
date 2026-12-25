@@ -58,7 +58,7 @@ only wants a box has to deal with what that takes (ADR-6J3TZBBB):
   exact value in the inspector.
 
 **Back to Select, unless the tool selection lock is on.** After one object the next step is mostly to move or change
-it, so a tool goes back to Select with the new object selected. The pen, the highlighter and the eraser stay. The lock is
+it, so a tool goes back to Select with the new object selected. The pen, the highlighter, the eraser and the laser pointer stay. The lock is
 for several objects in a row. It stands first in the toolbar, apart from the tools, because it is about
 all of them (ADR-6HZZWB72).
 
@@ -169,6 +169,7 @@ makes the board read-only for this person (ADR-6J3F3EKB). The button that leaves
 that it does not disturb what is shown, and says "Leave Zen Mode" with its key once the pointer or the keyboard focus is on it. That stands in the place
 of a tooltip, as Zen Mode shows no tooltips and no key hints. Notices and the message that the connection is lost still show. A new control does not
 show in Zen Mode, and what it has open ends before Zen Mode begins. A key that only moves the view, such as `1`, works there, as the wheel and Space do.
+The laser pointer works there with its key too, as its trail is not on the board, and the mouse pointer alone says that it is on (ADR-6J41JTXY).
 
 **Typing ends the same way everywhere.** What was typed goes to the object it was typed for, also when the next press is on
 another one. Enter takes it, and Escape leaves the field: a text is kept, a number dropped (ADR-6J34TPM6). Then the keys are the
