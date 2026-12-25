@@ -4,6 +4,7 @@
 import { readFile } from "node:fs/promises";
 import { openFile, save } from "./files";
 import { type Board, type BoardObject, expect, test } from "./fixtures";
+import { seen } from "./seen";
 
 const [LIGHT, DARK] = ["#d0ebff", "#1971c2"];
 const linear = { kind: "linear", from: [0.5, 0], to: [0.5, 1], stops: [[1, DARK]] };
@@ -195,6 +196,22 @@ test("A turned gradient; Drag on a turned shape: the light side turns along", as
   await click(board, 330, 330);
   await drag(board, [300, 400], [330, 380], [340, 400]);
   expect(await get(board)).toEqual(shape({ angle: 90, gradient: { ...linear, to: [0.5, 0.8] } }));
+});
+
+test("a faded shape shows its whole gradient, half as strong, and in its own colours again at 100%", { tag: "@regression" }, async ({ board }) => {
+  // Without an outline it fades through its colours, and with one as a picture.
+  const on = (more: object) => shape({ gradient: linear, outline: "none", ...more });
+  await open(board, on({}), on({ id: "half", x: 600, opacity: 0.5 }), on({ id: "grouped", x: 900, groups: ["g"], groupOpacity: { g: 0.5 } }), on({ id: "lined", x: 600, y: 550, outline: "solid", opacity: 0.5 }));
+  // As it is seen, with the board behind it.
+  const red = async (x: number, y: number) => parseInt((await seen(board.page, [await at(board, x, y)]))[0].slice(1, 3), 16);
+  const ground = await red(400, 650);
+  for (const y of [330, 470]) {
+    const full = await red(400, y);
+    for (const place of [[700, y], [1000, y], [700, y + 250]] as [number, number][]) expect(Math.abs((await red(...place)) - (full + ground) / 2), `${place}`).toBeLessThan(3);
+  }
+  await click(board, 630, 330);
+  await pick(board, "Swap the colours");
+  expect(await get(board, "half")).toMatchObject({ opacity: 0.5, fill: DARK });
 });
 
 test("The gradient follows the box: a resize keeps it from edge to edge", async ({ board }) => {

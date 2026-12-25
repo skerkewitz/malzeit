@@ -28,6 +28,27 @@ def far_from(point, way):
     return best
 
 
+class Lettering(unittest.TestCase):
+    """The weight and the letter spacing of a text (room-agent spec, "Weights and letter spacing from the tool")."""
+
+    def size(self, **more):
+        return text_size({"type": "text", "text": "TITLE", "size": 20, "font": "sans", **more})
+
+    def test_the_room_lies_between_letters(self):
+        self.assertAlmostEqual(self.size(letterSpacing=0.5)[0], self.size()[0] + 4 * 10)
+        self.assertAlmostEqual(self.size(letterSpacing=-0.05)[0], self.size()[0] - 4)
+
+    def test_code_and_joined_scripts_have_none(self):
+        for words, more in (("مرحبا", {}), ("`TITLE`", {"markdown": True})):
+            self.assertEqual(self.size(text=words, letterSpacing=0.5, **more), self.size(text=words, **more))
+
+    def test_a_weight_is_between_regular_and_bold(self):
+        bold = self.size(text="**TITLE**", markdown=True)[0]
+        widths = [self.size()[0], self.size(weight="medium")[0], self.size(weight="semibold")[0], bold]
+        self.assertEqual(widths, sorted(set(widths)))
+        self.assertEqual(self.size(text="**TITLE**", markdown=True, weight="semibold")[0], bold)
+
+
 class Cases(unittest.TestCase):
     maxDiff = None
 

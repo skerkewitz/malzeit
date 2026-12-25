@@ -8,7 +8,7 @@ import { FORMAT_VERSION, readStored } from "../src/engine/format";
 import { LOOKS } from "../src/engine/diagramLooks";
 import { FILL_KINDS } from "../src/engine/gradient";
 import { GRID_ALIGNS } from "../src/engine/layoutGrid";
-import { COLORS, HEAD_SHAPES, HIGHLIGHT_COLORS, NOTE_COLORS } from "../src/engine/palette";
+import { COLORS, HEAD_SHAPES, HIGHLIGHT_COLORS, LETTER_SPACING, NOTE_COLORS, TEXT_WEIGHTS } from "../src/engine/palette";
 import { isFormMeaning, kindOf, MORE_SHAPES, SHAPE_KINDS, SHAPE_MEANINGS } from "../src/engine/shapes";
 
 type Raw = Record<string, unknown>;
@@ -67,6 +67,8 @@ describe("agent/malzeit-room/objects.json", () => {
     expect(sorted(rules.words["grid-align"])).toEqual(sorted(GRID_ALIGNS));
     expect(sorted(rules.words.gradient)).toEqual(sorted(FILL_KINDS.map((k) => k.value).filter((k) => k !== "plain")));
     expect(sorted(rules.words.look)).toEqual(sorted(LOOKS.map((l) => l.value)));
+    expect(rules.words.weight).toEqual(TEXT_WEIGHTS.map((w) => w.value));
+    expect([rules.limits["letter-spacing-least"], rules.limits["letter-spacing"]]).toEqual([LETTER_SPACING.min, LETTER_SPACING.max]);
     expect(rules.colours).toEqual({ line: named(COLORS), note: named(NOTE_COLORS), highlight: named(HIGHLIGHT_COLORS) });
   });
 

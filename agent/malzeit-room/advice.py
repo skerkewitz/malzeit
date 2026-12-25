@@ -29,7 +29,7 @@ NEAR = 4
 CELL, MANY = 400, 100
 """The side of the squares that objects are looked up by, and how many an object is entered in at most."""
 COUNTS = {
-    *GEOMETRY, "shape", "radius", "text", "startText", "endText", "textAt", "textSize", "font", "markdown", "cutCode", "fit", "textAlign",
+    *GEOMETRY, "shape", "radius", "text", "startText", "endText", "textAt", "textSize", "font", "weight", "letterSpacing", "markdown", "cutCode", "fit", "textAlign",
     "route", "via", "legs", "bend", "frame",
 }  # fmt: skip
 """The properties that say where something is and how large its text: only a change of these is looked at."""

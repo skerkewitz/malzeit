@@ -131,6 +131,28 @@ have an end to show. The angles and the hole of an arc SHALL NOT be part of a st
 - **WHEN** the user copies the style of an arc with flat ends and pastes it onto a line and another arc
 - **THEN** both have flat ends, and the other arc has its own angles
 
+
+### Requirement: Weight and letter spacing in a style
+A copied style SHALL have the weight and the letter spacing of texts and shapes, also Regular and 0%.
+
+#### Scenario: Paste a weight
+- **WHEN** the user copies the style of a semibold text with a letter spacing of 10% and pastes it onto a shape, and then that of a text with neither
+- **THEN** the shape's text is semibold and spaced by 10%, and then has neither
+
+### Requirement: The opacity in a style
+A copied style SHALL hold the opacity as the inspector shows it: of a whole group the group's, else the object's own. Pasting
+SHALL set it in the same way, and the list of parts SHALL offer it. An image SHALL have a style only while it is faded. An
+opacity that the selected objects have already SHALL NOT count as something that fits.
+
+#### Scenario: The opacity goes along
+- **WHEN** the user copies the style of a group of 40% and pastes it onto an image
+- **THEN** the image has 40%
+
+#### Scenario: Leave the opacity out
+- **WHEN** the user copies the style of a red line of 40%, opens the list for a black line, unticks Opacity and presses Enter
+- **THEN** the line is red and still has 100%
+
+
 ### Requirement: Gradient in a style
 A copied style SHALL hold the gradient of a shape, or that its fill is plain, as a part of its own beside the fill. A gradient SHALL NOT be pasted onto a shape
 that has no fill then.

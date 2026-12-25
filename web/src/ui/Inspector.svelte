@@ -43,6 +43,7 @@
   import { enqueue, sourceOf } from "./diagramEdit";
   import FrameFields from "./FrameFields.svelte";
   import ImageFields from "./ImageFields.svelte";
+  import OpacityControl from "./OpacityControl.svelte";
   import PeopleRow from "./PeopleRow.svelte";
   import PlaceFields from "./PlaceFields.svelte";
   import { DRAFT_KEPT, drafts, tooLong } from "./sourceDrafts";
@@ -134,6 +135,11 @@
     // What an end sticks to can change while the selection does not.
     void es;
     return objectsStyle(selected, (id) => engine.objectsOf([id])[0]);
+  });
+  /** Of each group and single object that is selected; none for frames alone. */
+  let opacities = $derived.by(() => {
+    void es;
+    return engine.opacitiesOf(engine.getSelection());
   });
   let newStyle = $derived(toolStyle(es));
 
@@ -233,7 +239,20 @@
   {#key ids.join()}<PlaceFields {engine} {ids} {ratio} onratio={(keepRatio) => engine.applyStyle({ keepRatio })} />{/key}
 {/snippet}
 {#snippet lockedPlace()}{@render placeOf(null)}{/snippet}
-{#snippet place()}{@render placeOf(selectionStyle.keepRatio)}{/snippet}
+{#snippet place()}
+  {@render placeOf(selectionStyle.keepRatio)}
+  {#if opacities.length}
+    {const ids = $derived(selected.map((o) => o.id))}
+    {#key ids.join()}
+      <OpacityControl
+        {ids}
+        value={opacities.every((v) => v === opacities[0]) ? opacities[0] : null}
+        onopacity={(opacity, ids) => engine.applyStyle({ opacity }, ids)}
+        onpreview={(opacity, ids) => engine.previewStyle(opacity === null ? null : { opacity }, ids)}
+      />
+    {/key}
+  {/if}
+{/snippet}
 
 {#snippet toolHeading()}
   <h3 class="ui-title">{TOOL_LABELS[es.tool]} <span class="muted">New objects</span></h3>

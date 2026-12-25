@@ -1,6 +1,6 @@
 // Which colours, widths and shape controls the quick bar and the inspector offer, and which of
 // them look selected (drawing-style, sticky-notes, shape-tools, shape-text and quick-bar specs).
-import { canLackOutline, connectorTextSize, cornersOf, directionOf, endOf, endsOf, isArcLine, showsEnds, startOf, DEFAULT_TEXT_SIZE, definitionOf, entryOf, gradientOf, keepsRatio, meaningOf, outlineOf, reachOf, secondOf, wrapsCode, type BoardObject, type DashStyle, type EngineState, type FillKind, type Gradient, type HeadShape, type LineEnds, type OutlineStyle, type Route, type ShapeEntry, type ShapeObject, type TextAlign, type TextFit } from "../engine";
+import { canLackOutline, connectorTextSize, cornersOf, directionOf, endOf, endsOf, isArcLine, showsEnds, startOf, DEFAULT_TEXT_SIZE, definitionOf, entryOf, gradientOf, keepsRatio, meaningOf, outlineOf, reachOf, secondOf, wrapsCode, type BoardObject, type DashStyle, type EngineState, type FillKind, type Gradient, type HeadShape, type LineEnds, type OutlineStyle, type Route, type ShapeEntry, type ShapeObject, type TextAlign, type TextFit, type TextWeight } from "../engine";
 import { SYSTEM_FONT, type FontChoice } from "./styleLists";
 
 /** What the connector controls show; null for a value the connectors do not share. */
@@ -90,6 +90,9 @@ export interface StyleChoice {
   markdown: { on: boolean | null } | null;
   /** The font of the notes, shapes, connectors and texts, null when they differ; no entry without any. */
   font: { value: FontChoice | null } | null;
+  /** The weight and the letter spacing of the texts and of the text in shapes, each null when they differ; no entry without
+   * any. */
+  lettered: { weight: TextWeight | "regular" | null; spacing: number | null } | null;
   /** Whether long lines wrap in the code blocks of the objects, null when they differ; no entry where
    * none shows a code block. */
   wrapCode: { on: boolean | null } | null;
@@ -121,7 +124,7 @@ export interface StyleChoice {
   onlyShapes: boolean;
 }
 
-const NOTHING: StyleChoice = { kind: null, color: null, markdown: null, font: null, wrapCode: null, highlights: false, colors: false, widths: false, width: null, ends: null, texts: null, textWidth: null, shape: null, onlyShapes: false, connector: null, lines: false, keepRatio: null, onlyConnectors: false };
+const NOTHING: StyleChoice = { kind: null, color: null, markdown: null, font: null, lettered: null, wrapCode: null, highlights: false, colors: false, widths: false, width: null, ends: null, texts: null, textWidth: null, shape: null, onlyShapes: false, connector: null, lines: false, keepRatio: null, onlyConnectors: false };
 
 /** The value every item has, or null. */
 function shared<T>(values: T[]): T | null {
@@ -177,6 +180,11 @@ function fontChoice(objects: BoardObject[]): StyleChoice["font"] {
   return fonts.length ? { value: shared<FontChoice>(fonts) } : null;
 }
 
+function letteredChoice(objects: BoardObject[]): StyleChoice["lettered"] {
+  const lettered = objects.filter((o) => o.type === "shape" || o.type === "text");
+  return lettered.length ? { weight: shared(lettered.map((o) => o.weight ?? "regular")), spacing: shared(lettered.map((o) => o.letterSpacing ?? 0)) } : null;
+}
+
 function codeChoice(objects: BoardObject[]): StyleChoice["wrapCode"] {
   const wraps = objects.map(wrapsCode).filter((on) => on !== null);
   return wraps.length ? { on: shared(wraps) } : null;
@@ -218,6 +226,7 @@ export function objectsStyle(objects: BoardObject[], find: Lookup = () => undefi
     textWidth: textWidths.length ? { value: shared(textWidths) } : null,
     markdown: marked.length ? { on: shared(marked) } : null,
     font: fontChoice(objects),
+    lettered: letteredChoice(objects),
     wrapCode: codeChoice(objects),
     shape: shapesChoice(shapes, texts),
     onlyShapes: shapes.length === objects.length,
@@ -234,7 +243,7 @@ export function barStyle(objects: BoardObject[]): StyleChoice {
 /** For new objects of the active tool: its line colour and width, the note colour for the note
  * tool, nothing for the tools that draw no styled objects; the size of their text; for the shape tool
  * also its kind, fill and outline. */
-export function toolStyle(state: Pick<EngineState, "tool" | "font" | "color" | "width" | "highlightColor" | "highlightWidth" | "textSize" | "shapeTextSize" | "connectorTextSize" | "noteColor" | "noteMarkdown" | "textMarkdown" | "fill" | "gradient" | "outline" | "ends" | "shapeKind" | "connector">): StyleChoice {
+export function toolStyle(state: Pick<EngineState, "tool" | "font" | "weight" | "letterSpacing" | "color" | "width" | "highlightColor" | "highlightWidth" | "textSize" | "shapeTextSize" | "connectorTextSize" | "noteColor" | "noteMarkdown" | "textMarkdown" | "fill" | "gradient" | "outline" | "ends" | "shapeKind" | "connector">): StyleChoice {
   if (state.tool === "note") return { ...NOTHING, kind: "note", colors: true, color: state.noteColor, markdown: { on: state.noteMarkdown }, font: { value: state.font } };
   if (!STYLED_TOOLS.has(state.tool)) return NOTHING;
   if (state.tool === "highlighter") return { ...NOTHING, kind: "line", highlights: true, color: state.highlightColor, colors: true, widths: true, width: state.highlightWidth, lines: true };
@@ -246,5 +255,5 @@ export function toolStyle(state: Pick<EngineState, "tool" | "font" | "color" | "
   const connector = state.tool === "line" || state.tool === "arrow" ? { ...state.connector } : null;
   const text = state.tool === "text";
   const ended = connector ? connector.dash !== "dotted" && (connector.startHead === "none" || connector.endHead === "none") : shape?.kind === "arc" && state.fill === null && outline !== "dotted";
-  return { ...NOTHING, kind: "line", color: state.color, colors: lined, widths: !text && lined, width: text || !lined ? null : state.width, ends: ended ? { value: state.ends } : null, texts: text ? { size: state.textSize } : connector ? { size: state.connectorTextSize } : null, markdown: text || shape || connector ? { on: state.textMarkdown } : null, font: text || shape || connector ? { value: state.font } : null, shape, onlyShapes: shape !== null, connector, lines: connector !== null || state.tool === "pen", onlyConnectors: connector !== null };
+  return { ...NOTHING, kind: "line", color: state.color, colors: lined, widths: !text && lined, width: text || !lined ? null : state.width, ends: ended ? { value: state.ends } : null, texts: text ? { size: state.textSize } : connector ? { size: state.connectorTextSize } : null, markdown: text || shape || connector ? { on: state.textMarkdown } : null, font: text || shape || connector ? { value: state.font } : null, lettered: text || shape ? { weight: state.weight, spacing: state.letterSpacing } : null, shape, onlyShapes: shape !== null, connector, lines: connector !== null || state.tool === "pen", onlyConnectors: connector !== null };
 }
