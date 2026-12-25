@@ -100,7 +100,8 @@ jobs:
 
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The tests take 13 to 15 minutes.
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: web
