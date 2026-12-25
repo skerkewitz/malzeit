@@ -69,6 +69,10 @@ Escape gives up any drag while the button is still down: the board, the selectio
 comes back, and a pen stroke is dropped ([ADR-6J3F77ZY](docs/adr/6J3F77ZY-escape-gives-up-every-drag-and-everything-it.md)).
 Key hints in the menu at the top left switches it off, and the browser remembers it; cropping shows its keys in any case.
 
+Lost? Press Escape until you are back. Each press ends one thing, such as a menu, Zen Mode, the selection or the tool, and in the end the board is there with
+Select active and nothing selected. In a room the last press stops following a person. Nothing finished is changed or lost, and the tool selection lock stays on
+([ADR-6J3VB48W](docs/adr/6J3VB48W-escape-is-always-safe-and-pressed-often-enough.md)).
+
 `?` or Keyboard shortcuts in the menu shows all keys and what they do, also those for writing, mind maps and the Mermaid source.
 
 To show a board in a call, press `Z` or click the button at the far bottom left. Zen Mode hides all controls and leaves only the board, over

@@ -180,7 +180,7 @@ test("Server restarted; Room copy kept: the room is gone, and the kept copy beco
   expect((await stefan.objects()).map((o) => o.text)).toEqual(["API"]);
 });
 
-test("A newer colleague joins; Reload: a dialog says the room uses a newer malzeit, and the copy is kept", async ({ people, baseURL }) => {
+test("A newer colleague joins; Reload; The one exception: a dialog says the room uses a newer malzeit, Escape leaves it open, and the copy is kept", async ({ people, baseURL }) => {
   const anna = await people.open("Anna");
   await anna.press("n");
   await anna.click(400, 300);
@@ -198,6 +198,9 @@ test("A newer colleague joins; Reload: a dialog says the room uses a newer malze
     await expect(dialog).toBeVisible();
     const kept = await anna.page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "null") as { objects: { text?: string }[] } | null, `malzeit.room.${id}`);
     expect(kept?.objects.map((o) => o.text)).toEqual(["API"]);
+    // More than once: a browser may let the second press through.
+    for (let i = 0; i < 3; i++) await anna.press("Escape");
+    await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: "Reload" }).click();
     // The page loads the room's link again. Its app is not newer here, so the room refuses it
     // once more and the dialog comes back.

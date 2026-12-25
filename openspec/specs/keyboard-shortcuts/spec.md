@@ -43,7 +43,8 @@ map, drags something or has a dialog open, nor in Zen Mode or on the viewing pag
 ### Requirement: What the overview lists
 The overview SHALL list every key of the board, of writing with Markdown, of the mind map editor and of the Mermaid source editor,
 each with a few words on what it does, sorted by where it works. A command with several keys SHALL show all of them. Keys inside a
-control, such as the arrow keys in a menu, SHALL NOT be listed.
+control, such as the arrow keys in a menu, SHALL NOT be listed. For Escape it
+SHALL say what to do when lost (see "Escape is always safe" in `giving-up`).
 
 #### Scenario: Look up a key
 - **WHEN** the user opens the keyboard shortcuts
@@ -52,6 +53,10 @@ control, such as the arrow keys in a menu, SHALL NOT be listed.
 #### Scenario: Two keys for one command
 - **WHEN** the user looks for Redo in the keyboard shortcuts
 - **THEN** it shows Ctrl+Y and Ctrl+Shift+Z
+
+#### Scenario: Look up Escape
+- **WHEN** the user opens the keyboard shortcuts
+- **THEN** it says to press Esc until one is back
 
 ### Requirement: The held keys in the overview
 The overview SHALL say what Shift, Ctrl, Alt and Space do while they are held with the mouse, and that the hint bar shows

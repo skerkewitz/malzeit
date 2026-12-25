@@ -217,11 +217,10 @@ export class RoomSession {
   ) {
     this.client = client;
     this.stops.push(engine.onChange((patches) => this.ownChange(patches)));
-    this.stops.push(
-      engine.onUserView(() => {
-        if (this.followed) this.follow(null);
-      }),
-    );
+    const lookAway = () => {
+      if (this.followed) this.follow(null);
+    };
+    this.stops.push(engine.onUserView(lookAway), engine.onNothingToEnd(lookAway));
     transport.onMessage((m) => this.receive(m));
     transport.onState((s) => this.setState(s));
     this.timer = setInterval(() => this.tick(), SEND_INTERVAL);

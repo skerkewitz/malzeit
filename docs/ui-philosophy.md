@@ -139,6 +139,11 @@ does (ADR-6J38DJX5).
 rest of the drag does nothing (ADR-6J3F77ZY). Of several things begun, it ends the innermost: a drag before cropping or Zen Mode, the corner
 being set before the polygon.
 
+**Lost? Escape leads back.** Each press ends the innermost thing going on and never changes or loses anything finished, and pressed often enough it ends at
+the plain board with Select and nothing selected (ADR-6J3VB48W). The order is in the spec `giving-up`. A new tool, panel, dialog or mode follows the rule and adds its line to the
+states in `web/e2e/escape.spec.ts`, or in `escape-room.spec.ts` when only a room has it. What may lie under a menu or a dialog
+asks `coversPage` in `Popup.svelte` before it takes the key.
+
 **Fingers move the view, and a phone is for looking.** A finger on the board pans and two zoom, whatever tool is
 active; they never change anything (ADR-6J0Z7ER7). Where a finger is the main input, as on phones and tablets,
 the controls above are not there: the board fills the window, with its name and "View only" at the top left and the
