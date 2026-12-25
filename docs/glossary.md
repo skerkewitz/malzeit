@@ -141,6 +141,8 @@ jumps the last few pixels to a line or a point. Snapping is over after the relea
 | recognition | Turning pen strokes into clean shapes while drawing | |
 | Tidy up | The same afterwards, for selected strokes | |
 | align, distribute | To put objects on one line, and to space them evenly | |
+| resize | To make objects larger or smaller while their line widths, corners and the text sizes in shapes stay | |
+| scale | To make objects larger or smaller as a picture, with all of these, in proportion: Alt at a corner handle, or Scale… | `scale.ts` in the engine |
 | rotate | To turn objects about their middle: Rotate right and Rotate left by 90°, the rotate handle by any angle | |
 | step | What one press of an arrow key moves the selection by: 1 unit, with Shift 10. Presses that follow each other are a **run**, which is one change | nudge |
 | place freely | To hold Ctrl (Command on macOS) so that nothing snaps | |

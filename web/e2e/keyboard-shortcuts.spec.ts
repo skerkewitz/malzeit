@@ -117,7 +117,7 @@ test("Look up Escape: what to do when lost", async ({ board, page }) => {
 test("Look up Alt: what the held keys do, and where the keys of an action show", async ({ board, page }) => {
   await board.press("?");
   const held = dialog(page).getByRole("region", { name: "Held with the mouse" });
-  await expect(held.locator(".item").filter({ hasText: /^Alt/ })).toContainText("selects with a lasso");
+  await expect(held.locator(".item").filter({ hasText: /^Alt/ })).toContainText("selects with a lasso. At a corner of the selection it scales");
   await expect(held.locator(".item").filter({ hasText: /^Space/ })).toContainText("moves the view");
   await expect(held).toContainText("the hint bar at the bottom shows the keys that change it");
 });

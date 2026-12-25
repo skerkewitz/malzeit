@@ -277,7 +277,7 @@ at that end, where the hand is, and it goes away with Escape or a press beside i
 **Actions on a selection go into the quick bar's More menu.** More (⋮), at the end of the quick
 bar before the pin, lists everything that can be done with the bar's objects, each with its key:
 clipboard actions first (Copy, Cut, Duplicate, Copy style, and Paste style and Paste parts of style… once a style is copied), then editing (Edit text, for a connector also Edit text at start and Edit text at end, Edit mind map, Edit source, Convert to shapes for a flowchart, Rename), then
-arranging (Select connected when lines or arrows lead to more, Group, Ungroup or Remove frame, Rotate right and Rotate left, the drawing order, Lock), then what makes something else of the objects and leaves them as they are (Convert to Mermaid, Export…), and Delete last. A new action
+arranging (Select connected when lines or arrows lead to more, Group, Ungroup or Remove frame, Rotate right and Rotate left, Scale…, the drawing order, Lock), then what makes something else of the objects and leaves them as they are (Convert to Mermaid, Export…), and Delete last. A new action
 on a selection
 joins the group it belongs to there; only one used very often also gets a button on the bar, as
 Delete and Edit source have. Actions on the board rather than on a selection, such as Paste and
@@ -286,6 +286,10 @@ Select all, stay out of it.
 **Rotating is done at the object.** The rotate handle stands above the selection border and turns with it, and the angle shows beside it
 only during the drag. On a shape it is beyond the upper connect dot. The quick bar keeps clear of it as of the connect dots. Turns by 90° are in More, and the exact angle is only in the inspector, below
 the size.
+
+**Scaling hangs on resizing.** Alt at a corner handle makes a resize a scaling, and the hint bar says so during the drag, so nobody
+has to know it before. Scale… in More is for an exact percentage, and for desktops that keep Alt with a drag for themselves. Its popover
+holds one number and shows the result on the board before Enter. There is no button and no setting for it.
 
 **Pasting a style can show first what it would change.** Paste parts of style… opens a list beside the
 objects with each attribute that would change, its old and its new value, all ticked. It is for the

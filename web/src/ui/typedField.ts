@@ -20,7 +20,7 @@ interface Typing {
 }
 
 /** Gives the keys to the board, or to an editor on it such as the mind map's. */
-function leave(field: Field): void {
+export function leave(field: Field): void {
   field.blur();
   document.querySelector<HTMLElement>('[role="application"]')?.focus();
 }

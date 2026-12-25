@@ -64,7 +64,7 @@ the keys of the present action while it goes on (see `key-hints`).
 
 #### Scenario: Look up Alt
 - **WHEN** the user opens the keyboard shortcuts
-- **THEN** it says that Alt with a drag on an empty spot selects with a lasso, and that Space with a drag moves the view
+- **THEN** it says that Alt with a drag on an empty spot selects with a lasso and at a corner of the selection scales it as a picture, and that Space with a drag moves the view
 
 ### Requirement: Keys as on the user's keyboard
 The overview, the menus and the tooltips SHALL write the same keys for the same command, with Command, Option and Shift as their

@@ -5,10 +5,12 @@ import { readable } from "../markdown";
 import { drawRich } from "../richText";
 import type { TypedLines } from "../search";
 import type { Measure } from "../text";
-import { textBox, textFormatted, textLines } from "../textObject";
+import { MAX_TEXT_SIZE, MIN_TEXT_SIZE } from "../shapes";
+import { MAX_TEXT_WIDTH, textBox, textFormatted, textLines } from "../textObject";
 import type { TextObject } from "../types";
 import { colorIn, opacityOf, opaque } from "../color";
 import { cutCodeIn, fontIn, isNumber, markdownIn, numbers } from "./checks";
+import { within } from "./lengths";
 import { turnable } from "./turnable";
 
 /** The lines of a text that shows as typed. */
@@ -30,6 +32,7 @@ export const text = turnable<TextObject>({
   distance: (o, px, py, measure) => distanceToBox(px, py, textBox(o, measure)),
   halfWidth: () => 0,
   transform: (o, t) => ({ ...o, x: o.x * t.sx + t.tx, y: o.y * t.sy + t.ty, size: o.size * t.sx, ...(o.w !== undefined && { w: o.w * t.sx }) }),
+  lengths: { size: within(() => [MIN_TEXT_SIZE, MAX_TEXT_SIZE]), w: within(() => [MIN_TEXT_SIZE, MAX_TEXT_WIDTH]) },
   draw(painter, o, measure) {
     const formatted = textFormatted(o, measure);
     if (formatted) painter.faded(opacityOf(o.color), textBox(o, measure), (p) => drawRich(p, formatted, opaque(o.color)));
