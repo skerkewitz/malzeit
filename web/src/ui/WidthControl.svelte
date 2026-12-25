@@ -5,7 +5,8 @@
   // every step (keyboard-shortcuts spec, "Shift and Ctrl change a step"), Shift makes it larger, two stops,
   // which is about twice the width, and Ctrl goes by 0.1 without the stops. While the track is dragged the objects
   // show the width (`onpreview`); the drag, a burst of the wheel or keys, or a typed width is one
-  // change (`onwidth`).
+  // change (`onwidth`), for the objects that showed it.
+  import { burstOf } from "./burst";
   import { heldBy, MAX_WIDTH, MIN_WIDTH, NONE_HELD, WIDTH_STOPS, type Held } from "../engine";
   import { keepFocus } from "./keepFocus";
   import { keyLabel } from "./keys";
@@ -13,28 +14,31 @@
   import { numberField } from "./typedField";
 
   let {
+    ids,
     value,
     onwidth,
     onpreview = () => {},
   }: {
+    /** The objects it is for; left out for the next ones of a tool. */
+    ids?: string[] | undefined;
     /** The width the objects share, null when they differ. */
     value: number | null;
-    onwidth: (value: number) => void;
-    onpreview?: (value: number | null) => void;
+    onwidth: (value: number, ids?: string[]) => void;
+    onpreview?: (value: number | null, ids?: string[]) => void;
   } = $props();
 
   const LAST = WIDTH_STOPS.length - 1;
-  /** How long a burst of the wheel or of keys waits for more before it is one change. */
-  const BURST_MS = 400;
 
   /** The width while the user is changing it, before it is a change on the board. */
   let draft: number | null = $state(null);
   /** The width before the first one shown: `value` follows what is shown. */
   let before: number | null = null;
+  /** What shows the draft and gets it, also when others are selected by then. */
+  let mine: string[] | undefined;
   let dragging = false;
   /** Where the pointer is on the track during a drag. */
   let at = 0;
-  let burst: ReturnType<typeof setTimeout> | undefined;
+  const burst = burstOf(() => commit());
   let track: HTMLElement | undefined = $state();
   let shown = $derived(draft ?? value);
 
@@ -76,27 +80,25 @@
   }
 
   function show(w: number): void {
-    if (draft === null) before = value;
+    if (draft === null) [before, mine] = [value, ids];
     draft = w;
-    onpreview(w);
+    onpreview(w, mine);
   }
 
   /** Makes what was shown one change. */
   function commit(): void {
-    clearTimeout(burst);
-    burst = undefined;
+    burst.stop();
     const w = draft;
     draft = null;
     if (w === null) return;
-    if (w === before) onpreview(null);
-    else onwidth(w);
+    if (w === before) onpreview(null, mine);
+    else onwidth(w, mine);
   }
 
   /** Shows `w` and makes it a change once the burst it belongs to is over. */
   function nudge(w: number): void {
     show(w);
-    clearTimeout(burst);
-    burst = setTimeout(commit, BURST_MS);
+    burst.wait();
   }
 
   function pointAt(e: PointerEvent): number {
@@ -117,6 +119,14 @@
     if (!dragging) return;
     at = pointAt(e);
     show(widthAt(at, heldBy(e)));
+  }
+
+  const directionOf = (key: string) => (key === "ArrowRight" || key === "ArrowUp" ? 1 : key === "ArrowLeft" || key === "ArrowDown" ? -1 : 0);
+
+  /** Any other key than those of the burst ends it before it does something, such as pick another tool. */
+  function pressed(e: KeyboardEvent): void {
+    heldKey(e);
+    if (!["Shift", "Control", "Meta", "Alt"].includes(e.key) && !(e.target === track && directionOf(e.key))) burst.settle();
   }
 
   /** Shift and Ctrl take effect in a drag without a move of the pointer, as on the board. */
@@ -152,7 +162,7 @@
   }
 
   function key(e: KeyboardEvent): void {
-    const dir = e.key === "ArrowRight" || e.key === "ArrowUp" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowDown" ? -1 : 0;
+    const dir = directionOf(e.key);
     if (dir === 0) return;
     e.preventDefault();
     e.stopPropagation();
@@ -162,16 +172,15 @@
   /** A width typed into the field, kept between the limits, after what the track still shows. */
   function typed(w: number): void {
     commit();
-    onwidth(clamp(w));
+    onwidth(clamp(w), ids);
   }
 
   // What is shown and not yet a change becomes one when the control goes away.
-  $effect(() => () => {
-    if (burst !== undefined || dragging) commit();
-  });
+  $effect(() => () => commit());
 </script>
 
-<svelte:window onkeydowncapture={heldKey} onkeyupcapture={heldKey} onblur={left} />
+<!-- A press ends a burst before the board sees it, which takes no change during a drag. -->
+<svelte:window onpointerdowncapture={burst.settle} onkeydowncapture={pressed} onkeyupcapture={heldKey} onblur={left} />
 
 <div class="width" onwheel={wheelBeside}>
   <div

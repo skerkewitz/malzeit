@@ -122,7 +122,7 @@
 
   /** A pinned bar changes its own objects in place of the selected ones; new objects take over the style
    * from either. */
-  const restyle = (changes: StyleChanges) => (live ? engine.applyStyle(changes) : engine.applyStyle(changes, ids));
+  const restyle = (changes: StyleChanges, of?: string[]) => (live ? engine.applyStyle(changes, of) : engine.applyStyle(changes, of ?? ids));
 
   // --- the words for connectors (quick-bar spec, "Connectors in the quick bar") ----------------
 
@@ -342,7 +342,7 @@
     {#if locked}
       <Button class="ui-text-btn" tip={{ label: unlocking, key: KEYS.lock, detail: "Locked objects cannot be changed" }} icon="unlock" iconSize={14} text={unlocking} onclick={arrange("unlock")} />
     {:else}
-      <StyleControls choice={style} layout="bar" colorMenu onchange={restyle} onpreview={(changes) => engine.previewStyle(changes, ids)} />
+      <StyleControls choice={style} {ids} layout="bar" colorMenu onchange={restyle} onpreview={(changes, of) => engine.previewStyle(changes, of ?? ids)} />
       {#if style.onlyConnectors}
         <ChoiceMenu label="Word" tip={{ label: "Word on the line", detail: ARROW_RULE }} items={words} selected={word} onpick={pickWord} triggerClass="ui-text-btn">
           {#snippet trigger()}Word<Icon name="chevronDown" size={10} />{/snippet}

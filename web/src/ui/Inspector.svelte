@@ -292,11 +292,12 @@
       {:else if count > 0}
         <StyleControls
           choice={selectionStyle}
+          ids={selected.map((o) => o.id)}
           layout="panel"
           heading={selectionHeading}
           first={place}
-          onchange={(changes) => engine.applyStyle(changes)}
-          onpreview={(changes) => engine.previewStyle(changes)}
+          onchange={(changes, ids) => engine.applyStyle(changes, ids)}
+          onpreview={(changes, ids) => engine.previewStyle(changes, ids)}
         />
         {#if frame}
           <section>

@@ -8,13 +8,16 @@
   import WidthControl from "./WidthControl.svelte";
 
   let {
+    ids,
     value,
     onwidth,
     onpreview,
   }: {
+    /** The objects it is for; left out for the next ones of a tool. */
+    ids?: string[] | undefined;
     value: number | null;
-    onwidth: (value: number) => void;
-    onpreview: (value: number | null) => void;
+    onwidth: (value: number, ids?: string[]) => void;
+    onpreview: (value: number | null, ids?: string[]) => void;
   } = $props();
 </script>
 
@@ -25,7 +28,7 @@
       <Icon name="chevronDown" size={10} />
     </Button>
   {/snippet}
-  <WidthControl {value} {onwidth} {onpreview} />
+  <WidthControl {ids} {value} {onwidth} {onpreview} />
 </Popup>
 
 <style>
