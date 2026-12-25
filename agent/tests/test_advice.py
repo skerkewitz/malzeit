@@ -159,6 +159,76 @@ class CoverTest(AdviceCase):
         self.assert_one(self.warned({"set": "c", "props": {"x": 300, "y": 100}}), '"b"', '"c"')
 
 
+class LabelTest(AdviceCase):
+    """Shapes without a fill and an outline, of which only the words are seen (issue #505)."""
+
+    def label(self, name, x, y, words, w=100, h=36, **more):
+        return shape(name, x, y, w, h, text=words, textSize=16, outline="none", **more)
+
+    def test_labels_whose_words_do_not_touch(self):
+        labels = [self.label("velo", 0, 0, "Env Velo"), self.label("key", 92, 0, "Keytrack")]
+        self.assertEqual(self.warned(*labels), [])
+        self.board = []
+        # The same two with their outlines.
+        for patch in labels:
+            del patch["add"]["outline"]
+        self.assert_one(self.warned(*labels), '"velo" and "key" partly cover each other, by about 8 x 36')
+
+    def test_labels_whose_words_overlap(self):
+        self.assert_one(self.warned(self.label("velo", 0, 0, "Env Velo"), self.label("key", 40, 0, "Keytrack")), '"velo" and "key" partly cover each other')
+
+    def test_words_on_the_edge_of_another_object(self):
+        self.change(shape("box", 80, 0, 200, 100))
+        self.assertEqual(self.warned(self.label("gain", 0, 30, "Gain")), [])
+        self.assert_one(self.warned({"set": "gain", "props": {"x": 30}}), '"box" and "gain" partly cover each other')
+
+    def test_a_label_in_a_box(self):
+        inside = [self.label("title", 0, 0, "Filter", w=200), self.label("cutoff", -2, 40, "Cutoff", w=60)]
+        self.assertEqual(self.warned(shape("box", 0, 0, 200, 100), *inside), [])
+        # Words that run out of the label, and with it out of the box, are told once.
+        self.assert_one(self.warned(self.label("long", 10, 70, "Orders all changes and keeps the board", w=80, h=30, fit="overflow")), 'the text of "long" runs out of it')
+
+    def test_words_that_are_not_in_the_middle(self):
+        near = self.label("near", 130, 0, "Gain", w=60)
+        self.assertEqual(self.warned(self.label("left", 0, 0, "Env Velo", w=200, textAlign="left"), near), [])
+        self.board = []
+        self.assert_one(self.warned(self.label("left", 0, 0, "Env Velo", w=200, textAlign="left"), {"add": {**near["add"], "x": 30}}), '"left" and "near"')
+
+    def test_a_turned_label(self):
+        # Its words run downwards in the middle of its box, from about 20 to 80 at x = 50.
+        turned = self.label("up", 0, 32, "Env Velo", angle=90)
+        self.assertEqual(self.warned(turned, shape("beside", 64, 0, 100, 100), shape("left", -64, 0, 100, 100)), [])
+        self.board = []
+        self.assert_one(self.warned(turned, shape("below", 0, 60, 100, 100)), '"up" and "below"')
+
+    def test_what_is_seen_counts_whole(self):
+        self.change(shape("box", 92, 0, 200, 36))
+        gradient = {"kind": "linear", "from": [0.5, 0], "to": [0.5, 1], "stops": [[1, "#1971c2"]]}
+        seen = [{"fill": "#a5d8ff"}, {"fill": "#a5d8ff", "gradient": gradient}, {"fill": "#a5d8ff", "shadow": "raised"}, {"shadow": "raised"}, {"outline": "dashed"}]
+        for props in seen:
+            patch = self.label("velo", 0, 0, "Env Velo")
+            patch["add"].update(props)
+            self.assert_one(self.warned(patch), '"velo"', '"box"')
+            self.change({"remove": "velo"})
+
+    def test_without_words_the_outline_is_drawn(self):
+        for words in ("", "  "):
+            self.assert_one(self.warned(self.label("empty", 0, 0, words), shape("box", 92, 0, 200, 36)), '"empty" and "box"')
+            self.board = []
+
+    def test_a_label_at_the_edge_of_its_frame(self):
+        self.assertEqual(self.warned(frame("Synth", 0, 0, 300, 200), self.label("gain", 220, 0, "Gain", frame="Synth")), [])
+        self.assert_one(self.warned({"set": "gain", "props": {"x": 260}}), '"gain" runs out of its frame "Synth"')
+
+    def test_a_label_that_gets_a_fill(self):
+        words = "Orders all changes and keeps the board in its memory, until it stops"
+        self.change(self.label("velo", 0, 0, words), shape("box", 95, 0, 200, 36), frame("Synth", 0, 100, 300, 200), self.label("gain", 220, 120, "Gain", frame="Synth"))
+        # Not that its text is shrunk, which was told before.
+        self.assert_one(self.warned({"set": "velo", "props": {"fill": "#a5d8ff"}}), '"velo" and "box" partly cover each other')
+        self.assert_one(self.warned({"set": "gain", "props": {"outline": None}}), '"gain" runs out of its frame "Synth"')
+        self.assertEqual(self.warned({"set": "gain", "props": {"fill": "#a5d8ff"}}), [])
+
+
 class ThroughTest(AdviceCase):
     def setUp(self):
         super().setUp()
