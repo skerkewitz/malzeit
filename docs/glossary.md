@@ -122,6 +122,7 @@ jumps the last few pixels to a line or a point. Snapping is over after the relea
 | outline | The line around a shape. Part of the shape, unlike the selection border. A shape with a fill or a text can have none: the outline style None | |
 | corner radius | How round a rectangle's corners are. "Corners" as a label | `radius` |
 | corner | Of a polygon: a point that was clicked | `PolygonCorner` |
+| sharp corner, smooth corner | Of a polygon: at a sharp one two sides meet at an angle, at a smooth one the outline runs through as a curve | `smooth` |
 | arc | A part of an ellipse: a line without a fill, a pie piece with one, and with a hole a ring segment | `arc.ts` |
 | hole | The empty middle of a filled arc, as a share of the radius | |
 | gradient | A fill that goes from the first colour, which is the fill, to a second colour. Linear along a line, or radial from a centre outwards | `gradient.ts` |

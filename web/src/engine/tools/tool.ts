@@ -74,8 +74,8 @@ export interface ToolContext {
   /** Ticks or unticks the box on line `line` of the text of the object `id`, of a connector the one at
    * `place`, as one change. */
   tick(id: string, line: number, place?: TextPlace): void;
-  /** The pointer rests on `target` in a formatted text, or on nothing that Ctrl+click acts on. */
-  targetHovered(target: TextTarget | null): void;
+  /** The pointer rests on `target`, or on nothing that a click with a key acts on. */
+  targetHovered(target: TextTarget | CornerTarget | null): void;
   /** The active tool did what it was picked for: it made or wrote the object `id`, or null when it
    * only selected. Goes back to Select, with that object alone selected, unless the user keeps the
    * tool (tool-selection spec, "Back to Select after use"). */
@@ -97,6 +97,15 @@ export interface ToolContext {
 /** What Ctrl+click or Cmd+click acts on in a formatted text, with its box on the board: a link,
  * which it opens (ADR-6HWPPGJK), or a box of a checklist, which it ticks (ADR-6HX080GS). */
 export type TextTarget = { kind: "link"; href: string; box: Box } | { kind: "check"; id: string; place: TextPlace; line: number; checked: boolean; box: Box };
+
+/** A corner of the selected polygon, which Alt+click switches between sharp and smooth, with the box of its handle on
+ * the board; `removable`: a double-click takes it away. */
+export interface CornerTarget {
+  kind: "corner";
+  smooth: boolean;
+  removable: boolean;
+  box: Box;
+}
 
 export interface Point {
   x: number;

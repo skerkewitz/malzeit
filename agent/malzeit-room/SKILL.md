@@ -186,7 +186,7 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
 
 | Type | Needs | Can have |
 |---|---|---|
-| `shape` | `shape`, `x y w h` | `text`, `textColor`, `textSize` (24), `font`, `weight`, `letterSpacing`, `textAlign` (`left`), `fit` (`shrink`, `grow`, `overflow`), `markdown`, `cutCode`, `fill`, `gradient`, `outline` (`dashed`, `dotted`, `none`), `radius` (only `rect`), `corners` (only `polygon`), `arcStart`, `arcEnd`, `hole` and `ends` (`flat`) (only `arc`), `angle`, `color`, `width` |
+| `shape` | `shape`, `x y w h` | `text`, `textColor`, `textSize` (24), `font`, `weight`, `letterSpacing`, `textAlign` (`left`), `fit` (`shrink`, `grow`, `overflow`), `markdown`, `cutCode`, `fill`, `gradient`, `outline` (`dashed`, `dotted`, `none`), `radius` (only `rect`), `corners` and `smooth` (only `polygon`), `arcStart`, `arcEnd`, `hole` and `ends` (`flat`) (only `arc`), `angle`, `color`, `width` |
 | `connector` | `start` and `end`, or `x1 y1 x2 y2` | `startHead`, `endHead`, `route` (`elbow`, `curve`), `dash` (`dashed`, `dotted`), `ends` (`flat`), `text`, `startText`, `endText`, `textSize` (16), `font`, `markdown`, `cutCode`, `color`, `width` |
 | `text` | `x y`, `text` | `w`, `size` (24), `font`, `weight`, `letterSpacing`, `markdown`, `cutCode`, `angle`, `color` |
 | `note` | `x y`, `text` | `w h` (200), `font`, `markdown`, `cutCode`, `color` |
@@ -198,9 +198,12 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
 - Shapes: `rect`, `ellipse`, `diamond`, `cylinder`, `cloud`, `person`, `document`, and for flowcharts `hexagon`,
   `parallelogram-right`, `parallelogram-left`, `trapezoid`, `trapezoid-down`, `double-box`, `double-circle`,
   `flag`.
-- A `polygon` has any other form with straight sides. It needs `corners`: 3 to 100 of them in their order, each
+- A `polygon` has any other form. It needs `corners`: 3 to 100 of them in their order, each
   `[x, y]` as shares of its box, from `[0, 0]` (top left) to `[1, 1]`, as `"corners": [[0.5, 0], [1, 1], [0, 1]]` for
-  a triangle. Let them touch all four sides of the box. Its text goes into the largest rectangle between the sides.
+  a triangle. Let them touch all four sides of the box. `smooth` lists the corners, counted
+  from 0, that the outline curves through, as `"smooth": [1, 2]` for a drop with its tip on top; between two other corners
+  the side is straight. Use it for waves, the area under a curve, drops and icons. A curve can run out of the box a little.
+  Its text goes into the largest rectangle inside the outline.
 - An `arc` is a part of the ellipse in its box, clockwise from `arcStart` (225) to `arcEnd` (135). The angles are degrees
   from the top as on a clock, 0 to below 360; without them it has the range of a knob, and the same angle twice makes a full
   ring. Without a `fill` it is a line, with one a pie piece, and with a `hole` too (0 to below 1, a share of the radius) a ring
@@ -271,8 +274,8 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
 ## What malzeit cannot draw yet
 
 - Text on a connector in another colour than its line.
-- Icons: put a simple one together from small shapes, polygons and lines, and group them.
+- Icons: put a simple one together from small shapes, polygons with smooth corners and lines, and group them.
 - Swimlanes, and tables with other objects in their cells: large rectangles added first, as a background. Offer
   to lock it. A table of words is Markdown, see above.
 - Turned notes, diagrams and frames.
-- Text aligned right, polygons with curved sides, and elbows with round corners.
+- Text aligned right, and elbows with round corners.

@@ -501,7 +501,6 @@ the browser and in a room. Files are written in format version 20 or higher from
 - **WHEN** the user saves a board with a ring segment and a line with flat ends and opens the file again
 - **THEN** both are as before
 
-
 ### Requirement: Weights and letter spacing in a file
 A file SHALL hold the weight and the letter spacing of a text or shape, and neither where it is Regular or 0%. Texts and
 shapes of older malzeit SHALL have neither and look as before.
@@ -517,6 +516,15 @@ everything at 100%.
 #### Scenario: Save and open a faded group
 - **WHEN** the user saves a board with a group of 40% that holds an object of 50% and opens the file
 - **THEN** both have the opacity they had
+
+### Requirement: Smooth corners in a file
+Which corners of a polygon are smooth SHALL be saved and come back, also from the clipboard, from the browser and in a room. Files are
+written in format version 20 or higher from then on. Polygons in older files SHALL keep their straight sides.
+
+#### Scenario: Smooth corners come back
+- **WHEN** the user saves a board with a polygon with a smooth and two sharp corners and opens the file again
+- **THEN** the same corner is smooth
+
 
 
 ### Requirement: Gradients in a file

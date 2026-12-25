@@ -82,6 +82,10 @@ the menu at an arrow's end have icons with tooltips, because they have less room
 what it stands for, the same sentence as in the help and in a legend. That of a further shape says what it often
 means in a flowchart, which the board does not hold it to, that of the polygon how it is drawn, and that of the arc what a fill makes of it.
 
+**A handle shows what its corner is.** On a polygon a diamond is a sharp corner and a circle of the same size a smooth one. Alt+click switches one,
+and the tooltip of the handle says so, as nothing else on the board would. The inspector's Sharp and Smooth are for all corners at once, and
+like other settings that few need they are neither in the quick bar nor in the tool option bar.
+
 The words in the tool option bar of the connector tool are the one part that is about an object already drawn: a click
 puts a word on the arrow drawn last. They are there only while the tool selection lock is on; without it the new arrow is
 selected, and its quick bar has them under Word. They are grey while there is none, so that nothing moves when they

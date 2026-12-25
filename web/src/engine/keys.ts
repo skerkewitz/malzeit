@@ -138,7 +138,7 @@ export const KEY_TABLE: Readonly<Record<KeyId, KeyEntry>> = table;
 export const HELD_KEYS: readonly { keys: string; does: string }[] = [
   { keys: "Shift", does: "Keeps to something regular: steps of 45°, equal sides, the proportions. With a click or a box it adds to the selection. In a control and with the arrow keys it takes larger steps" },
   { keys: "Ctrl", does: "Places freely, without snapping, and sets a width in steps of 0.1 instead of stops. A click with it opens a link or ticks a box in a text" },
-  { keys: "Alt", does: "A drag on an empty spot selects with a lasso. At a corner of the selection it scales everything as a picture, line widths and text sizes too" },
+  { keys: "Alt", does: "A drag on an empty spot selects with a lasso. At a corner of the selection it scales everything as a picture, line widths and text sizes too. A click makes a corner of a polygon smooth or sharp, also while the polygon is drawn" },
   { keys: "Space", does: "A drag moves the view, as with the middle mouse button" },
 ];
 

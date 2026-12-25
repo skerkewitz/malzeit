@@ -575,7 +575,6 @@ The tool SHALL take a shape `arc` with `arcStart`, `arcEnd` and `hole`, and flat
 - **WHEN** the agent adds an arc that ends at 360
 - **THEN** nothing changes, and the answer says which angles there are
 
-
 ### Requirement: Weights and letter spacing from the tool
 The tool SHALL take `weight` as `medium`, `semibold` or `regular` and `letterSpacing` as a share of the text size from -0.05 to 0.5, for
 texts and shapes alone, and refuse anything else. Its estimates of sizes SHALL count both.
@@ -591,6 +590,19 @@ It SHALL refuse a value outside that and a group the object is not in.
 #### Scenario: An agent fades a group
 - **WHEN** an agent adds two shapes in the group "panel" with `"groupOpacity": {"panel": 0.4}`
 - **THEN** everyone in the room sees the group at 40%
+
+### Requirement: Smooth corners from the tool
+The tool SHALL take a list `smooth` with the places of a polygon's smooth corners in `corners`, counted from 0 in ascending order, and measure
+texts and warn by the curved outline.
+
+#### Scenario: A drop from the tool
+- **WHEN** the agent adds a polygon with three corners and `smooth` with 1 and 2
+- **THEN** the board shows a drop with a sharp tip
+
+#### Scenario: Smooth corners that are no list of places
+- **WHEN** the agent adds a polygon with `smooth` set to true
+- **THEN** nothing changes, and the answer says what `smooth` can be
+
 
 
 ### Requirement: Gradients from the tool

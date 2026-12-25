@@ -784,7 +784,6 @@ head, neither of them dotted.
 - **WHEN** an arc is selected and the user picks a fill
 - **THEN** the choice of ends is gone
 
-
 ### Requirement: Weight and letter spacing in the inspector
 For texts and shapes, and for new ones, the inspector SHALL show the three weights below the font, and below them the
 letter spacing in percent of the text size. The arrow keys SHALL change it by 1, with Shift by 10, and a number outside -5 to 50
@@ -832,6 +831,15 @@ drag up.
 #### Scenario: Drag the opacity
 - **WHEN** the user drags the slider to the left, presses Escape, and then drags it again and lets go
 - **THEN** the board shows each opacity on the way, the first drag changes nothing, and the second is one change
+
+### Requirement: Corners of a polygon in the inspector
+While a polygon is selected, the inspector SHALL offer Sharp and Smooth, which set all corners of every selected polygon and leave other
+objects as they are. Neither SHALL be chosen while the corners differ (see "Smooth and sharp corners" in `move-and-resize`).
+
+#### Scenario: Make all corners smooth
+- **WHEN** a polygon with one smooth corner is selected, and the user chooses Smooth in the inspector and then presses Ctrl+Z
+- **THEN** neither button is chosen at first, then all corners are smooth and Smooth is chosen, and then only the one is smooth again
+
 
 
 ### Requirement: Gradients in the inspector

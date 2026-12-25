@@ -189,6 +189,34 @@ test("Room for the other handles: a corner of a polygon is still taken, and the 
   expect(await get(board)).toMatchObject({ corners, gradient: { from: [0.2, 0.15], to: [0.5, 1] } });
 });
 
+test("a polygon with smooth corners is filled to its curve, by the box of its corners, and scaling it with Alt keeps that", { tag: "@regression" }, async ({ board }) => {
+  const corners = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  await open(board, shape({ shape: "polygon", corners, smooth: [0, 1, 2, 3], outline: "none", gradient: linear }));
+  const color = async (x: number, y: number) => board.colorAt(...(await at(board, x, y)), 0);
+  // The curve runs 25 out of the box above and below; past an end there is the colour of that end.
+  await plain(board);
+  expect([await color(400, 285), await color(400, 515)]).toEqual([LIGHT, DARK]);
+  const middle = await light(board, 400, 400);
+
+  await click(board, 350, 400);
+  const { page } = board;
+  await page.keyboard.down("Alt");
+  await page.mouse.move(...(await at(board, 512, 512)));
+  await page.mouse.down();
+  await page.keyboard.down("Control");
+  await page.mouse.move(...(await at(board, 612, 612)), { steps: 3 });
+  await page.mouse.up();
+  await page.keyboard.up("Control");
+  await page.keyboard.up("Alt");
+  const after = (await get(board)) as BoardObject & Record<"w" | "h" | "width", number>;
+  expect(after).toMatchObject({ x: 300, y: 300, gradient: linear, corners, smooth: [0, 1, 2, 3] });
+  expect(after.w).toBeCloseTo(300, 0);
+  expect(after.width).toBeCloseTo((2 * after.w) / 200, 6);
+  await plain(board);
+  expect([await color(450, 275), await color(450, 625)]).toEqual([LIGHT, DARK]);
+  expect(Math.abs((await light(board, 450, 450)) - middle)).toBeLessThan(6);
+});
+
 test("A turned gradient; Drag on a turned shape: the light side turns along", async ({ board }) => {
   await open(board, shape({ gradient: linear, angle: 90 }));
   // What was the top is on the right.

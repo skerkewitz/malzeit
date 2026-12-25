@@ -131,7 +131,6 @@ have an end to show. The angles and the hole of an arc SHALL NOT be part of a st
 - **WHEN** the user copies the style of an arc with flat ends and pastes it onto a line and another arc
 - **THEN** both have flat ends, and the other arc has its own angles
 
-
 ### Requirement: Weight and letter spacing in a style
 A copied style SHALL have the weight and the letter spacing of texts and shapes, also Regular and 0%.
 
@@ -151,6 +150,14 @@ opacity that the selected objects have already SHALL NOT count as something that
 #### Scenario: Leave the opacity out
 - **WHEN** the user copies the style of a red line of 40%, opens the list for a black line, unticks Opacity and presses Enter
 - **THEN** the line is red and still has 100%
+
+### Requirement: Smooth corners are no style
+Copy style and Paste style SHALL leave alone which corners of a polygon are smooth, as they do its corners.
+
+#### Scenario: Paste a style on a curved polygon
+- **WHEN** the user copies the style of a red polygon with smooth corners and pastes it onto a black one with sharp corners
+- **THEN** that one is red and its corners are sharp
+
 
 
 ### Requirement: Gradient in a style

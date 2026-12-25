@@ -398,10 +398,13 @@ test("make the fixtures of this version", async ({ page }) => {
   else await page.keyboard.press("Control+z");
   await page.keyboard.press("v");
   await page.keyboard.press("Escape");
-  // From format 19: a polygon with three corners on the grid.
+  // From format 19: a polygon with three corners on the grid. From format 20 Alt makes the last one smooth; before, it did nothing.
   await page.keyboard.press("r");
   if (await press(page, "Polygon")) {
-    for (const [x, y] of [[320, 560], [400, 560], [360, 600]] as const) await page.mouse.click(x, y);
+    for (const [x, y] of [[320, 560], [400, 560]] as const) await page.mouse.click(x, y);
+    await page.keyboard.down("Alt");
+    await page.mouse.click(360, 600);
+    await page.keyboard.up("Alt");
     await page.keyboard.press("Enter");
   }
   // From format 20: a light green rectangle without an outline. The inspector offers None once there is a fill.

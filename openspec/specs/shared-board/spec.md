@@ -254,6 +254,15 @@ both get their way.
 - **WHEN** Stefan sets the start of an arc while Anna sets its end
 - **THEN** both see the arc with the new start and the new end
 
+### Requirement: Smooth corners in a room
+Which corners of a polygon are smooth SHALL count as part of its corners, so that when two people change them at the same time, one of the
+two changes lands whole.
+
+#### Scenario: Two change the corners of a polygon
+- **WHEN** Anna makes a corner of a polygon smooth and Ben then adds a corner before it
+- **THEN** both see the same polygon, with the corner smooth that Anna chose
+
+
 ### Requirement: Gradients in a room
 The gradient of a shape SHALL be one property beside its first colour: two people who change one of the two each at the same time both get their way, and of two changes of the
 gradient the last one counts as a whole.

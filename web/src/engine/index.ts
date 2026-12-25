@@ -44,6 +44,7 @@ export { channelsOf, colorIn, opacityOf, opaque, withOpacity } from "./color";
 export { definitionOf, keepsRatio } from "./objects";
 export { MAX_SCALE, MIN_SCALE } from "./scale";
 export { inTenths, type PlaceField } from "./place";
+export { smoothness } from "./polygon";
 export { loadFonts } from "./fonts";
 export { FONTS_WAIT, whenFontsReady } from "./fontsReady";
 export { familyOf } from "./text";
