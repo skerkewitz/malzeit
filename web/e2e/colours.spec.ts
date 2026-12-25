@@ -22,6 +22,8 @@ async function shape(board: Board, key: "r" | "o", x1: number, y1: number, x2: n
 
 const at = async (board: Board, id: string) => (await board.objects()).find((o) => o.id === id)! as BoardObject & { color: string; fill?: string };
 const hex = (panel: Locator) => panel.getByRole("textbox", { name: "Hex" });
+/** The button for the line's colour in the quick bar, which opens the palette. */
+const line = (board: Board) => board.quickBar().getByRole("button", { name: "Line colour", exact: true });
 const type = async (field: Locator, value: string | number) => {
   await field.fill(String(value));
   await field.press("Enter");
@@ -49,13 +51,12 @@ const apart = (a: string, b: string) => Math.max(...[1, 3, 5].map((i) => Math.ab
 test.describe("the palette", () => {
   test("One click picks: the panel closes and the rectangle has the note's purple", async ({ board }) => {
     const id = await shape(board, "r", 300, 300, 500, 400);
-    await board.style("More colours").click();
-    const panel = board.colours("More colours");
+    await line(board).click();
+    const panel = board.colours("Line colour");
     await panel.getByRole("button", { name: "Note purple" }).click();
     await expect(panel).toHaveCount(0);
     expect((await at(board, id)).color).toBe("#d0bfff");
-    await expect(board.style("More colours")).toHaveAttribute("aria-pressed", "true");
-    expect(await board.tip(board.style("More colours"))).toBe("More colours Note purple");
+    expect(await board.tip(line(board))).toBe("Line colour Note purple");
   });
 
   test("Any colour for anything: a note's colour for a line, a strong one for a fill", async ({ board }) => {
@@ -92,12 +93,12 @@ test.describe("the palette", () => {
     await expect(board.history("Undo")).toBeDisabled();
   });
 
-  test("the panel lies over the inspector and inside the window, and closes on a press elsewhere", { tag: "@regression" }, async ({ board, page }) => {
+  test("the panel lies inside the window, and closes on a press elsewhere", { tag: "@regression" }, async ({ board, page }) => {
     await shape(board, "r", 300, 300, 500, 400);
-    await board.style("More fills").click();
-    const panel = board.colours("More fills");
+    await board.quickBar().getByRole("button", { name: "Fill", exact: true }).click();
+    const panel = board.colours("Fill");
     const box = (await panel.boundingBox())!;
-    // Six colours to a row, as from the quick bar.
+    // Six colours to a row, and No fill in a row of its own.
     const tops = await panel.getByRole("group").getByRole("button").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
     expect(new Set(tops).size).toBe(3);
     const { width, height } = page.viewportSize()!;
@@ -111,7 +112,7 @@ test.describe("the palette", () => {
 test.describe("the picker", () => {
   test("A colour of one's own: for the rectangle and the next shape", async ({ board }) => {
     const id = await shape(board, "r", 300, 300, 500, 400);
-    await type(hex(await board.picker("More colours")), VIOLET);
+    await type(hex(await board.picker(line(board))), VIOLET);
     await board.press("Escape");
     expect((await at(board, id)).color).toBe(VIOLET);
     expect((await at(board, await shape(board, "o", 550, 300, 650, 400))).color).toBe(VIOLET);
@@ -119,7 +120,7 @@ test.describe("the picker", () => {
 
   test("The fields follow the wheel: its right edge is hue 90", async ({ board }) => {
     await board.press("p");
-    const panel = await board.picker("More colours");
+    const panel = await board.picker(board.moreColours());
     await type(hex(panel), "#ff0000");
     const b = (await panel.getByRole("slider", { name: "Hue and saturation" }).boundingBox())!;
     await board.page.mouse.click(b.x + b.width - 1, b.y + b.height / 2);
@@ -133,7 +134,7 @@ test.describe("the picker", () => {
 
   test("Values from elsewhere: rgb(…) and a short hex value", async ({ board }) => {
     const id = await shape(board, "r", 300, 300, 500, 400);
-    const panel = await board.picker("More colours");
+    const panel = await board.picker(line(board));
     await type(hex(panel), "rgb(112, 72, 232)");
     await expect(hex(panel)).toHaveValue(VIOLET);
     await type(hex(panel), "#7ae");
@@ -144,7 +145,7 @@ test.describe("the picker", () => {
 
   test("No colour: a word leaves the colour as it is", async ({ board }) => {
     const id = await shape(board, "r", 300, 300, 500, 400);
-    const panel = await board.picker("More colours");
+    const panel = await board.picker(line(board));
     await type(hex(panel), "purple");
     await expect(hex(panel)).toHaveValue(BLACK);
     await board.press("Escape");
@@ -154,7 +155,7 @@ test.describe("the picker", () => {
   test("Copy the hex value: also without a secure context", async ({ board, page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await board.press("p");
-    const panel = await board.picker("More colours");
+    const panel = await board.picker(board.moreColours());
     const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
     await type(hex(panel), VIOLET);
     await panel.getByRole("button", { name: "Copy the hex value" }).click();
@@ -168,7 +169,7 @@ test.describe("the picker", () => {
 
   test("The keyboard: Shift and an arrow key go ten steps", async ({ board }) => {
     await board.press("p");
-    const panel = await board.picker("More colours");
+    const panel = await board.picker(board.moreColours());
     await type(hex(panel), VIOLET);
     const brightness = panel.getByRole("slider", { name: "Brightness" });
     await expect(brightness).toHaveAttribute("aria-valuenow", "91");
@@ -181,7 +182,7 @@ test.describe("the picker", () => {
   test("Several colours tried: the board follows, and they are one step", async ({ board }) => {
     const id = await shape(board, "r", 300, 300, 500, 400);
     await board.width(12);
-    const panel = await board.picker("More colours");
+    const panel = await board.picker(line(board));
     await type(hex(panel), "#ff0000");
     const seen = await overWheel(board, panel, () => board.colorAt(300, 330, 0));
     expect(new Set(seen).size).toBe(3);
@@ -194,7 +195,7 @@ test.describe("the picker", () => {
 
   test("Taken back in the picker: Ctrl+Z closes it and leaves nothing to redo", async ({ board }) => {
     const id = await shape(board, "r", 300, 300, 500, 400);
-    const panel = await board.picker("More colours");
+    const panel = await board.picker(line(board));
     await overWheel(board, panel, async () => "");
     await board.press("Control+z");
     await expect(panel).toHaveCount(0);
@@ -206,7 +207,7 @@ test.describe("the picker", () => {
   test("On to another object: the first keeps the colour, the other is selected as it was", async ({ board }) => {
     const second = await shape(board, "r", 300, 450, 500, 550);
     const first = await shape(board, "r", 300, 300, 500, 400);
-    await type(hex(await board.picker("More colours")), VIOLET);
+    await type(hex(await board.picker(line(board))), VIOLET);
     await board.click(300, 500);
     expect((await at(board, first)).color).toBe(VIOLET);
     expect((await at(board, second)).color).toBe(BLACK);
@@ -215,7 +216,7 @@ test.describe("the picker", () => {
 
   test("a key for the board ends the picker first: Delete removes, and undo brings back the new colour", { tag: "@regression" }, async ({ board }) => {
     const id = await shape(board, "r", 300, 300, 500, 400);
-    const panel = await board.picker("More colours");
+    const panel = await board.picker(line(board));
     await panel.getByRole("button", { name: "Copy the hex value" }).focus();
     await overWheel(board, panel, async () => "");
     await board.page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -229,10 +230,10 @@ test.describe("the picker", () => {
 test.describe("opacity", () => {
   test("See-through fill, solid outline: what lies below shows through the fill", async ({ board }) => {
     const id = await shape(board, "r", 300, 300, 500, 400);
-    await board.style("Red").click();
+    await (await board.style("Red")).click();
     await board.width(12);
-    await board.style("Light blue").click();
-    await type((await board.picker("More fills")).getByRole("textbox", { name: "Opacity in percent" }), 50);
+    await (await board.style("Light blue")).click();
+    await type((await board.picker(board.quickBar().getByRole("button", { name: "Fill", exact: true }))).getByRole("textbox", { name: "Opacity in percent" }), 50);
     await board.press("Escape");
     expect(await at(board, id)).toMatchObject({ color: "#e03131", fill: "#d0ebff80" });
     await board.press("Escape");
@@ -244,27 +245,27 @@ test.describe("opacity", () => {
 
   test("The opacity stays: red at 50 percent becomes blue at 50 percent", async ({ board }) => {
     const id = await shape(board, "r", 300, 300, 500, 400);
-    await board.style("Red").click();
-    await type((await board.picker("More colours")).getByRole("textbox", { name: "Opacity in percent" }), 50);
+    await (await board.style("Red")).click();
+    await type((await board.picker(line(board))).getByRole("textbox", { name: "Opacity in percent" }), 50);
     await board.press("Escape");
     expect((await at(board, id)).color).toBe("#e0313180");
-    await board.style("Blue").click();
+    await (await board.style("Blue")).click();
     expect((await at(board, id)).color).toBe("#1971c280");
-    await expect(board.style("Blue")).toHaveAttribute("aria-pressed", "true");
-    expect(await board.tip(board.style("More colours"))).toBe("More colours Blue, 50%");
+    await expect(await board.style("Blue")).toHaveAttribute("aria-pressed", "true");
+    expect(await board.tip(line(board))).toBe("Line colour Blue, 50%");
   });
 
   test("Head and line of an arrow: the same colour where they meet", async ({ board }) => {
     await board.press("a");
     await board.width(24);
-    await board.style("End: Triangle").click();
+    await (await board.style("End: Triangle")).click();
     await board.page.keyboard.down("Control");
     await board.drag([[250, 400], [650, 400]]);
     await board.page.keyboard.up("Control");
     await board.press("v");
     await board.click(350, 400);
-    await board.style("Blue").click();
-    await type((await board.picker("More colours")).getByRole("textbox", { name: "Opacity in percent" }), 50);
+    await (await board.style("Blue")).click();
+    await type((await board.picker(line(board))).getByRole("textbox", { name: "Opacity in percent" }), 50);
     await board.press("Escape");
     await board.press("Escape");
     await board.frame();
@@ -277,25 +278,25 @@ test.describe("opacity", () => {
 
 test("Use a colour again: after a reload it is under Recently used", async ({ board, page }) => {
   await shape(board, "r", 300, 300, 500, 400);
-  await type(hex(await board.picker("More colours")), VIOLET);
+  await type(hex(await board.picker(line(board))), VIOLET);
   await board.press("Escape");
   await board.kept();
   await page.reload();
   await expect(board.toolbar()).toBeVisible();
   const id = await shape(board, "o", 550, 300, 650, 400);
-  await board.style("More fills").click();
-  await board.colours("More fills").getByRole("group", { name: "Recently used" }).getByRole("button", { name: VIOLET }).click();
+  await (await board.open("Fill")).getByRole("group", { name: "Recently used" }).getByRole("button", { name: VIOLET }).click();
   expect((await at(board, id)).fill).toBe(VIOLET);
 });
 
 test("A dark note: its text turns white, and dark again on yellow", async ({ board }) => {
+  const more = board.quickBar().getByRole("button", { name: "More colours", exact: true });
   await board.press("n");
   await board.click(400, 400);
   await board.noteField().fill("MMMM");
   await board.press("Escape");
   await board.press("v");
   await board.click(330, 330);
-  await type(hex(await board.picker("More colours")), "#5f3dc4");
+  await type(hex(await board.picker(more)), "#5f3dc4");
   await board.press("Escape");
   await board.press("Escape");
   await board.frame();
@@ -312,12 +313,11 @@ test("A dark note: its text turns white, and dark again on yellow", async ({ boa
   };
   expect(await extremes()).toEqual({ white: true, dark: false });
   await board.click(330, 330);
-  await board.style("Yellow").click();
+  await (await board.style("Yellow")).click();
   await board.frame();
   expect(await extremes()).toEqual({ white: false, dark: true });
   // The field shows it white while it is written, too.
-  await board.style("More colours").click();
-  await board.colours("More colours").getByRole("group", { name: "Recently used" }).getByRole("button").click();
+  await (await board.open("Paper")).getByRole("group", { name: "Recently used" }).getByRole("button").click();
   await board.page.mouse.dblclick(400, 400);
   await expect(board.noteField()).toHaveCSS("color", "rgb(255, 255, 255)");
 });
@@ -326,7 +326,7 @@ test("the open note follows the picker's wheel and stays open", { tag: "@regress
   await board.press("n");
   await board.click(400, 400);
   await board.page.keyboard.type("API");
-  const panel = await board.picker("More colours");
+  const panel = await board.open("Paper");
   const seen = await overWheel(board, panel, () => board.colorAt(330, 330, 0));
   expect(new Set(seen).size).toBe(3);
   await expect(board.noteField()).toBeFocused();
@@ -345,7 +345,7 @@ test("A grid in a colour of its own: colour and opacity from the picker, as one 
   await board.inspector().getByRole("button", { name: "Add grid" }).click();
   const grids = async () => ((await board.objects())[0] as BoardObject & { grids: { color: string; opacity: number }[] }).grids;
   expect((await grids())[0]).toMatchObject({ color: "#e03131", opacity: 0.1 });
-  const panel = await board.picker("More grid colours");
+  const panel = await board.picker(board.inspector().getByRole("button", { name: "More grid colours", exact: true }));
   await expect(panel.getByRole("textbox", { name: "Opacity in percent" })).toHaveValue("10");
   await type(hex(panel), VIOLET);
   await type(panel.getByRole("textbox", { name: "Opacity in percent" }), 40);
@@ -407,15 +407,15 @@ test("A see-through arrow as PNG: one colour in line and head", async ({ board }
 
 test("the controls show the colour that is being picked, and Ctrl+Z puts the old one back", { tag: "@regression" }, async ({ board }) => {
   const id = await shape(board, "r", 300, 300, 500, 400);
-  await board.style("More colours").click();
-  const panel = board.colours("More colours");
+  await line(board).click();
+  const panel = board.colours("Line colour");
   await panel.getByRole("button", { name: "Custom…" }).click();
   const hex = panel.getByRole("textbox", { name: "Hex" });
   await hex.fill("#7048e8");
   const ring = board.quickBar().getByRole("button", { name: "Line colour", exact: true });
   const drawn = async () => (await ring.innerHTML()).includes("#7048e8") || (await ring.innerHTML()).includes("rgb(112, 72, 232)");
   await expect.poll(drawn).toBe(true);
-  await expect(board.style("Black")).toHaveAttribute("aria-pressed", "false");
+  await expect(board.inspectorRow("Outline")).toHaveAttribute("aria-label", "Outline: #7048e8");
   expect((await at(board, id)).color).toBe("#1e1e1e");
   await hex.blur();
   await board.press("Control+z");

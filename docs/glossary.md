@@ -13,7 +13,7 @@ The pictures are screenshots labelled in malzeit. `web/e2e/glossary-pictures.spe
 
 With a shape selected:
 
-![The page with a selected shape. Labels name the main menu, the tool selection lock, the toolbar, the inspector and one of its sections, the quick bar, the selection border, a connect dot, a handle, the bottom bar, the hierarchy panel's button and the overview map.](pictures/page.png)
+![The page with a selected shape. Labels name the main menu, the tool selection lock, the toolbar, the inspector and one of its rows, the quick bar, the selection border, a connect dot, a handle, the bottom bar, the hierarchy panel's button and the overview map.](pictures/page.png)
 
 While an arrow is drawn, just after a file could not be opened:
 
@@ -48,12 +48,14 @@ More parts of the page:
 | grip | The dotted area by which a quick bar, a popover or the floating hierarchy panel is moved. Not a handle, which belongs to an object | |
 | source editor | The window in which the Mermaid text of a diagram is written | |
 | mind map editor | Editing a mind map's nodes directly on the board. It has no window | |
-| inspector section | A part of the inspector with a heading, such as Fill, Text or Align. Not a group, which is several objects | `inspectorGroups.svelte.ts` holds those for style |
-| position fields | X and Y at the top of the inspector: the top left corner of the selection, relative to the frame it is in or from the board's origin | `PlaceFields.svelte` |
+| inspector row | One line of the inspector with a property of the selection and its present value, such as Fill or Stroke. A click opens its inspector popup | `InspectorRow.svelte`, `inspectorRows.ts` |
+| inspector popup | The panel at the left of the inspector with the choices of one inspector row. Not a popover, which belongs to an object and can be pinned | `InspectorPopup.svelte` |
+| colour popup | The inspector popup of every colour: a few colours, those used last, all colours and the wheel. Not the palette, which is the board's colours | `ColorPopup.svelte` |
+| position fields | X and Y in the inspector popup of the first row, Position and size: the top left corner of the selection, relative to the frame it is in or from the board's origin | `PlaceFields.svelte` |
 | size fields | W and H below them: the width and height of the selection | `PlaceFields.svelte` |
 | angle | The field below them for a single image, shape or text: how far it is turned clockwise, in degrees | `angle`, `PlaceFields.svelte` |
 | proportions lock | The button beside the size fields that keeps the ratio of width and height. Its tooltip says "Keep proportions". Not the lock that protects objects, nor the tool selection lock | `keepRatio` |
-| opacity | The row below them: how much shows of an object or a group as a whole, in percent. A colour has an opacity of its own, set in its picker | `opacity`, `groupOpacity`, `OpacityControl.svelte` |
+| opacity | The slider and field below them: how much shows of an object or a group as a whole, in percent. A colour has an opacity of its own, set in its picker | `opacity`, `groupOpacity`, `OpacityControl.svelte` |
 | viewing page | What phones and tablets show: the board, to look at only | |
 | keyboard shortcuts | The dialog with all keys and what they do, which `?` opens. Not the key hints, which are the keys of the present action | `ShortcutsDialog.svelte`, with the table in `keys.ts` of the engine |
 | user guide | The pages on the web that explain how to work with malzeit, opened with User guide in the main menu. "The guide" for short. Not the keyboard shortcuts, nor the help What shapes mean | `guide/` |
@@ -188,6 +190,7 @@ an object's proportions, cannot stand in quotes in the first column.
 | "Keep the tool" | Reads as an order, and objects are locked too | tool selection lock |
 | "selection's frame", "frame of the selection", "frame around the selection" | A frame is an object | selection border |
 | "dots around the", "dots around a", "Dots around the" | No short name, and easily mixed up with connection points | connect dot |
-| "groups of the inspector", "Groups in the inspector", "inspector's groups", "collapsed group" | A group is several objects | inspector section |
+| "groups of the inspector", "Groups in the inspector", "inspector's groups", "collapsed group" | A group is several objects | inspector row |
+| "inspector section", "sections of the inspector", "inspector's sections", "collapsed section" | The inspector has rows now, and nothing to collapse | inspector row |
 | "active tool's row", "tool's row", "pen's row", "connector's row", "row of diagram types" | No short name, and "row" is also the people's | tool option bar |
 | "line with the keys", "line of keys", "line with keys" | "Line" is an object | hint bar |

@@ -37,11 +37,11 @@ async function open(board: Board, objects: Props[]): Promise<(...at: [number, nu
   return (x, y) => [x - view.x, y - view.y];
 }
 
-const field = (board: Board) => board.inspector().getByRole("spinbutton", { name: "Opacity in percent" });
-const slider = (board: Board) => board.inspector().getByRole("slider", { name: "Opacity", exact: true });
+const field = (board: Board) => board.setting("spinbutton", "Opacity in percent");
+const slider = (board: Board) => board.setting("slider", "Opacity");
 async function setOpacity(board: Board, percent: number): Promise<void> {
-  await field(board).fill(String(percent));
-  await field(board).press("Enter");
+  await (await field(board)).fill(String(percent));
+  await (await field(board)).press("Enter");
 }
 const find = async (board: Board, id: string) => (await board.objects()).find((o) => o.id === id)!;
 const opacities = async (board: Board) => Object.fromEntries((await board.objects()).map((o) => [o.id, [o.opacity ?? 1, Object.values((o.groupOpacity as Record<string, number> | undefined) ?? {})[0] ?? 1]]));
@@ -85,7 +85,7 @@ test("The opacity of a colour stays: it multiplies with the object's", async ({ 
 test("Fade a group as one picture; Fade a group in the inspector: the button does not show the panel, and undo brings it back", async ({ board, page }) => {
   const at = await open(board, panel());
   await board.click(...at(...ON_PANEL));
-  await expect(field(board)).toHaveValue("100");
+  await expect(await field(board)).toHaveValue("100");
   await setOpacity(board, 40);
   expect(await opacities(board)).toEqual({ panel: [1, 0.4], button: [1, 0.4] });
   await expectSeen(page, [at(...ON_PANEL), at(...ON_BUTTON)], [over("#000000", 0.4), over(WHITE, 0.4)]);
@@ -117,7 +117,7 @@ test("Find an invisible object: a click selects it, its border shows, and the er
   const at = await open(board, [area("a", 300, 200, 300, 200)]);
   await board.click(...at(450, 300));
   await setOpacity(board, 0);
-  await board.press("Escape");
+  await board.deselect();
   expect(await board.selection()).toEqual([]);
   await expectSeen(page, [at(450, 280)], [BOARD]);
   expect(await board.selectionBox()).toBeNull();
@@ -148,10 +148,10 @@ test("Duplicate a faded group: the copy keeps its opacity when the original gets
 test("Fade an object inside a group: it has its own, and the group keeps its", async ({ board, page }) => {
   const at = await open(board, panel(0.4));
   await board.click(...at(...ON_PANEL));
-  await expect(field(board)).toHaveValue("40");
+  await expect(await field(board)).toHaveValue("40");
   await page.mouse.dblclick(...at(...ON_PANEL));
   await expect.poll(() => board.selection()).toEqual(["panel"]);
-  await expect(field(board)).toHaveValue("100");
+  await expect(await field(board)).toHaveValue("100");
   await setOpacity(board, 50);
   expect(await opacities(board)).toEqual({ panel: [0.5, 0.4], button: [1, 0.4] });
   await expectSeen(page, [at(550, 370)], [over("#000000", 0.2)]);
@@ -160,9 +160,9 @@ test("Fade an object inside a group: it has its own, and the group keeps its", a
 test("Several opacities: the field says Mixed, and a number is for each", async ({ board }) => {
   await open(board, [area("a", 200, 200, 100, 100), area("b", 400, 200, 100, 100, { opacity: 0.4 })]);
   await board.press("Control+a");
-  await expect(field(board)).toHaveValue("");
-  await expect(field(board)).toHaveAttribute("placeholder", "Mixed");
-  await expect(slider(board)).toHaveAttribute("aria-valuetext", "Mixed");
+  await expect(await field(board)).toHaveValue("");
+  await expect(await field(board)).toHaveAttribute("placeholder", "Mixed");
+  await expect(await slider(board)).toHaveAttribute("aria-valuetext", "Mixed");
   await setOpacity(board, 70);
   expect(await opacities(board)).toEqual({ a: [0.7, 1], b: [0.7, 1] });
 });
@@ -170,7 +170,7 @@ test("Several opacities: the field says Mixed, and a number is for each", async 
 test("Drag the opacity: the board shows it on the way, Escape gives it up, and letting go is one change", async ({ board, page }) => {
   const at = await open(board, [area("a", 300, 200, 300, 200)]);
   await board.click(...at(450, 300));
-  const track = (await slider(board).boundingBox())!;
+  const track = (await (await slider(board)).boundingBox())!;
   const on = (share: number): [number, number] => [track.x + 6 + share * (track.width - 12), track.y + track.height / 2];
   const pull = async () => {
     await page.mouse.move(...on(0.9));
@@ -197,7 +197,7 @@ test("Drag the opacity: the board shows it on the way, Escape gives it up, and l
 test("The arrow keys on the slider go 1% at a time, with Shift 10%, a burst of them as one change", { tag: "@regression" }, async ({ board, page }) => {
   const at = await open(board, [area("a", 300, 200, 300, 200)]);
   await board.click(...at(450, 300));
-  await slider(board).focus();
+  await (await slider(board)).focus();
   for (const key of ["Shift+ArrowLeft", "Shift+ArrowLeft", "ArrowLeft"]) await page.keyboard.press(key);
   await expect.poll(async () => (await find(board, "a")).opacity).toBe(0.79);
   // One that is still waiting when others are selected goes to what it was for.
@@ -212,15 +212,15 @@ test("The arrow keys on the slider go 1% at a time, with Shift 10%, a burst of t
 test("No opacity for a frame: its row is missing, and with a shape beside it is the shape's", async ({ board }) => {
   await open(board, [{ id: "f", type: "frame", x: 200, y: 200, w: 200, h: 200, name: "Login" }, area("a", 500, 200, 100, 100, { opacity: 0.4 })]);
   await board.press("Control+a");
-  await expect(field(board)).toHaveValue("40");
+  await expect(await field(board)).toHaveValue("40");
   await setOpacity(board, 60);
   expect(await opacities(board)).toEqual({ f: [1, 1], a: [0.6, 1] });
   await board.press("Escape");
   const view = await board.view();
   await board.click(200 - view.x, 300 - view.y);
   expect(await board.selection()).toEqual(["f"]);
-  await expect(board.placeField("X")).toBeVisible();
-  await expect(field(board)).toHaveCount(0);
+  await expect(await board.placeField("X")).toBeVisible();
+  await expect(await field(board)).toHaveCount(0);
 });
 
 test("The opacity goes along: from a faded group onto an image", async ({ board }) => {

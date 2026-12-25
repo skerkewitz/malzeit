@@ -57,13 +57,13 @@ test("Click the pen's tool option bar: red is picked and nothing is drawn", asyn
   await board.frame();
   expect(await board.objects()).toEqual([]);
   expect(await board.tool()).toBe("Pen");
-  await expect(board.style("Red")).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.style("Red")).toHaveAttribute("aria-pressed", "true");
 });
 
 test("A colour from the pen's tool option bar: blue shows in the row and the inspector, and the stroke is blue", async ({ board }) => {
   await board.toolRow("Pen choices").getByRole("button", { name: "Blue", exact: true }).click();
   await expect(board.toolRow("Pen choices").getByRole("button", { name: "Blue", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(board.style("Blue")).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.style("Blue")).toHaveAttribute("aria-pressed", "true");
   await board.drag([[200, 400], [500, 400]]);
   expect((await board.objects())[0]).toMatchObject({ type: "stroke", color: "#1971c2" });
 });
@@ -74,13 +74,13 @@ test("A width from the pen's tool option bar: a stroke 1.5 wide, and 1.5 in the 
   await field.fill("1.5");
   await field.press("Enter");
   await board.press("Escape");
-  await expect(board.widthField()).toHaveValue("1.5");
+  await expect(await board.widthField()).toHaveValue("1.5");
   await board.drag([[200, 400], [500, 400]]);
   expect((await board.objects())[0]).toMatchObject({ type: "stroke", width: 1.5 });
 });
 
 test("a pick in the inspector shows in the pen's tool option bar", { tag: "@regression" }, async ({ board }) => {
-  await board.style("Green").click();
+  await (await board.style("Green")).click();
   await board.width(6);
   await expect(board.toolRow("Pen choices").getByRole("button", { name: "Green", exact: true })).toHaveAttribute("aria-pressed", "true");
   expect(await board.tip(board.toolRow("Pen choices").getByRole("button", { name: "Width", exact: true }))).toBe("Width 6");
@@ -89,7 +89,7 @@ test("a pick in the inspector shows in the pen's tool option bar", { tag: "@regr
 test("An elbow from the tool option bar: the connector is an elbow and the inspector shows Elbow", async ({ board }) => {
   await board.press("a");
   await board.toolRow("Connector choices").getByRole("button", { name: "Elbow", exact: true }).click();
-  await expect(board.style("Elbow")).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.style("Elbow")).toHaveAttribute("aria-pressed", "true");
   await board.drag([[200, 300], [500, 500]]);
   expect((await board.objects())[0]).toMatchObject({ type: "connector", route: "elbow" });
 });

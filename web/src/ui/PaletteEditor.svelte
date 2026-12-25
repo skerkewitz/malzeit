@@ -4,6 +4,7 @@
   import { MAX_COLOR_NAME, paletteRows, withBuiltIns, withoutPaletteColor, withPaletteColor } from "../engine";
   import { boardPalette, changePalette } from "./boardPalette.svelte";
   import Button from "./Button.svelte";
+  import { leave as leaveField } from "./typedField";
 
   let typing: { color: string; text: string } | null = null;
   let rows = $derived(paletteRows(boardPalette()));
@@ -28,6 +29,11 @@
     if (!(e.target instanceof HTMLInputElement)) return;
     e.stopPropagation();
     if (e.key === "Enter") e.target.blur();
+    // Only the inspector's popup lets it come this far.
+    else if (e.key === "Escape") {
+      e.preventDefault();
+      leaveField(e.target);
+    }
   }
 
   $effect(() => rename);

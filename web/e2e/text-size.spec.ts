@@ -4,14 +4,14 @@ import { expect, test, type Board } from "./fixtures";
 
 type Page = Board["page"];
 
-const group = (board: Board) => board.inspector().getByRole("group", { name: "Text size" });
-const field = (board: Board, place = board.inspector()) => place.getByRole("spinbutton", { name: "Exact text size" });
-const pressed = (board: Board) => group(board).locator('[aria-pressed="true"]');
+const group = (board: Board) => board.setting("group", "Text size");
+const field = (board: Board) => board.setting("spinbutton", "Exact text size");
+const pressed = async (board: Board) => (await group(board)).locator('[aria-pressed="true"]');
 
 /** Types `size` into the field of the inspector and takes it with Enter. */
 async function type(board: Board, size: number | string): Promise<void> {
-  await field(board).fill(String(size));
-  await field(board).press("Enter");
+  await (await field(board)).fill(String(size));
+  await (await field(board)).press("Enter");
 }
 
 /** Writes "API" at (x, y) with the text tool and selects it with Select; its id. */
@@ -45,8 +45,8 @@ const object = async (board: Board, id: string) => (await board.objects()).find(
 
 test("A heading: 96 for the text tool, and the next text is as large", async ({ board, page }) => {
   await board.press("t");
-  await board.style("Text size 96").click();
-  await expect(field(board)).toHaveValue("96");
+  await (await board.style("Text size 96")).click();
+  await expect(await field(board)).toHaveValue("96");
   await board.click(300, 300);
   await page.keyboard.type("Plan");
   await board.press("Escape");
@@ -60,19 +60,19 @@ test("Type a text size: 48 with no size pressed, then the limits, and nothing fo
   const id = await text(board, page);
   await type(board, 48);
   expect(await object(board, id)).toMatchObject({ size: 48 });
-  await expect(pressed(board)).toHaveCount(0);
+  await expect(await pressed(board)).toHaveCount(0);
   await type(board, 1000);
   expect(await object(board, id)).toMatchObject({ size: 400 });
-  await expect(field(board)).toHaveValue("400");
+  await expect(await field(board)).toHaveValue("400");
   // Again, when the size does not change.
   await type(board, 500);
-  await expect(field(board)).toHaveValue("400");
+  await expect(await field(board)).toHaveValue("400");
   await type(board, 1);
   expect(await object(board, id)).toMatchObject({ size: 4 });
   await type(board, "");
-  await expect(field(board)).toHaveValue("4");
+  await expect(await field(board)).toHaveValue("4");
   await type(board, 64);
-  await expect(board.style("Text size 64")).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.style("Text size 64")).toHaveAttribute("aria-pressed", "true");
   // Each was one change.
   await board.press("Control+z");
   expect(await object(board, id)).toMatchObject({ size: 4 });
@@ -84,8 +84,8 @@ test("A size from the handles: the field shows it in tenths, and no size is pres
   await board.drag([[x2 - 4, y2 - 4], [x2 + 27, y2 + 15]]);
   const { size } = await object(board, id);
   expect(size).toBeGreaterThan(24);
-  await expect(field(board)).toHaveValue(String(Math.round((size as number) * 10) / 10));
-  await expect(pressed(board)).toHaveCount(0);
+  await expect(await field(board)).toHaveValue(String(Math.round((size as number) * 10) / 10));
+  await expect(await pressed(board)).toHaveCount(0);
 });
 
 test("Texts of different sizes: a text, a rectangle and an arrow show no size, and 40 goes to all three", async ({ board, page }) => {
@@ -95,11 +95,11 @@ test("Texts of different sizes: a text, a rectangle and an arrow show no size, a
   await board.drag([[200, 550], [500, 550]]);
   await board.press("v");
   await board.press("Control+a");
-  await expect(field(board)).toHaveValue("");
-  await expect(pressed(board)).toHaveCount(0);
+  await expect(await field(board)).toHaveValue("");
+  await expect(await pressed(board)).toHaveCount(0);
   await type(board, 40);
   expect((await board.objects()).map((o) => o.size ?? o.textSize)).toEqual([40, 40, 40]);
-  await expect(field(board)).toHaveValue("40");
+  await expect(await field(board)).toHaveValue("40");
 });
 
 test("Text size in the quick bar: 16, then a typed 50, and the control open until Escape", async ({ board, page }) => {
@@ -110,8 +110,8 @@ test("Text size in the quick bar: 16, then a typed 50, and the control open unti
   const popup = page.getByRole("dialog", { name: "Size of the text" });
   await popup.getByRole("button", { name: "Text size 16" }).click();
   expect(await object(board, id)).toMatchObject({ size: 16 });
-  await field(board, popup).fill("50");
-  await field(board, popup).press("Enter");
+  await popup.getByRole("spinbutton", { name: "Exact text size" }).fill("50");
+  await popup.getByRole("spinbutton", { name: "Exact text size" }).press("Enter");
   expect(await object(board, id)).toMatchObject({ size: 50 });
   await expect(button).toHaveText("50");
   await board.press("Escape");
@@ -122,7 +122,7 @@ test("Text size in the quick bar: 16, then a typed 50, and the control open unti
 test("a size typed and left by a click on the board goes to the text it was typed for", { tag: "@regression" }, async ({ board, page }) => {
   const other = await text(board, page, 400, 550);
   const id = await text(board, page);
-  await field(board).fill("50");
+  await (await field(board)).fill("50");
   await board.click(410, 562);
   expect(await object(board, id)).toMatchObject({ size: 50 });
   expect(await object(board, other)).toMatchObject({ size: 24 });
@@ -131,7 +131,7 @@ test("a size typed and left by a click on the board goes to the text it was type
 test("a size typed in the quick bar and left by a click on the board is taken", { tag: "@regression" }, async ({ board, page }) => {
   const id = await text(board, page);
   await board.quickBar().getByRole("button", { name: "Text size", exact: true }).click();
-  await field(board, board.quickBar()).fill("50");
+  await board.quickBar().getByRole("spinbutton", { name: "Exact text size" }).fill("50");
   await board.click(200, 600);
   expect(await object(board, id)).toMatchObject({ size: 50 });
 });
@@ -139,16 +139,18 @@ test("a size typed in the quick bar and left by a click on the board is taken", 
 test("the exact text size shows five characters beside the five sizes, in the inspector and in the quick bar", { tag: "@regression" }, async ({ board, page }) => {
   await text(board, page);
   await board.quickBar().getByRole("button", { name: "Text size", exact: true }).click();
-  for (const place of [board.inspector(), board.quickBar()]) {
-    const input = field(board, place);
+  const bar = board.page.getByRole("dialog", { name: "Size of the text" });
+  for (const open of [async () => bar, () => board.open("Font")]) {
+    const place = await open();
+    const input = place.getByRole("spinbutton", { name: "Exact text size" });
     await input.fill("399.9");
     await input.press("Enter");
     await expect(input).toHaveValue("399.9");
     const { text: wide, room } = await input.evaluate((e) => ({ text: e.scrollWidth, room: e.clientWidth }));
     expect(wide).toBeLessThanOrEqual(room);
-    // The field covers none of the five sizes.
-    const last = (await place.getByRole("button", { name: "Text size 96" }).boundingBox())!;
-    expect(last.x + last.width).toBeLessThanOrEqual((await input.boundingBox())!.x);
+    // The field covers none of the five sizes: it is after them, and in the inspector above them.
+    const [first, last, box] = [(await place.getByRole("button", { name: "Text size 16" }).boundingBox())!, (await place.getByRole("button", { name: "Text size 96" }).boundingBox())!, (await input.boundingBox())!];
+    expect(last.x + last.width <= box.x || box.y + box.height <= first.y).toBe(true);
   }
 });
 

@@ -6,6 +6,7 @@
   import Button from "./Button.svelte";
   import Icon from "./Icon.svelte";
   import { colorName, inPalette } from "./styleLists";
+  import { leave } from "./typedField";
 
   /** The colour without its opacity. */
   let { color }: { color: string } = $props();
@@ -21,7 +22,13 @@
 
   function onKey(e: KeyboardEvent): void {
     e.stopPropagation();
-    if (e.key === "Enter" && e.target instanceof HTMLInputElement) add();
+    if (!(e.target instanceof HTMLInputElement)) return;
+    if (e.key === "Enter") add();
+    // Only the inspector's popup lets it come this far.
+    else if (e.key === "Escape") {
+      e.preventDefault();
+      leave(e.target);
+    }
   }
 </script>
 

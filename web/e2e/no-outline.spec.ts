@@ -26,9 +26,10 @@ async function at(board: Board, x: number, y: number): Promise<[number, number]>
 
 const click = async (board: Board, x: number, y: number) => board.click(...(await at(board, x, y)));
 const get = async (board: Board, id = "s") => (await board.objects()).find((o) => o.id === id) as BoardObject | undefined;
-const styles = (board: Board) => board.inspector().getByRole("group", { name: "Outline style", exact: true });
+const styles = (board: Board) => board.setting("group", "Outline style");
 const none = (board: Board) => board.style("No outline");
-const colour = (board: Board) => board.inspector().getByRole("group", { name: "Outline colour", exact: true });
+/** Brings the outline back in the colour it had. */
+const back = async (board: Board) => (await board.style("Plain outline")).click();
 
 /** Whether the board shows red just outside the left edge of the shape, where half of a wide outline lies; the
  * selection border is blue. */
@@ -39,7 +40,7 @@ async function lined(board: Board): Promise<boolean> {
 
 /** Puts the selection and the pointer away. */
 async function away(board: Board): Promise<void> {
-  await board.press("Escape");
+  await board.deselect();
   await board.page.mouse.move(950, 700);
   await board.frame();
 }
@@ -47,7 +48,7 @@ async function away(board: Board): Promise<void> {
 test("A coloured area without an outline; The outline comes back: the text keeps its red, and so does the line", async ({ board }) => {
   await open(board, shape({ fill: BLUE, text: "Rack", textSize: 96, width: 6 }));
   await click(board, 320, 320);
-  await none(board).click();
+  await (await none(board)).click();
   expect(await get(board)).toEqual(shape({ fill: BLUE, text: "Rack", textSize: 96, width: 6, outline: "none" }));
   await away(board);
   expect(await board.colorAt(...(await at(board, 301, 320)), 0)).toBe(BLUE);
@@ -59,9 +60,9 @@ test("A coloured area without an outline; The outline comes back: the text keeps
   expect(colours).toContain(RED);
 
   await click(board, 320, 320);
-  await board.style("Solid").click();
+  await back(board);
   expect(await get(board)).toEqual(shape({ fill: BLUE, text: "Rack", textSize: 96, width: 6 }));
-  await expect(board.widthField()).toHaveValue("6");
+  await expect(await board.widthField()).toHaveValue("6");
   await away(board);
   expect(await board.colorAt(...(await at(board, 300, 320)), 0)).toBe(RED);
 });
@@ -69,30 +70,34 @@ test("A coloured area without an outline; The outline comes back: the text keeps
 test("Nothing else to be seen; The fill goes: None is offered with a fill, and without it the outline is back until the next one", async ({ board }) => {
   await open(board, shape());
   await click(board, 300, 350);
-  await expect(styles(board).getByRole("button")).toHaveCount(3);
-  await expect(none(board)).toHaveCount(0);
-  await board.style("Light blue").click();
-  await none(board).click();
-  expect(await lined(board)).toBe(false);
-  await board.style("No fill").click();
+  await expect((await styles(board)).getByRole("button")).toHaveCount(3);
+  await expect(await none(board)).toHaveAttribute("aria-disabled", "true");
+  expect(await board.tip(await none(board))).toContain("Nothing of the shape would be left to see");
+  await (await none(board)).click({ force: true });
   expect(await lined(board)).toBe(true);
-  await expect(none(board)).toHaveCount(0);
-  await expect(board.style("Solid")).toHaveAttribute("aria-pressed", "true");
-  await expect(board.widthField()).toHaveValue("12");
-  await board.style("Light green").click();
+  await (await board.style("Light blue")).click();
+  await (await none(board)).click();
   expect(await lined(board)).toBe(false);
-  await expect(none(board)).toHaveAttribute("aria-pressed", "true");
+  await (await board.style("No fill")).click();
+  expect(await lined(board)).toBe(true);
+  await expect(await none(board)).toHaveAttribute("aria-disabled", "true");
+  await expect(await board.style("Solid")).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.widthField()).toHaveValue("12");
+  await (await board.style("Light green")).click();
+  expect(await lined(board)).toBe(false);
+  await expect(await none(board)).toHaveAttribute("aria-pressed", "true");
 });
 
 test("Several shapes with None; One of several has an outline: the empty one keeps its line, whose colour and width show", async ({ board }) => {
   await open(board, shape({ fill: BLUE, width: 3, color: BLACK }), shape({ id: "empty", x: 700, w: 100, width: 6 }));
   await board.press("Control+a");
-  await none(board).click();
+  await (await none(board)).click();
   expect(await get(board)).toMatchObject({ outline: "none" });
   expect(await get(board, "empty")).not.toHaveProperty("outline");
-  await expect(board.widthField()).toHaveValue("6");
-  await expect(colour(board).getByRole("button", { name: "Red", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(styles(board).locator("[aria-pressed=true]")).toHaveCount(0);
+  await expect(await board.widthField()).toHaveValue("6");
+  await expect(await board.style("Solid")).toHaveAttribute("aria-pressed", "true");
+  await expect(board.inspectorRow("Outline")).toHaveAttribute("aria-label", `Outline: None, ${RED}`);
+  await expect((await board.setting("group", "Outline or none")).locator("[aria-pressed=true]")).toHaveCount(0);
 });
 
 test("The rows go and come back; A shape without an outline: no colour and width in the inspector and the quick bar", async ({ board }) => {
@@ -101,34 +106,33 @@ test("The rows go and come back; A shape without an outline: no colour and width
   const bar = board.quickBar();
   await expect(bar.getByRole("button", { name: "Line colour", exact: true })).toBeVisible();
   await expect(bar.getByRole("button", { name: "Width", exact: true })).toBeVisible();
-  await none(board).click();
-  await expect(colour(board)).toHaveCount(0);
-  await expect(board.widthField()).toHaveCount(0);
-  await expect(styles(board)).toBeVisible();
+  await (await none(board)).click();
+  await expect(board.inspectorRow("Outline")).toHaveAttribute("aria-label", "Outline: None");
+  await expect(board.inspectorRow("Stroke")).toHaveCount(0);
   for (const name of ["Shape", "Fill", "Corners"]) await expect(bar.getByRole("button", { name, exact: true })).toBeVisible();
   for (const name of ["Line colour", "Width"]) await expect(bar.getByRole("button", { name, exact: true })).toHaveCount(0);
-  await board.style("Dashed").click();
-  await expect(colour(board)).toBeVisible();
-  await expect(board.widthField()).toHaveValue("12");
+  await (await board.style("Red")).click();
+  await expect(board.inspectorRow("Stroke")).toHaveAttribute("aria-label", "Stroke: 12, solid");
+  await expect(await board.widthField()).toHaveValue("12");
   await expect(bar.getByRole("button", { name: "Width", exact: true })).toBeVisible();
 });
 
 test("The next bar of a meter; A new shape without a fill: None goes to the next filled shape, and an empty one has a line", async ({ board }) => {
   await board.press("r");
-  await board.style("Light green").click();
+  await (await board.style("Light green")).click();
   await board.drag([[300, 300], [400, 500]]);
   await board.press("v");
   await board.click(350, 400);
-  await none(board).click();
+  await (await none(board)).click();
   await board.press("r");
-  await expect(none(board)).toHaveAttribute("aria-pressed", "true");
+  await expect(await none(board)).toHaveAttribute("aria-pressed", "true");
   await board.drag([[500, 300], [600, 500]]);
   expect((await board.objects()).at(-1)).toMatchObject({ fill: GREEN, outline: "none" });
 
   await board.press("Escape");
   await board.press("r");
-  await board.style("No fill").click();
-  await expect(board.style("Solid")).toHaveAttribute("aria-pressed", "true");
+  await (await board.style("No fill")).click();
+  await expect(await board.style("Solid")).toHaveAttribute("aria-pressed", "true");
   await board.drag([[700, 300], [800, 500]]);
   await board.press("Escape");
   await board.press("v");
@@ -170,7 +174,7 @@ test("A shape that is only a text: the eraser removes it at its text and not bes
 test("An arrow to a filled area: its tip goes up to the edge of the fill", async ({ board }) => {
   await open(board, shape({ fill: BLUE }), arrow({ end: { id: "s", fx: 0.5, fy: 0.5 } }));
   await click(board, 450, 450);
-  await none(board).click();
+  await (await none(board)).click();
   await away(board);
   // The tip is painted up to the edge at 300, on the row of the line.
   expect(await board.colorAt(...(await at(board, 298, 400)), 0)).toBe(BLACK);
@@ -205,14 +209,14 @@ test("None goes along with the fill; None pasted onto an arrow: the arrow stays 
 test("A shape without an outline in a file: it comes back, with the colour and width it had", async ({ board }) => {
   await open(board, shape({ fill: BLUE }));
   await click(board, 450, 400);
-  await none(board).click();
+  await (await none(board)).click();
   const { data } = await save(board);
   expect(data).toMatchObject({ malzeit: 20, objects: [filled()] });
   await openFile(board, "again.malzeit", JSON.stringify(data));
   expect(await get(board)).toEqual(filled());
   await board.press("v");
   await click(board, 450, 400);
-  await board.style("Solid").click();
+  await back(board);
   expect(await get(board)).toEqual(shape({ fill: BLUE }));
 });
 
@@ -285,10 +289,10 @@ test("A stroke of none: a flowchart's box becomes a shape without an outline, wi
 test("A line around the shape tool's draft: a shape without a fill shows while it is drawn @regression", async ({ board }) => {
   await open(board, filled());
   await click(board, 450, 400);
-  await none(board).click();
+  await (await none(board)).click();
   await board.press("Escape");
   await board.press("r");
-  await board.style("No fill").click();
+  await (await board.style("No fill")).click();
   const [from, to] = [await at(board, 700, 300), await at(board, 850, 500)];
   await board.page.mouse.move(...from);
   await board.page.mouse.down();

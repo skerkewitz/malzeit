@@ -165,14 +165,14 @@ test("Text in a drop: it is inside the outline and touches no side", async ({ bo
 
 test("Make all corners smooth: neither is chosen for a mix, and one undo brings the mix back", async ({ board }) => {
   await open(board, polygon(SQUARE, [2]));
-  const button = (name: string) => board.inspector().getByRole("group", { name: "Corners of the polygon" }).getByRole("button", { name: `All corners ${name}`, exact: true });
-  for (const name of ["sharp", "smooth"]) await expect(button(name)).toHaveAttribute("aria-pressed", "false");
-  await button("smooth").click();
+  const button = (name: string) => board.setting("button", `All corners ${name}`);
+  for (const name of ["sharp", "smooth"]) await expect(await button(name)).toHaveAttribute("aria-pressed", "false");
+  await (await button("smooth")).click();
   expect(await smooth(board)).toEqual([0, 1, 2, 3]);
-  await expect(button("smooth")).toHaveAttribute("aria-pressed", "true");
+  await expect(await button("smooth")).toHaveAttribute("aria-pressed", "true");
   await board.press("Control+z");
   expect(await smooth(board)).toEqual([2]);
-  await button("sharp").click();
+  await (await button("sharp")).click();
   expect(await at(board)).toEqual(polygon(SQUARE));
 });
 

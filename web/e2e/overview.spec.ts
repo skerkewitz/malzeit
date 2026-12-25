@@ -61,8 +61,8 @@ async function mapColour(board: Board, x: number, y: number): Promise<number[]> 
 async function turnedPicture(board: Board, degrees: number): Promise<void> {
   await pastePicture(board, "screenshot", 800, 600, 400, 350);
   await expect.poll(() => board.colorAt(210, 205)).toBe("#1971c2");
-  await board.placeField("Angle").fill(String(degrees));
-  await board.placeField("Angle").press("Enter");
+  await (await board.placeField("Angle")).fill(String(degrees));
+  await (await board.placeField("Angle")).press("Enter");
   await expect.poll(async () => (await board.objects())[0]).toMatchObject({ angle: degrees });
 }
 

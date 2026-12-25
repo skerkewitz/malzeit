@@ -94,7 +94,6 @@
     grid-template-columns: 1fr 1fr 26px;
     align-items: center;
     gap: 4px 6px;
-    padding: 0 12px 8px;
   }
 
   .cell {

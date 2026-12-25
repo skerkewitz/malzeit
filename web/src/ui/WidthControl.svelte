@@ -19,6 +19,8 @@
     value,
     onwidth,
     onpreview = () => {},
+    zero,
+    mixed = "",
   }: {
     /** The objects it is for; left out for the next ones of a tool. */
     ids?: string[] | undefined;
@@ -28,6 +30,10 @@
     value: number | null;
     onwidth: (value: number, ids?: string[]) => void;
     onpreview?: (value: number | null, ids?: string[]) => void;
+    /** What a typed 0 does and shows, where it is not the smallest width (inspector spec, "A width of 0"). */
+    zero?: { onpick: (ids?: string[]) => void; onpreview: (ids?: string[]) => void } | undefined;
+    /** What the empty field says while the widths differ. */
+    mixed?: string;
   } = $props();
 
   let { stops, most, usual } = $derived(marks ? MARK_WIDTHS : LINE_WIDTHS);
@@ -180,18 +186,26 @@
   /** A width typed into the field, kept between the limits, after what the track still shows. */
   function typed(w: number): void {
     commit();
-    onwidth(clamp(w), ids);
+    if (zero && w === 0) zero.onpick(ids);
+    else onwidth(clamp(w), ids);
   }
 
   /** Shows a width that is being typed, on the track too, after what the track still shows. */
   function typing(w: number | null): void {
     burst.settle();
-    if (w !== null) show(clamp(w));
-    else if (open) {
-      draft = null;
-      open = false;
-      onpreview(null, mine);
+    if (w === 0 && zero) {
+      drop();
+      zero.onpreview(ids);
+    } else if (w !== null) show(clamp(w));
+    else {
+      drop();
+      onpreview(null, ids);
     }
+  }
+
+  function drop(): void {
+    draft = null;
+    open = false;
   }
 
   // What is shown and not yet a change becomes one when the control goes away.
@@ -236,6 +250,7 @@
     type="number"
     inputmode="decimal"
     aria-label="Exact width"
+    placeholder={shown === null ? mixed : ""}
     min={MIN_WIDTH}
     max={most}
     step="0.1"

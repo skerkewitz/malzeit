@@ -9,11 +9,26 @@
   import Button from "./Button.svelte";
   import type { Choice } from "./choice";
   import ChoiceRow from "./ChoiceRow.svelte";
-  import ColorMenu from "./ColorMenu.svelte";
+  import ColorPopup from "./ColorPopup.svelte";
   import { DiagramEdit } from "./diagramEdit";
+  import InspectorRow from "./InspectorRow.svelte";
   import { hexOf, resetColors, switchColors } from "./mindmapColors";
+  import { lineColors } from "./styleLists";
 
-  let { engine, diagram, onsay }: { engine: Engine; diagram: { id: string; source: string; look: Look }; onsay: (message: string) => void } = $props();
+  let {
+    engine,
+    diagram,
+    open,
+    onopen,
+    onsay,
+  }: {
+    engine: Engine;
+    diagram: { id: string; source: string; look: Look };
+    /** The row of the inspector whose popup is open, and what opens or closes one. */
+    open: string | null;
+    onopen: (row: string | null) => void;
+    onsay: (message: string) => void;
+  } = $props();
 
   const CHOICES: Choice<MindmapColors>[] = [
     { value: "none", name: "Off", detail: "Grey, like the other diagrams" },
@@ -76,13 +91,14 @@
 {:else if colors !== "none"}
   <div class="colors">
     {#each names as name, i (i)}
-      <ColorMenu label="Colour of {name}" tip={{ label: `Colour of ${name}`, detail: palette[i] }} value={palette[i]} opacity={false} onpick={(color) => { pick(i, color); picked(); }} onpreview={(color) => (color === null ? takeBack() : pick(i, color))} triggerClass="ui-text-btn level" takesFocus>
-        {#snippet trigger(now)}
-          <span class="ui-color" style:background={now}></span>
-          <span class="name">{name}</span>
-          <code>{now}</code>
-        {/snippet}
-      </ColorMenu>
+      {#snippet level()}
+        <span class="ui-color" style:background={palette[i]}></span>
+        <span class="name">{name}</span>
+        <code>{palette[i]}</code>
+      {/snippet}
+      <InspectorRow row={{ name: `Colour of ${name}`, value: palette[i] }} wide={level} open={open === `mindmap-${i}`} onopen={(on) => onopen(on ? `mindmap-${i}` : null)}>
+        <ColorPopup label="Colour" items={lineColors()} value={palette[i]} opacity={false} onpick={(color) => { pick(i, color); picked(); }} onpreview={(color) => (color === null ? takeBack() : pick(i, color))} />
+      </InspectorRow>
     {/each}
   </div>
 {/if}
@@ -103,19 +119,10 @@
   }
 
   .colors {
+    /* A long name is cut off and never makes the panel wider. */
     display: grid;
-    margin: 6px 0;
-  }
-
-  .colors :global(.level) {
-    gap: 8px;
-    width: 100%;
-    padding: 0 4px;
-    text-align: left;
-  }
-
-  .colors > :global(.ui-popup) {
-    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    margin: 0 -12px;
   }
 
   .name {

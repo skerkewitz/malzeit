@@ -77,20 +77,24 @@ test("Scale with Alt: a rectangle with its line, its corners and its text", asyn
 
 test("The settings follow a scaling: line, corners and text of a shape, and the grid of a frame, before the release", async ({ board, page }) => {
   await open(board, rect("a", 200, 300, 100, 100, { width: 4, radius: 16, text: "Hi", textSize: 24 }), FRAME);
-  const field = (name: string) => board.inspector().getByRole("spinbutton", { name, exact: true });
+  /** The number in the row `name`, or in the panel's own field. */
+  const shown = async (name: string) => {
+    const row = board.inspectorRow(name);
+    return (await row.count()) ? Number(/[\d.]+/.exec((await row.getAttribute("aria-label"))!)![0]) : Number(await board.inspector().getByRole("spinbutton", { name, exact: true }).inputValue());
+  };
   /** Scales what is selected by pulling its corner at (x, y) out, and asks for `values` before the release. */
   const during = async (x: number, y: number, by: number, values: Record<string, number>) => {
     await page.keyboard.down("Alt");
     await grab(board, x, y);
     await page.keyboard.down("Control");
     await pull(board, x, y, by, by);
-    for (const [name, value] of Object.entries(values)) await expect.poll(async () => Number(await field(name).inputValue()), name).toBeCloseTo(value, 0);
+    for (const [name, value] of Object.entries(values)) await expect.poll(() => shown(name), name).toBeCloseTo(value, 0);
     await page.mouse.up();
     await page.keyboard.up("Control");
     await page.keyboard.up("Alt");
   };
   await board.click(...(await onPage(board, 250, 300)));
-  await during(300, 400, 100, { "Exact width": 8, "Corner radius": 32, "Exact text size": 48 });
+  await during(300, 400, 100, { Stroke: 8, Corners: 32, Font: 48 });
   await board.click(...(await onPage(board, 600, 300)));
   expect(await board.selection()).toEqual(["f"]);
   await during(700, 500, 100, { Gutter: 15, Count: 3 });

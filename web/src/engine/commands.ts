@@ -39,6 +39,8 @@ export interface StyleChanges {
   gradient?: GradientChanges;
   /** "none" leaves shapes that have nothing else to be seen by as they are. */
   outline?: OutlineStyle;
+  /** Gives shapes without an outline a solid one, and leaves the others theirs. */
+  outlined?: true;
   /** The shadow of shapes and images. */
   shadow?: ShadowChanges;
   /** The ends of arcs and connectors where one shows. */
@@ -93,7 +95,7 @@ export function restyling(objects: readonly BoardObject[], ids: ReadonlySet<stri
 
 /** `o` after `changes`, without an opacity, which goes by the group. */
 export function restyledObject(o: BoardObject, changes: StyleChanges): BoardObject {
-  const { color, noteColor, width, fill, gradient, outline, shadow, ends, shapeKind, arcStart, arcEnd, hole, radius, smooth, connector, startExact, endExact, textColor, textSize, textWidth, font, weight, letterSpacing, textFit, textAlign, markdown, wrapCode, keepRatio } = changes;
+  const { color, noteColor, width, fill, gradient, outline, outlined, shadow, ends, shapeKind, arcStart, arcEnd, hole, radius, smooth, connector, startExact, endExact, textColor, textSize, textWidth, font, weight, letterSpacing, textFit, textAlign, markdown, wrapCode, keepRatio } = changes;
   let out = color === undefined ? o : recoloured(o, color);
   if (noteColor !== undefined) out = repapered(out, noteColor);
   if (width !== undefined) out = rewidened(out, width);
@@ -101,6 +103,7 @@ export function restyledObject(o: BoardObject, changes: StyleChanges): BoardObje
   if (gradient !== undefined) out = regraded(out, gradient);
   // After the fill, which decides whether the shape can do without an outline.
   if (outline !== undefined && (outline !== "none" || (out.type === "shape" && canLackOutline(out)))) out = reoutlined(out, outline);
+  if (outlined && out.type === "shape" && out.outline === "none") out = reoutlined(out, "solid");
   if (shadow !== undefined) out = reshadowed(out, shadow);
   if (shapeKind !== undefined) out = reshaped(out, shapeKind);
   if (arcStart !== undefined || arcEnd !== undefined || hole !== undefined) out = rearced(out, { ...(arcStart !== undefined && { arcStart }), ...(arcEnd !== undefined && { arcEnd }), ...(hole !== undefined && { hole }) });
@@ -145,7 +148,7 @@ const LINED: readonly StyledKind[] = ["stroke", "connector", "shape", "text"];
  * are set on, and no new object starts with them. `shape` is the first shape that took the changes: a new shape has the fill and the
  * gradient of that one, so that the two belong together. */
 export function styleAfter(style: Style, changes: StyleChanges, of: ReadonlySet<StyledKind>, shape?: ShapeObject): Style {
-  const { width, fill, gradient, outline, shadow, ends, shapeKind, connector, textSize, font, weight, letterSpacing, markdown } = changes;
+  const { width, fill, gradient, outline, outlined, shadow, ends, shapeKind, connector, textSize, font, weight, letterSpacing, markdown } = changes;
   const next: Style = { ...style };
   const color = colorIn(changes.color);
   const wide = (most?: number) => (width === undefined ? null : widthOf(width, most));
@@ -168,6 +171,7 @@ export function styleAfter(style: Style, changes: StyleChanges, of: ReadonlySet<
     if (next.gradient) next.fill = taken.fill!;
   }
   if (OUTLINE_STYLES.some((o) => o.value === outline)) next.outline = outline!;
+  if (outlined && next.outline === "none") next.outline = "solid";
   // Images can have a shadow too, but one picked for a picture is not meant for the next shape.
   if (shadow !== undefined && of.has("shape")) next.shadow = shape ? (shape.shadow ?? null) : changedShadow(style.shadow, shadow);
   if (LINE_ENDS.some((e) => e.value === ends)) next.ends = ends!;

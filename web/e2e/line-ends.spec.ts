@@ -18,8 +18,8 @@ async function at(board: Board, x: number, y: number): Promise<[number, number]>
 }
 const click = async (board: Board, x: number, y: number) => board.click(...(await at(board, x, y)));
 const get = async (board: Board, id = "l") => (await board.objects()).find((o) => o.id === id)!;
-const ends = (board: Board) => board.inspector().getByRole("group", { name: "Line ends", exact: true });
-const pick = (board: Board, name: "Round" | "Flat") => ends(board).getByRole("button", { name: `${name} ends`, exact: true });
+const ends = (board: Board) => board.setting("group", "Line ends");
+const pick = (board: Board, name: "Round" | "Flat") => ends(board).then((group) => group.getByRole("button", { name: `${name} ends`, exact: true }));
 /** Whether the board is red at (x, y), with nothing selected. */
 async function red(board: Board, x: number, y: number): Promise<boolean> {
   await board.press("Escape");
@@ -32,13 +32,13 @@ test("A scale with flat ends: the line stops at its end points", async ({ board 
   await open(board, line());
   expect([await red(board, 505, 400), await red(board, 497, 406)]).toEqual([true, true]);
   await click(board, 400, 400);
-  await expect(pick(board, "Round")).toHaveAttribute("aria-pressed", "true");
-  await pick(board, "Flat").click();
+  await expect(await pick(board, "Round")).toHaveAttribute("aria-pressed", "true");
+  await (await pick(board, "Flat")).click();
   expect(await get(board)).toEqual(line({ ends: "flat" }));
-  await expect(pick(board, "Flat")).toHaveAttribute("aria-pressed", "true");
+  await expect(await pick(board, "Flat")).toHaveAttribute("aria-pressed", "true");
   expect([await red(board, 503, 400), await red(board, 295, 400), await red(board, 497, 406)]).toEqual([false, false, true]);
   await click(board, 400, 400);
-  await pick(board, "Round").click();
+  await (await pick(board, "Round")).click();
   expect(await get(board)).toEqual(line());
 });
 
@@ -47,7 +47,7 @@ test("Flat dashes: dots stay round", async ({ board }) => {
   // The corner of the first dash, which a round one leaves out.
   expect(await red(board, 301.5, 406.5)).toBe(true);
   await click(board, 304, 400);
-  await board.style("Dotted").click();
+  await (await board.style("Dotted")).click();
   expect(await get(board)).toMatchObject({ dash: "dotted", ends: "flat" });
   expect([await red(board, 300, 400), await red(board, 306.5, 406.5)]).toEqual([true, false]);
 });
@@ -55,11 +55,11 @@ test("Flat dashes: dots stay round", async ({ board }) => {
 test("The next line ends flat too: picked for an arc", async ({ board }) => {
   await open(board, arc());
   await click(board, 700, 300);
-  await pick(board, "Flat").click();
+  await (await pick(board, "Flat")).click();
   expect(await get(board, "s")).toEqual(arc({ ends: "flat" }));
   await board.press("Escape");
   await board.press("l");
-  await expect(pick(board, "Flat")).toHaveAttribute("aria-pressed", "true");
+  await expect(await pick(board, "Flat")).toHaveAttribute("aria-pressed", "true");
   await board.drag([[200, 550], [400, 550]]);
   expect((await board.objects()).at(-1)).toMatchObject({ type: "connector", ends: "flat" });
 });
@@ -67,17 +67,17 @@ test("The next line ends flat too: picked for an arc", async ({ board }) => {
 test("The ends come and go: with dots and with heads at both ends", async ({ board }) => {
   await open(board, line());
   await click(board, 400, 400);
-  await expect(ends(board)).toBeVisible();
+  await expect(await ends(board)).toBeVisible();
   await expect(board.quickBar().getByRole("group", { name: "Line ends", exact: true })).toHaveCount(0);
-  await board.style("Dotted").click();
-  await expect(ends(board)).toHaveCount(0);
-  await board.style("Solid").click();
-  await expect(ends(board)).toBeVisible();
+  await (await board.style("Dotted")).click();
+  await expect(await ends(board)).toHaveCount(0);
+  await (await board.style("Solid")).click();
+  await expect(await ends(board)).toBeVisible();
   for (const head of ["Start", "End"]) {
-    await expect(ends(board)).toBeVisible();
-    await board.style(`${head}: Triangle`).click();
+    await expect(await ends(board)).toBeVisible();
+    await (await board.style(`${head}: Triangle`)).click();
   }
-  await expect(ends(board)).toHaveCount(0);
+  await expect(await ends(board)).toHaveCount(0);
 });
 
 test("Flat ends go along: onto a line and an arc, which keeps its angles", async ({ board }) => {

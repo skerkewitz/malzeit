@@ -24,7 +24,7 @@ async function select(board: Board, ...ys: number[]): Promise<void> {
 }
 
 const item = (board: Board) => board.page.getByRole("menu", { name: "More", exact: true }).getByRole("menuitem", { name: "Swap heads", exact: true });
-const inInspector = (board: Board) => board.inspector().getByRole("button", { name: "Swap heads", exact: true });
+const inInspector = (board: Board) => board.setting("button", "Swap heads");
 
 async function openMore(board: Board, bar: Locator = board.quickBar()): Promise<void> {
   await bar.getByRole("button", { name: "More", exact: true }).click();
@@ -43,8 +43,8 @@ test("An arrow points the other way; Swap heads from the menu: only the heads ch
   await board.press("a");
   await board.drag([[250, 300], [550, 300]]);
   await select(board, 300);
-  await board.style("Dashed").click();
-  await board.style("Curved").click();
+  await (await board.style("Dashed")).click();
+  await (await board.style("Curved")).click();
   await openMore(board);
   await board.page.getByRole("menuitem", { name: "Edit text at start" }).click();
   await board.page.keyboard.type("1");
@@ -60,8 +60,8 @@ test("The next arrow: it has its head at the end after a swap, from the menu and
   await draw(board, 300);
   await select(board, 300);
   await swap(board);
-  await inInspector(board).click();
-  await inInspector(board).click();
+  await (await inInspector(board)).click();
+  await (await inInspector(board)).click();
   expect(await heads(board)).toEqual([["arrow", "none"]]);
   await board.button("Connector").click();
   await board.drag([[250, 500], [550, 500]]);
@@ -73,8 +73,8 @@ test("Several connectors swap their heads: each its own, in one undo step", asyn
   await draw(board, 400, "l");
   await draw(board, 500);
   await select(board, 500);
-  await board.style("Start: Diamond").click();
-  await board.style("End: Circle").click();
+  await (await board.style("Start: Diamond")).click();
+  await (await board.style("End: Circle")).click();
   const before = [["none", "arrow"], ["none", "none"], ["diamond", "circle"]];
   expect(await heads(board)).toEqual(before);
   await board.press("Escape");
@@ -92,7 +92,7 @@ test("Nothing to swap: no item and no button for a line, for equal heads and bes
   await board.drag([[300, 500], [400, 560]]);
   const offered = async (): Promise<[number, number]> => {
     await openMore(board);
-    const found: [number, number] = [await item(board).count(), await inInspector(board).count()];
+    const found: [number, number] = [await item(board).count(), await (await inInspector(board)).count()];
     await board.press("Escape");
     return found;
   };
@@ -100,9 +100,9 @@ test("Nothing to swap: no item and no button for a line, for equal heads and bes
   expect(await offered()).toEqual([0, 0]);
   await select(board, 400);
   expect(await offered()).toEqual([1, 1]);
-  await board.style("Start: Arrow").click();
+  await (await board.style("Start: Arrow")).click();
   expect(await offered()).toEqual([0, 0]);
-  await board.style("Start: No head").click();
+  await (await board.style("Start: No head")).click();
   await select(board, 400, 530);
   expect(await board.selection()).toHaveLength(2);
   expect(await offered()).toEqual([0, 0]);
@@ -121,22 +121,21 @@ test("Swap heads from a pinned bar: it swaps those of its own arrow", async ({ b
 test("Swap heads in the inspector: the heads shown turn round and back, and a tooltip says what it does", async ({ board }) => {
   await draw(board, 300);
   await select(board, 300);
-  expect(await board.tip(inInspector(board))).toBe("Swap heads The start gets the head of the end, and the end that of the start");
-  await inInspector(board).click();
-  await expect(board.style("Start: Arrow")).toHaveAttribute("aria-pressed", "true");
-  await expect(board.style("End: No head")).toHaveAttribute("aria-pressed", "true");
-  await inInspector(board).click();
-  await expect(board.style("Start: No head")).toHaveAttribute("aria-pressed", "true");
-  await expect(board.style("End: Arrow")).toHaveAttribute("aria-pressed", "true");
-  // It stands between the two it swaps.
-  const [start, button, end] = await Promise.all([board.style("Start: Cross"), inInspector(board), board.style("End: No head")].map(async (l) => (await l.boundingBox())!.y));
-  expect(start).toBeLessThan(button);
-  expect(button).toBeLessThan(end);
+  expect(await board.tip(await inInspector(board))).toBe("Swap heads The start gets the head of the end, and the end that of the start");
+  await (await inInspector(board)).click();
+  await expect(await board.style("Start: Arrow")).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.style("End: No head")).toHaveAttribute("aria-pressed", "true");
+  await (await inInspector(board)).click();
+  await expect(await board.style("Start: No head")).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.style("End: Arrow")).toHaveAttribute("aria-pressed", "true");
+  // The popup of Start has it, too.
+  await (await board.open("Start")).getByRole("button", { name: "Swap heads", exact: true }).click();
+  expect(await heads(board)).toEqual([["arrow", "none"]]);
 });
 
 test("No swap for the connector tool: its heads are there without the button", async ({ board }) => {
   await board.press("a");
-  await expect(board.style("Start: No head")).toBeVisible();
-  await expect(board.style("End: Arrow")).toBeVisible();
-  await expect(inInspector(board)).toHaveCount(0);
+  await expect(await board.style("Start: No head")).toBeVisible();
+  await expect(await board.style("End: Arrow")).toBeVisible();
+  await expect(await inInspector(board)).toHaveCount(0);
 });

@@ -39,7 +39,7 @@ test("The page with a selected shape", { tag: "@internal" }, async ({ board, pag
     { text: "tool selection lock", at: { x: 280, y: -60 }, to: await on(toolbar(page).getByRole("button").first(), 0.5, 0.1) },
     { text: "toolbar", at: { x: 560, y: -60 }, to: await on(toolbar(page), 0.5, 0) },
     { text: "inspector", at: { x: 1060, y: -60 }, to: { x: (area.x + area.width + 1200) / 2, y: 4 } },
-    { text: "inspector section", at: { x: 1320, y: 500 }, to: await on(page.getByRole("button", { name: "Outline", exact: true }), 1, 0.5) },
+    { text: "inspector row", at: { x: 1320, y: 500 }, to: await on(board.inspectorRow("Outline"), 1, 0.5) },
     { text: "quick bar", at: { x: -130, y: 200 }, to: await on(board.quickBar(), 0, 0.5) },
     { text: "rotate handle", at: { x: -130, y: 265 }, to: await onPage(board, 393, 318) },
     { text: "connect dot", at: { x: -130, y: 475 }, to: await onPage(board, 280, 415) },

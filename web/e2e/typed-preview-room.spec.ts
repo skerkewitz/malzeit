@@ -21,7 +21,7 @@ async function two(people: People, key = "r"): Promise<{ anna: Person; stefan: P
 }
 
 async function type(person: Person, name: string, text: string): Promise<void> {
-  await person.inspector().getByRole("spinbutton", { name, exact: true }).first().selectText();
+  await (await person.setting("spinbutton", name)).first().selectText();
   await person.page.keyboard.type(text);
 }
 
@@ -47,7 +47,7 @@ test("Somebody else changes it meanwhile: both show, and undo takes back the typ
   await stefan.page.keyboard.press("Enter");
   await stefan.lineColour("Blue");
   await expect.poll(() => anna.drawn()).toMatchObject([{ x: 700, y: 450, color: "#1971c2" }]);
-  await expect(anna.placeField("X")).toHaveValue("700");
+  await expect(await anna.placeField("X")).toHaveValue("700");
   await anna.page.keyboard.press("Enter");
   expect(await anna.objects()).toMatchObject([{ x: 700, y: 450, color: "#1971c2" }]);
   await anna.press("Control+z");

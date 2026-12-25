@@ -36,7 +36,7 @@ export {
   type Picture,
   type PictureSettings,
 } from "./picture";
-export { directionOf, FILL_KINDS, gradientOf, reachOf, secondOf, type FillKind, type GradientChanges } from "./gradient";
+export { directionOf, FILL_KINDS, gradientOf, reachOf, secondOf, type FillKind } from "./gradient";
 export { endOf, isArcLine, MAX_HOLE, startOf } from "./arc";
 export { kindOfShadow, MAX_SHADOW_BLUR, MAX_SHADOW_OFFSET, SHADOW_KINDS, shadowLookOf, type ShadowKind } from "./shadow";
 export { endsOf, LINE_ENDS, showsEnds } from "./lineEnds";

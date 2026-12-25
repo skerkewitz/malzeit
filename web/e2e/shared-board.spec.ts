@@ -209,7 +209,7 @@ test.describe("the same board for everyone", () => {
     await anna.page.mouse.move(400, 300);
     await anna.page.mouse.down();
     await anna.page.mouse.move(600, 300, { steps: 4 });
-    await stefan.style("Blue").click();
+    await (await stefan.style("Blue")).click();
     await anna.page.mouse.move(700, 300, { steps: 4 });
     await anna.page.mouse.up();
     await anna.synced();
@@ -315,7 +315,7 @@ test.describe("undo in a room", () => {
     await expect.poll(async () => (await stefan.objects())[0].x).toBe(500);
     await stefan.press("v");
     await stefan.click(600, 300);
-    await stefan.style("Blue").click();
+    await (await stefan.style("Blue")).click();
     await expect.poll(async () => (await anna.objects())[0].color).toBe(BLUE_NOTE);
     await anna.press("Escape");
     await anna.press("Control+z");

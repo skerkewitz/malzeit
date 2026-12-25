@@ -38,12 +38,12 @@ async function sides(board: Board): Promise<{ left: [number, number]; right: [nu
   return { left: [box.x - 4, y], right: [box.x + box.w + 4, y], box };
 }
 
-const field = (board: Board) => board.inspector().getByRole("spinbutton", { name: "Text width" });
+const field = (board: Board) => board.setting("spinbutton", "Text width");
 const noWidth = (board: Board) => board.inspector().getByRole("button", { name: "No width" });
 
 async function setWidth(board: Board, w: number): Promise<void> {
-  await field(board).fill(String(w));
-  await field(board).press("Enter");
+  await (await field(board)).fill(String(w));
+  await (await field(board)).press("Enter");
   await board.frame();
 }
 
@@ -132,17 +132,18 @@ test("The text width follows a dragged side: and the size a dragged corner, befo
   await page.mouse.move(...right);
   await page.mouse.down();
   await page.mouse.move(right[0] + 60, right[1], { steps: 4 });
-  await expect(field(board)).toHaveValue("360");
+  await expect(board.inspectorRow("Layout")).toHaveAttribute("aria-label", "Layout: 360 wide");
   await page.mouse.up();
 
-  const size = board.inspector().getByRole("spinbutton", { name: "Exact text size" });
+  const size = await board.setting("spinbutton", "Exact text size");
   await expect(size).toHaveValue("24");
   const [x, y] = [box.x + 360 + 4, box.y + (await frameBox(board)).h + 4];
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x + 180, y + 60, { steps: 4 });
-  await expect.poll(async () => Number(await size.inputValue())).toBeGreaterThan(30);
-  expect(Number(await field(board).inputValue())).toBeGreaterThan(450);
+  const row = async (name: string, pattern: RegExp) => Number((await board.inspectorRow(name).getAttribute("aria-label"))!.match(pattern)![1]);
+  await expect.poll(() => row("Font", /Sans ([\d.]+)/)).toBeGreaterThan(30);
+  expect(await row("Layout", /([\d.]+) wide/)).toBeGreaterThan(450);
   await page.mouse.up();
 });
 
@@ -225,16 +226,16 @@ test("Code in a text with a width: a long line wraps, and Cut off ends it at the
   await board.click(150, 215);
   const { id } = (await texts(board))[0];
   // Without a width there is nothing to be too long for.
-  await expect(board.style("Cut off")).toHaveCount(0);
+  await expect(await board.style("Cut off")).toHaveCount(0);
   await setWidth(board, 200);
   expect((await formatted(board, id)).layout.lines.length).toBeGreaterThan(1);
-  await board.style("Cut off").click();
+  await (await board.style("Cut off")).click();
   await board.frame();
   const { lines, panels } = (await formatted(board, id)).layout;
   expect(lines).toHaveLength(1);
   expect(lines[0].cut).toBe(true);
   expect(panels[0].w).toBe(200);
-  await board.press("Escape");
+  await board.deselect();
   expect(await board.ink(315, 220, 10)).toBe(0);
 });
 
@@ -287,30 +288,30 @@ test("Type a width; Take the width away in the inspector: both texts get it as o
   await board.drag([[100, 300], [300, 400]]);
   await board.press("v");
   await board.press("Control+a");
-  await expect(field(board)).toHaveAttribute("placeholder", "Auto");
+  await expect(await field(board)).toHaveAttribute("placeholder", "Auto");
   await expect(noWidth(board)).toBeDisabled();
   await setWidth(board, 200);
   expect((await texts(board)).map((o) => o.w)).toEqual([200, 200]);
   expect((await board.objects()).find((o) => o.type === "shape")).toMatchObject({ w: 200, h: 100 });
-  await expect(field(board)).toHaveValue("200");
+  await expect(await field(board)).toHaveValue("200");
   await board.press("Control+z");
   expect((await texts(board)).map((o) => o.w)).toEqual([undefined, undefined]);
 
   // A press on another text takes what was typed for the first one only.
   await board.click(150, 115);
-  await field(board).fill("250");
+  await (await field(board)).fill("250");
   await board.click(120, 215);
   expect((await texts(board)).map((o) => o.w)).toEqual([250, undefined]);
   await page.keyboard.down("Shift");
   await board.click(120, 115);
   await page.keyboard.up("Shift");
-  await expect(field(board)).toHaveAttribute("placeholder", "Mixed");
+  await expect(await field(board)).toHaveAttribute("placeholder", "Mixed");
   await setWidth(board, 3);
   expect((await texts(board)).map((o) => o.w)).toEqual([24, 24]);
   await noWidth(board).click();
   expect((await texts(board)).map((o) => "w" in o)).toEqual([false, false]);
-  await expect(field(board)).toHaveAttribute("placeholder", "Auto");
-  await expect(field(board)).toHaveValue("");
+  await expect(await field(board)).toHaveAttribute("placeholder", "Auto");
+  await expect(await field(board)).toHaveValue("");
   await expect(noWidth(board)).toBeDisabled();
 });
 

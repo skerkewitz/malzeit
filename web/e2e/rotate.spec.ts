@@ -44,8 +44,8 @@ async function hold(board: Board, from: Point, to: Point): Promise<void> {
 }
 
 async function type(board: Board, field: "Angle" | "Width", value: number): Promise<void> {
-  await board.placeField(field).fill(String(value));
-  await board.placeField(field).press("Enter");
+  await (await board.placeField(field)).fill(String(value));
+  await (await board.placeField(field)).press("Enter");
 }
 
 /** Puts `objects` beside the screenshot on the board. */
@@ -81,7 +81,7 @@ test.describe("The rotate handle", () => {
     await screenshot(board);
     const before = await image(board);
     await hold(board, HANDLE, turned(HANDLE, 100));
-    await expect(board.placeField("Angle")).toHaveValue(String(await angle(board)));
+    await expect(board.inspectorRow("Position and size")).toHaveAttribute("aria-label", new RegExp(`, ${await angle(board)}°$`));
     await board.page.mouse.up();
     expect(await angle(board)).toBeCloseTo(100, 0);
     expect(await image(board)).toMatchObject({ x: before.x, y: before.y, w: 400, h: 300 });
@@ -198,9 +198,9 @@ test.describe("The angle in the inspector", () => {
     expect(await image(board)).toEqual({ ...before, angle: 30 });
     await expect.poll(() => board.colorAt(...turned([300, 208], 30))).toBe(BLUE);
     await type(board, "Angle", 450);
-    await expect(board.placeField("Angle")).toHaveValue("90");
+    await expect(await board.placeField("Angle")).toHaveValue("90");
     await type(board, "Angle", -90);
-    await expect(board.placeField("Angle")).toHaveValue("270");
+    await expect(await board.placeField("Angle")).toHaveValue("270");
     for (let i = 0; i < 3; i++) await board.history("Undo").click();
     expect(await image(board)).toEqual(before);
   });
@@ -213,13 +213,13 @@ test.describe("The angle in the inspector", () => {
     await board.press("Escape");
     await board.press("v");
     await board.click(400, 350);
-    await expect(board.placeField("Width")).toBeVisible();
-    await expect(board.placeField("Angle")).toHaveCount(0);
+    await expect(await board.placeField("Width")).toBeVisible();
+    await expect(await board.placeField("Angle")).toHaveCount(0);
   });
 
   test("Type the width of a rotated image; The size of an image on its side: its own sides, and those on the board", async ({ board }) => {
     await screenshot(board);
-    await board.keepProportions().click();
+    await (await board.keepProportions()).click();
     await type(board, "Angle", 30);
     const corner = turned([200, 200], 30);
     await type(board, "Width", 500);
@@ -230,8 +230,8 @@ test.describe("The angle in the inspector", () => {
     expect(now[1]).toBeCloseTo(corner[1], 3);
     await board.press("Control+z");
     await type(board, "Angle", 90);
-    await expect(board.placeField("Width")).toHaveValue("300");
-    await expect(board.placeField("Height")).toHaveValue("400");
+    await expect(await board.placeField("Width")).toHaveValue("300");
+    await expect(await board.placeField("Height")).toHaveValue("400");
   });
 });
 
@@ -278,7 +278,7 @@ test.describe("A rotated image and everything else", () => {
 
   test("Along its own sides: a corner is dragged along the lower side", async ({ board }) => {
     await screenshot(board);
-    await board.keepProportions().click();
+    await (await board.keepProportions()).click();
     await type(board, "Angle", 30);
     const [from, to] = [turned([604, 504], 30), turned([664, 504], 30)];
     await board.drag([from, to]);
@@ -293,24 +293,24 @@ test.describe("A rotated image and everything else", () => {
 
   test("Resize an image on its side: down makes it higher on the board", async ({ board }) => {
     await screenshot(board);
-    await board.keepProportions().click();
+    await (await board.keepProportions()).click();
     await board.press("Shift+R");
     await board.page.keyboard.down("Control");
     await board.drag([[554, 554], [554, 604]]);
     await board.page.keyboard.up("Control");
-    await expect(board.placeField("Width")).toHaveValue("300");
-    await expect(board.placeField("Height")).toHaveValue("450");
+    await expect(await board.placeField("Width")).toHaveValue("300");
+    await expect(await board.placeField("Height")).toHaveValue("450");
   });
 
   test("One at an angle among others: the selection keeps its proportions", async ({ board }) => {
     await screenshot(board);
-    await board.keepProportions().click();
+    await (await board.keepProportions()).click();
     await type(board, "Angle", 30);
     await add(board, { id: "c", type: "connector", x1: 700, y1: 300, x2: 750, y2: 400, ...LOOK });
     await board.press("Control+a");
-    const [w, h] = [Number(await board.placeField("Width").inputValue()), Number(await board.placeField("Height").inputValue())];
+    const [w, h] = [Number(await (await board.placeField("Width")).inputValue()), Number(await (await board.placeField("Height")).inputValue())];
     await type(board, "Width", 2 * w);
-    expect(Number(await board.placeField("Height").inputValue())).toBeCloseTo(2 * h, 0);
+    expect(Number(await (await board.placeField("Height")).inputValue())).toBeCloseTo(2 * h, 0);
     expect(await image(board)).toMatchObject({ angle: 30 });
   });
 
@@ -356,7 +356,7 @@ test.describe("A rotated image and everything else", () => {
 
   test("The mode of a rotated image: Fit shows the whole picture on its side", async ({ board }) => {
     await screenshot(board);
-    await board.keepProportions().click();
+    await (await board.keepProportions()).click();
     await type(board, "Width", 600);
     await board.press("Shift+R");
     await board.inspector().getByRole("group", { name: "Mode" }).getByRole("button", { name: "Fit", exact: true }).click();
@@ -392,8 +392,8 @@ test.describe("A rotated image and everything else", () => {
     await board.click(...(await onImage(board, [400, 350])));
     await type(board, "Angle", 60);
     expect(await image(board)).not.toHaveProperty("frame");
-    await board.placeField("X").fill("810");
-    await board.placeField("X").press("Enter");
+    await (await board.placeField("X")).fill("810");
+    await (await board.placeField("X")).press("Enter");
     expect(await image(board)).toMatchObject({ frame: "f", angle: 60 });
   });
 });

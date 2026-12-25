@@ -27,8 +27,9 @@
 
 <script lang="ts">
   // The properties panel on the right edge of the window (inspector spec). Its header holds the
-  // people in the room, Share and the collapse button. Below come sections that depend on what
-  // is going on: the style of the selection and what the selected object has (a diagram's
+  // people in the room, Share and the collapse button. Below comes what depends on what
+  // is going on: a row for each property of the selection, whose choices open in a popup beside the panel, and
+  // what the selected object has besides (a diagram's
   // look and source, an image's name and description, Tidy up for pen strokes); the style of new
   // objects while a drawing tool is active; and the room when nothing is selected. The board's
   // name is at the top left of the board, beside the menu (page-layout spec).
@@ -47,13 +48,13 @@
   import OpacityControl from "./OpacityControl.svelte";
   import PeopleRow from "./PeopleRow.svelte";
   import PlaceFields from "./PlaceFields.svelte";
+  import PlaceRow from "./PlaceRow.svelte";
   import { followDrawn } from "./placement";
   import { DRAFT_KEPT, drafts, tooLong } from "./sourceDrafts";
   import { editSource, type SourceEditing } from "./sourceEditing";
   import TooLong from "./TooLong.svelte";
   import SelectionHeading from "./SelectionHeading.svelte";
-  import StyleControls from "./StyleControls.svelte";
-  import StyleGroups from "./StyleGroups.svelte";
+  import StyleRows from "./StyleRows.svelte";
   import { objectsStyle, toolStyle, type StyleChoice } from "./styleChoice";
   import { textField } from "./typedField";
 
@@ -167,6 +168,19 @@
   });
   let newStyle = $derived(toolStyle(es));
 
+  /** What the rows are for: other objects or another tool close the popup. Line and Arrow are one tool with another head. */
+  let context = $derived([es.tool === "line" ? "arrow" : es.tool, es.selection.locked, ...selected.map((o) => o.id)].join());
+  /** The row whose popup is open, and what it was opened for. */
+  let opened = $state.raw<{ row: string; of: string } | null>(null);
+  let openRow = $derived(opened?.of === context ? opened.row : null);
+  const openPopup = (row: string | null) => (opened = row === null ? null : { row, of: context });
+  // Also when the same objects are selected again later.
+  $effect(() => {
+    void context;
+    void collapsed;
+    return () => (opened = null);
+  });
+
   let hasConnected = $derived.by(() => {
     void es;
     return engine.hasConnected(engine.getSelection());
@@ -256,30 +270,20 @@
   {/if}
 {/snippet}
 
-{#snippet selectionHeading()}<SelectionHeading objects={selected} locked={es.selection.locked} />{/snippet}
-
-{#snippet placeOf(ratio: StyleChoice["keepRatio"])}
-  {const ids = $derived(selected.map((o) => o.id))}
-  {#key ids.join()}<PlaceFields {engine} {ids} {ratio} onratio={(keepRatio) => engine.applyStyle({ keepRatio })} />{/key}
-{/snippet}
-{#snippet lockedPlace()}{@render placeOf(null)}{/snippet}
 {#snippet place()}
-  {@render placeOf(selectionStyle.keepRatio)}
-  {#if opacities.length}
-    {const ids = $derived(selected.map((o) => o.id))}
-    {#key ids.join()}
+  {const ids = $derived(selected.map((o) => o.id))}
+  {const ratio = $derived(es.selection.locked ? null : selectionStyle.keepRatio)}
+  <PlaceRow {engine} {ids} {opacities} open={openRow === "place"} onopen={(on) => openPopup(on ? "place" : null)}>
+    <PlaceFields {engine} {ids} {ratio} onratio={(keepRatio) => engine.applyStyle({ keepRatio })} />
+    {#if opacities.length && !es.selection.locked}
       <OpacityControl
         {ids}
         value={opacities.every((v) => v === opacities[0]) ? opacities[0] : null}
         onopacity={(opacity, ids) => engine.applyStyle({ opacity }, ids)}
         onpreview={(opacity, ids) => engine.previewStyle(opacity === null ? null : { opacity }, ids)}
       />
-    {/key}
-  {/if}
-{/snippet}
-
-{#snippet toolHeading()}
-  <h3 class="ui-title">{TOOL_LABELS[es.tool]} <span class="muted">New objects</span></h3>
+    {/if}
+  </PlaceRow>
 {/snippet}
 
 {#snippet linkRow(id: string, link: string, label: string, tip: string)}
@@ -307,23 +311,32 @@
     </header>
 
     <div class="sections">
+      {#if count > 0}
+        {#key context}
+          <div class="rows">
+            <div class="heading"><SelectionHeading objects={selected} locked={es.selection.locked} /></div>
+            {@render place()}
+            {#if !es.selection.locked}
+              <StyleRows
+                choice={selectionStyle}
+                drawn={drawn.objects}
+                {selected}
+                open={openRow}
+                onopen={openPopup}
+                onswapheads={canSwapHeads(drawn.objects) ? () => engine.swapHeads(engine.getSelection()) : undefined}
+                onchange={(changes, ids) => engine.applyStyle(changes, ids)}
+                onpreview={(changes, ids) => engine.previewStyle(changes, ids)}
+              />
+            {/if}
+          </div>
+        {/key}
+      {/if}
       {#if es.selection.locked}
-        <StyleGroups heading={selectionHeading} first={lockedPlace} rows={[]} />
         <section>
           <Button class="ui-button" tip={{ label: "Unlock", key: KEYS.lock }} icon="unlock" iconSize={14} text="Unlock" onclick={() => engine.arrange("unlock")} takesFocus />
           <p class="ui-hint">Locked objects stay as they are until you unlock them.</p>
         </section>
       {:else if count > 0}
-        <StyleControls
-          choice={selectionStyle}
-          ids={selected.map((o) => o.id)}
-          layout="panel"
-          heading={selectionHeading}
-          first={place}
-          onswapheads={canSwapHeads(drawn.objects) ? () => engine.swapHeads(engine.getSelection()) : undefined}
-          onchange={(changes, ids) => engine.applyStyle(changes, ids ?? selected.map((o) => o.id))}
-          onpreview={(changes, ids) => engine.previewStyle(changes, ids)}
-        />
         {#if frame}
           <section>
             {#key frame.id}<FrameFields {engine} {frame} />{/key}
@@ -361,7 +374,7 @@
             {#if diagram}
               <section>
                 <h3 class="ui-title">Colours</h3>
-                {#key diagram.id}<MindmapFields {engine} {diagram} {onsay} />{/key}
+                {#key diagram.id}<MindmapFields {engine} {diagram} open={openRow} onopen={openPopup} {onsay} />{/key}
               </section>
             {/if}
           {/await}
@@ -414,7 +427,12 @@
         {/if}
       {:else}
         {#if newStyle.kind}
-          <StyleControls choice={newStyle} layout="panel" heading={toolHeading} onchange={(changes) => engine.applyStyle(changes)} onpreview={(changes) => engine.previewStyle(changes)} />
+          {#key context}
+            <div class="rows">
+              <div class="heading"><h3 class="ui-title">{TOOL_LABELS[es.tool]} <span class="muted">New objects</span></h3></div>
+              <StyleRows choice={newStyle} open={openRow} onopen={openPopup} onchange={(changes) => engine.applyStyle(changes)} onpreview={(changes) => engine.previewStyle(changes)} />
+            </div>
+          {/key}
         {/if}
         {#if inRoom}
           <section>
@@ -520,12 +538,40 @@
     overflow-y: auto;
   }
 
+  .rows {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 8px;
+  }
+
+  .heading {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    min-height: 20px;
+    padding: 12px 8px 4px 12px;
+  }
+
+  /* A long name takes a second line; what stands beside it keeps its width. */
+  .heading :global(h3) {
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+  }
+
+  .rows + section {
+    border-top: 1px solid var(--ui-line);
+  }
+
   section {
     display: flex;
     flex-direction: column;
     gap: 6px;
     padding: 10px 12px 12px;
-    border-bottom: 1px solid var(--ui-line);
+  }
+
+  section + section {
+    border-top: 1px solid var(--ui-line);
   }
 
   h3 .muted {

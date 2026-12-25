@@ -98,6 +98,12 @@ export function swatchOf(color: string | null): string | undefined {
 /** The class of a swatch for what is no colour, null for colours that differ. */
 export const swatchLook = (color: string | null): string | false => !isColor(color) && `ui-${color ?? "mixed"}`;
 
+/** Whether a mark in the accent colour could not be told from `color`, so that a white line has to part them. */
+export function nearAccent(color: string): boolean {
+  const solid = opaque(color);
+  return [0x0d, 0x6f, 0xe0].reduce((sum, v, i) => sum + (parseInt(solid.slice(1 + 2 * i, 3 + 2 * i), 16) - v) ** 2, 0) < 8000;
+}
+
 export const SIZES: Choice<number>[] = TEXT_SIZES.map((value) => ({ value, name: String(value), spoken: `Text size ${value}` }));
 /** A text size as its controls show it, in tenths: a text resized by its handles can have any. Empty for
  * sizes that differ. */

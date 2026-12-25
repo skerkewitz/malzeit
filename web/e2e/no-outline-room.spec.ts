@@ -13,7 +13,7 @@ const lined = async (person: Person, x: number, y: number) => {
 test("Two people take away one half each: with neither fill nor outline picked, both see a solid line", async ({ people }) => {
   const stefan = await people.open("Stefan");
   await stefan.press("r");
-  await stefan.style("Light blue").click();
+  await (await stefan.style("Light blue")).click();
   await stefan.width(12);
   await stefan.drag([[400, 300], [600, 500]]);
   const anna = await people.join("Anna", await stefan.share());
@@ -29,8 +29,8 @@ test("Two people take away one half each: with neither fill nor outline picked, 
     if (route.request().method() === "POST") await held;
     await route.continue();
   });
-  await anna.style("No fill").click();
-  await stefan.style("No outline").click();
+  await (await anna.style("No fill")).click();
+  await (await stefan.style("No outline")).click();
   await expect.poll(async () => (await anna.objects())[0]).toMatchObject({ outline: "none" });
   expect((await stefan.objects())[0]).toHaveProperty("fill");
   send();

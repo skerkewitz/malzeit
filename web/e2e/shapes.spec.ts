@@ -90,7 +90,7 @@ test("Back to Arrow: after Line, Arrow draws a connector with an open arrow at i
 
 test("Choosing Arrow again: the key, the row and the button bring its head back, and Line takes heads away", async ({ board }) => {
   const row = (name: string) => board.toolRow("Connector choices").getByRole("button", { name, exact: true });
-  const noHead = () => board.style("End: No head").click();
+  const noHead = async () => (await board.style("End: No head")).click();
   const heads = async () => {
     const { startHead, endHead } = (await board.objects()).at(-1)!;
     return [startHead ?? "none", endHead ?? "none"];
@@ -123,7 +123,7 @@ test("Choosing Arrow again: the key, the row and the button bring its head back,
   await board.press("a");
   expect(await draw()).toEqual(["none", "arrow"]);
   await board.press("l");
-  await board.style("End: Arrow").click();
+  await (await board.style("End: Arrow")).click();
   expect(await draw()).toEqual(["none", "arrow"]);
   await board.press("l");
   expect(await draw()).toEqual(["none", "none"]);
@@ -250,9 +250,9 @@ test.describe("Choose the shape", () => {
 
   test("The shape tool active: the inspector shows the six shapes", async ({ board }) => {
     await board.press("r");
-    for (const name of ["Rectangle", "Ellipse", "Diamond", "Rounded box", "Cylinder", "Cloud"]) await expect(board.style(name)).toBeVisible();
-    await expect(board.style("Rectangle")).toHaveAttribute("aria-pressed", "true");
-    await board.style("Cylinder").click();
+    for (const name of ["Rectangle", "Ellipse", "Diamond", "Rounded box", "Cylinder", "Cloud"]) await expect(await board.style(name)).toBeVisible();
+    await expect(await board.style("Rectangle")).toHaveAttribute("aria-pressed", "true");
+    await (await board.style("Cylinder")).click();
     expect(await board.tip(board.button("Shape"))).toBe("Shape [R] Cylinder");
   });
 });
@@ -287,7 +287,7 @@ test.describe("Change a shape's kind", () => {
     await board.drag([[300, 300], [500, 400]]);
     await board.press("v");
     await board.click(300, 350);
-    await board.style("Cloud").click();
+    await (await board.style("Cloud")).click();
     expect((await board.objects())[0]).toMatchObject({ shape: "cloud" });
     await board.press("Control+z");
     expect(await board.objects()).toEqual([expect.objectContaining({ shape: "rect" })]);
@@ -297,9 +297,9 @@ test.describe("Change a shape's kind", () => {
 test.describe("Fill and outline", () => {
   test("Pick a fill: the next rectangle is filled light blue", async ({ board }) => {
     await board.press("r");
-    await expect(board.style("No fill")).toHaveAttribute("aria-pressed", "true");
-    await expect(board.style("Solid")).toHaveAttribute("aria-pressed", "true");
-    await board.style("Light blue").click();
+    await expect(await board.style("No fill")).toHaveAttribute("aria-pressed", "true");
+    await expect(await board.style("Solid")).toHaveAttribute("aria-pressed", "true");
+    await (await board.style("Light blue")).click();
     await board.drag([[200, 200], [400, 300]]);
     expect((await board.objects())[0]).toMatchObject({ fill: LIGHT_BLUE });
     expect(await board.colorAt(300, 250, 0)).toBe(LIGHT_BLUE);
@@ -307,7 +307,7 @@ test.describe("Fill and outline", () => {
 
   test("inside a filled diamond the fill shows, outside its outline nothing", { tag: "@regression" }, async ({ board }) => {
     await board.press("r");
-    await board.style("Light blue").click();
+    await (await board.style("Light blue")).click();
     await shape(board, "Diamond", 200, 200, 400, 300);
     expect(await board.colorAt(300, 250, 0)).toBe(LIGHT_BLUE);
     expect(await board.colorAt(250, 230, 0)).toBe(LIGHT_BLUE);
@@ -316,7 +316,7 @@ test.describe("Fill and outline", () => {
 
   test("the preview while dragging shows the fill", { tag: "@regression" }, async ({ board, page }) => {
     await board.press("r");
-    await board.style("Light blue").click();
+    await (await board.style("Light blue")).click();
     await page.mouse.move(200, 200);
     await page.mouse.down();
     await page.mouse.move(400, 300, { steps: 3 });
@@ -327,7 +327,7 @@ test.describe("Fill and outline", () => {
 
   test("Dashed ellipse: the outline has gaps", async ({ board }) => {
     await board.press("o");
-    await board.style("Dashed").click();
+    await (await board.style("Dashed")).click();
     await board.drag([[300, 300], [600, 450]]);
     expect((await board.objects())[0]).toMatchObject({ shape: "ellipse", outline: "dashed" });
     let ink = 0;
@@ -342,7 +342,7 @@ test.describe("Fill and outline", () => {
     expect(gaps).toBeGreaterThan(20);
   });
 
-  test("A fill from elsewhere: a transparent blue shows, none of the seven fills looks selected, and the button for the others does", async ({ board }) => {
+  test("A fill from elsewhere: a transparent blue shows, none of the six fills looks selected, and the inspector names it", async ({ board }) => {
     const file = { malzeit: 3, objects: [{ id: "a", type: "shape", shape: "rect", x: 0, y: 0, w: 200, h: 100, color: "#1e1e1e", width: 3, fill: "#1971c240" }] };
     await openFile(board, "fill.malzeit", JSON.stringify(file));
     const { x, y, zoom } = await board.view();
@@ -355,16 +355,15 @@ test.describe("Fill and outline", () => {
     const rgb = (await board.colorAt(sx, sy, 0)).match(/[0-9a-f]{2}/g)!.map((v) => parseInt(v, 16));
     [0x19, 0x71, 0xc2].forEach((v, i) => expect(Math.abs(rgb[i] - v)).toBeLessThan(6));
     await board.press("Control+a");
-    const fills = board.inspector().getByRole("group", { name: "Fill" }).getByRole("button");
-    await expect(fills).toHaveCount(7);
+    const fills = (await board.setting("group", "Fill")).getByRole("button");
+    await expect(fills).toHaveCount(6);
     for (const pressed of await fills.evaluateAll((els) => els.map((el) => el.getAttribute("aria-pressed")))) expect(pressed).toBe("false");
-    await expect(board.style("More fills")).toHaveAttribute("aria-pressed", "true");
-    expect(await board.tip(board.style("More fills"))).toBe("More fills Blue, 25%");
+    await expect(board.inspectorRow("Fill")).toHaveAttribute("aria-label", "Fill: #1971c240");
   });
 
   test("Fill stays for the next shape: also through another tool", async ({ board }) => {
     await board.press("r");
-    await board.style("Light green").click();
+    await (await board.style("Light green")).click();
     await shape(board, "Diamond", 200, 200, 400, 300);
     await board.press("p");
     await board.press("o");
@@ -380,8 +379,8 @@ test.describe("Fill and outline", () => {
     await board.drag([[600, 200], [700, 250], [650, 300]]);
     const before = await board.objects();
     await board.press("Control+a");
-    await board.style("Light orange").click();
-    await board.style("Dotted").click();
+    await (await board.style("Light orange")).click();
+    await (await board.style("Dotted")).click();
     const after = await board.objects();
     expect(after[0]).toMatchObject({ shape: "rect", fill: "#ffe8cc", outline: "dotted" });
     expect(after[1]).toMatchObject({ shape: "cylinder", fill: "#ffe8cc", outline: "dotted" });
@@ -389,18 +388,18 @@ test.describe("Fill and outline", () => {
     // Both are the style for new shapes now.
     await board.press("Escape");
     await board.press("r");
-    await expect(board.style("Light orange")).toHaveAttribute("aria-pressed", "true");
-    await expect(board.style("Dotted")).toHaveAttribute("aria-pressed", "true");
+    await expect(await board.style("Light orange")).toHaveAttribute("aria-pressed", "true");
+    await expect(await board.style("Dotted")).toHaveAttribute("aria-pressed", "true");
   });
 
   test("No fill takes the fill away again", { tag: "@regression" }, async ({ board }) => {
     await board.press("r");
-    await board.style("Light grey").click();
+    await (await board.style("Light grey")).click();
     await board.drag([[200, 200], [400, 300]]);
     expect(await board.colorAt(300, 250, 0)).toBe(LIGHT_GREY);
     await board.press("v");
     await board.click(200, 250);
-    await board.style("No fill").click();
+    await (await board.style("No fill")).click();
     await board.frame();
     expect((await board.objects())[0].fill).toBeUndefined();
     expect(await board.ink(300, 250, 0)).toBe(0);

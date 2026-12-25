@@ -48,11 +48,11 @@ async function pixels(board: Board, id: string, hex: string): Promise<number> {
 
 test("White text on a dark fill: on the board and as SVG, and Ctrl+Z makes it black again", async ({ board, page }) => {
   await open(board, shape("a", 300, { fill: "#1971c2" }));
-  await expect(ink(board, "As")).toHaveAttribute("aria-pressed", "true");
+  await expect(await ink(board, "As")).toHaveAttribute("aria-pressed", "true");
   expect(await pixels(board, "a", WHITE)).toBe(0);
-  await ink(board, "White").click();
+  await (await ink(board, "White")).click();
   expect(await at(board, "a")).toMatchObject({ textColor: WHITE, color: BLACK });
-  await expect(ink(board, "White")).toHaveAttribute("aria-pressed", "true");
+  await expect(await ink(board, "White")).toHaveAttribute("aria-pressed", "true");
   expect(await pixels(board, "a", WHITE)).toBeGreaterThan(30);
   await board.press("Control+Shift+E");
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("dialog", { name: "Export" }).getByRole("button", { name: "Download SVG" }).click()]);
@@ -67,7 +67,7 @@ test("White text on a dark fill: on the board and as SVG, and Ctrl+Z makes it bl
 
 test("Another outline: the text with a colour of its own keeps it, the other follows", async ({ board }) => {
   await open(board, shape("a", 300, { textColor: BLACK }), shape("b", 600));
-  await board.style("Red").click();
+  await (await board.style("Red")).click();
   expect(await at(board, "a")).toMatchObject({ color: RED, textColor: BLACK });
   expect(await at(board, "b")).toMatchObject({ color: RED });
   expect(await at(board, "b")).not.toHaveProperty("textColor");
@@ -105,15 +105,15 @@ test("No text, no text colour: neither the quick bar nor the inspector has one",
   await open(board, shape("a", 300, { text: undefined }));
   await expect(board.quickBar().getByRole("button", { name: "Fill", exact: true })).toBeVisible();
   await expect(barButton(board)).toHaveCount(0);
-  await expect(ink(board, "White")).toHaveCount(0);
+  await expect(await ink(board, "White")).toHaveCount(0);
 });
 
 test("Texts that differ: none is pressed, and As the outline is for both", async ({ board }) => {
   await open(board, shape("a", 300, { textColor: WHITE }), shape("b", 600));
-  for (const name of ["As", "White", "Black"]) await expect(ink(board, name)).toHaveAttribute("aria-pressed", "false");
-  await ink(board, "As").click();
+  for (const name of ["As", "White", "Black"]) await expect(await ink(board, name)).toHaveAttribute("aria-pressed", "false");
+  await (await ink(board, "As")).click();
   for (const id of ["a", "b"]) expect(await at(board, id)).not.toHaveProperty("textColor");
-  await expect(ink(board, "As")).toHaveAttribute("aria-pressed", "true");
+  await expect(await ink(board, "As")).toHaveAttribute("aria-pressed", "true");
 });
 
 test("The text colour goes along: a pasted style makes the text white", async ({ board }) => {
@@ -130,10 +130,11 @@ test("The text colour goes along: a pasted style makes the text white", async ({
 
 test("any colour from the picker shows while it is picked, and new shapes start without it", { tag: "@regression" }, async ({ board }) => {
   await open(board, shape("a", 300));
-  const panel = await board.picker("More text colours");
+  const panel = await board.open("Text");
+  await panel.getByRole("button", { name: "Own colour" }).click();
   await panel.getByRole("textbox", { name: "Hex" }).fill("#7048e8");
   await expect.poll(() => pixels(board, "a", "#7048e8")).toBeGreaterThan(30);
-  await board.press("Escape");
+  await board.closePopup();
   await expect.poll(async () => (await at(board, "a")).textColor).toBe("#7048e8");
   await board.press("r");
   await board.drag([[600, 400], [700, 460]]);

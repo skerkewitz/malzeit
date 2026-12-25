@@ -115,7 +115,7 @@ test("Delete a connected frame: the arrow stays and no longer sticks", async ({ 
 /** Picks the elbow for new connectors. */
 async function elbows(board: Board): Promise<void> {
   await board.press("a");
-  await board.style("Elbow").click();
+  await (await board.style("Elbow")).click();
 }
 
 test("From a box to its own frame: an elbow reaches the edge from inside and moves along", async ({ board }) => {
@@ -159,9 +159,9 @@ test("A cross: two strokes cross on the line's end, with nothing of the line bey
   const a = await arrow(board, [[200, 300], [350, 300], [500, 300]]);
   await board.press("v");
   await board.click(350, 300);
-  await board.style("End: Cross").click();
+  await (await board.style("End: Cross")).click();
   expect(await get(board, a.id)).toMatchObject({ endHead: "cross" });
-  await board.press("Escape");
+  await board.deselect();
   await board.frame();
   const at = async (x: number, y: number) => (await board.ink(x, y, 0)) > 100;
   const tips = [];
@@ -178,7 +178,7 @@ test("An arrow at a frame comes back: saved with a cross and opened again, it fo
   const a = await arrow(board, [[150, 280], [300, 280], [400, 280]]);
   await board.press("v");
   await board.click(250, 280);
-  await board.style("End: Cross").click();
+  await (await board.style("End: Cross")).click();
   const download = page.waitForEvent("download");
   await board.press("Control+s");
   const text = await readFile(await (await download).path(), "utf8");

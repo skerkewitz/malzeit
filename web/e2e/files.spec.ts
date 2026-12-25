@@ -110,7 +110,7 @@ test("Save while writing: the note is finished and saved", async ({ board, page 
 
 test("Everything comes back: a file holds every kind of object with all its properties", async ({ board, page }) => {
   await board.drag([[100, 600], [200, 650], [300, 600]]);
-  await board.style("Red").click();
+  await (await board.style("Red")).click();
   await board.width(6);
   await board.press("l");
   await board.drag([[100, 200], [300, 200]]);
@@ -121,10 +121,11 @@ test("Everything comes back: a file holds every kind of object with all its prop
   await page.keyboard.type("Hello");
   await board.press("Escape");
   await board.press("n");
-  await board.style("Pink").click();
+  await (await board.style("Pink")).click();
+  await board.closePopup();
   await board.click(800, 400);
   await page.keyboard.type("API");
-  await board.press("Escape");
+  await board.deselect();
   await board.press("a");
   await board.drag([[600, 650], [800, 400]]);
   const { data } = await save(board);
@@ -247,7 +248,7 @@ test("Drag a file that may be a board: the line names what happens to a board fi
 
 test("Everything comes back: a saved board comes back whole in another browser", async ({ board, browser, baseURL }) => {
   await board.drag([[100, 600], [200, 650], [300, 600]]);
-  await board.style("Red").click();
+  await (await board.style("Red")).click();
   await board.press("l");
   await board.drag([[100, 200], [300, 200]]);
   await note(board, 800, 400, "API");
@@ -397,8 +398,8 @@ test("Open a file: opening a file starts a new history", async ({ board }) => {
 test.describe("Shapes in files", () => {
   test("Shapes come back: a dashed cylinder filled light grey, with large growing text", async ({ board, browser, baseURL, page }) => {
     await board.press("r");
-    await board.style("Light grey").click();
-    await board.style("Dashed").click();
+    await (await board.style("Light grey")).click();
+    await (await board.style("Dashed")).click();
     await board.chooseShape("Cylinder");
     await board.drag([[300, 200], [450, 400]]);
     await board.press("v");
@@ -406,8 +407,8 @@ test.describe("Shapes in files", () => {
     await page.keyboard.type("orders");
     await board.press("Escape");
     await board.click(300, 300);
-    await board.style("Text size 36").click();
-    await board.style("Grow").click();
+    await (await board.style("Text size 36")).click();
+    await (await board.style("Grow")).click();
     const objects = await board.objects();
     expect(objects[0]).toMatchObject({ shape: "cylinder", fill: "#f1f3f5", outline: "dashed", text: "orders", textSize: 36, fit: "grow" });
     const { name, data } = await save(board);
@@ -453,7 +454,7 @@ test.describe("Shapes in files", () => {
     const at = (bx: number, by: number): [number, number] => [(bx - x) * zoom, (by - y) * zoom];
     await board.press("v");
     await board.click(...at(200, 250));
-    await board.style("Light blue").click();
+    await (await board.style("Light blue")).click();
     await page.mouse.dblclick(...at(300, 250));
     await page.keyboard.type("API");
     await board.press("Escape");

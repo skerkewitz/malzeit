@@ -24,7 +24,7 @@ test("Name and key: one control of each bar", async ({ board, page }) => {
   await rectangle(board);
   expect(await board.tip(board.quickBar().getByRole("button", { name: "Delete" }))).toBe("Delete [Delete]");
   expect(await board.tip(board.quickBar().getByRole("button", { name: "More", exact: true }))).toBe("More actions");
-  expect(await board.tip(board.inspector().getByRole("button", { name: "Dashed" }))).toBe("Dashed");
+  expect(await board.tip(await board.setting("button", "Dashed"))).toBe("Dashed");
 });
 
 test("A control that cannot be used: Undo with nothing to undo shows its key", async ({ board }) => {
@@ -33,7 +33,7 @@ test("A control that cannot be used: Undo with nothing to undo shows its key", a
 });
 
 test("The setting in the second line: the pen in red says so", async ({ board }) => {
-  await board.style("Red").click();
+  await (await board.style("Red")).click();
   expect(await board.tip(board.button("Pen"))).toBe("Pen [P] Red, width 3");
 });
 
@@ -139,10 +139,11 @@ test("No tooltip on touch: a tap picks the tool and shows none", async ({ board,
 });
 
 test("a setting that changes while its tooltip shows: the second line follows and the tooltip stays", { tag: "@regression" }, async ({ board, page }) => {
+  const red = await board.style("Red");
   expect(await board.tip(board.button("Pen"))).toBe("Pen [P] Black, width 3");
   await tooltip(page).evaluate((box) => box.addEventListener("toggle", () => (box.dataset.toggled = "yes")));
   // Without the pointer, which would leave the button: as when the change comes from elsewhere.
-  await board.style("Red").evaluate((button: HTMLElement) => button.click());
+  await red.evaluate((button: HTMLElement) => button.click());
   await expect(tooltip(page)).toContainText("Red, width 3");
   await expect(board.button("Pen")).toHaveAccessibleDescription("P Red, width 3");
   await expect(tooltip(page)).not.toHaveAttribute("data-toggled");

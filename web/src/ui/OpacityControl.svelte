@@ -154,7 +154,6 @@
     grid-template-columns: 58px 1fr 46px 12px;
     align-items: center;
     gap: 6px;
-    padding: 0 12px 8px;
   }
 
   .track {

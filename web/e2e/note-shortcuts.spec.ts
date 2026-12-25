@@ -42,7 +42,7 @@ test("Italic without a selection: Ctrl+I puts an empty pair with the caret betwe
 
 test("Formatting keys in a plain note: Ctrl+B changes nothing", async ({ board, page }) => {
   await board.press("n");
-  await board.style("Plain").click();
+  await (await board.style("Plain")).click();
   await board.click(400, 400);
   await page.keyboard.type("ship today");
   await selectBack(board, 5);

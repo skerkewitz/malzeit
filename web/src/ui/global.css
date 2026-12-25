@@ -242,6 +242,11 @@ body {
   box-shadow: var(--ui-raise);
 }
 
+.ui-segments button[aria-disabled="true"] {
+  color: var(--ui-text-3);
+  cursor: default;
+}
+
 /* Eight or nine choices do not fit beside their label in one row: rows of four or five. */
 .ui-segments:is(.ui-fours, .ui-fives) {
   display: grid;

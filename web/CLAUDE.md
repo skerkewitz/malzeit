@@ -36,6 +36,10 @@ finds out again each time.
   pasted, inserted or restyled and ready only later (ADR-6J2T828A, ADR-6J2ZX14D).
 - `Board.tip(control)` rests the pointer on a control and gives its tooltip as
   "Name [key] detail"; the controls have no `title` to read.
+- The inspector shows a setting only in the popup of its row, so a test opens the row first: `Board.open(row)` gives the popup, and
+  `Board.setting`, `style` and `colours` open the right one themselves, from the tables `ROWS` and `LINE_ROWS` in `e2e/fixtures.ts`. An
+  open popup lies over the board and takes the clicks there, and the first Escape closes only it: `closePopup` before a click on the board,
+  `deselect` instead of Escape.
 - A test waits for the state it needs, never for a fixed time: `expect.poll` on the board, the
   room (`Person.synced`, `Person.joined`) or what the browser kept (`Board.kept`,
   `Person.roomKept`). That something did not happen is shown by something that comes after it:

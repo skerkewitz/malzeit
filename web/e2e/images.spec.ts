@@ -174,7 +174,7 @@ test.describe("an image on the board", () => {
 
   test("Image takes any proportions; Image keeps its proportions: without Shift the box follows the pointer, with Shift it keeps the picture's proportions", async ({ board }) => {
     await screenshot(board);
-    await board.keepProportions().click();
+    await (await board.keepProportions()).click();
     const box = (await board.selectionBox())!;
     const [x, y] = [box.x2 - 4, box.y2 - 4];
     await board.drag([[x, y], [x - 200, y - 200]]);
@@ -190,7 +190,7 @@ test.describe("an image on the board", () => {
     expect(image.w).toBeCloseTo(200, 0);
     // Shift keeps the proportions once and does not switch the setting on.
     expect(image).not.toHaveProperty("keepRatio");
-    await expect(board.keepProportions()).toHaveAttribute("aria-pressed", "false");
+    await expect(await board.keepProportions()).toHaveAttribute("aria-pressed", "false");
   });
 
   test("Arrow to a part of a screenshot", async ({ board }) => {
@@ -219,7 +219,7 @@ test.describe("an image on the board", () => {
     await board.press("r");
     await board.drag([[700, 600], [800, 700]]);
     await board.press("Control+a");
-    await board.style("Red").click();
+    await (await board.style("Red")).click();
     const [after, rect] = await board.objects();
     expect(after).toEqual(image);
     expect(rect).toMatchObject({ type: "shape", shape: "rect", color: "#e03131" });

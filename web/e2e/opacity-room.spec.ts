@@ -16,13 +16,13 @@ test("An agent fades a group: everyone sees it pale, and the inspector says 40%"
   await stefan.press("v");
   await stefan.click(480, 480);
   expect(await stefan.selection()).toHaveLength(2);
-  await expect(stefan.inspector().getByRole("spinbutton", { name: "Opacity in percent" })).toHaveValue("40");
+  await expect(await stefan.setting("spinbutton", "Opacity in percent")).toHaveValue("40");
 });
 
 test("Others see a group fade, and when its objects say different things both see the lowest one's", { tag: "@regression" }, async ({ people }) => {
   const stefan = await people.open("Stefan");
   await stefan.press("r");
-  await stefan.style("Light blue").click();
+  await (await stefan.style("Light blue")).click();
   await stefan.drag([[300, 300], [400, 400]]);
   await stefan.press("r");
   await stefan.drag([[500, 300], [600, 400]]);
@@ -30,22 +30,22 @@ test("Others see a group fade, and when its objects say different things both se
   await stefan.press("Control+g");
   const anna = await people.join("Anna", await stefan.share());
   await expect.poll(async () => (await anna.objects()).length).toBe(2);
-  const field = (person: typeof stefan) => person.inspector().getByRole("spinbutton", { name: "Opacity in percent" });
+  const field = (person: typeof stefan) => person.setting("spinbutton", "Opacity in percent");
   await stefan.press("Control+a");
-  await field(stefan).fill("40");
-  await field(stefan).press("Enter");
+  await (await field(stefan)).fill("40");
+  await (await field(stefan)).press("Enter");
   await stefan.synced();
   await anna.press("v");
   await anna.press("Control+a");
-  await expect(field(anna)).toHaveValue("40");
+  await expect(await field(anna)).toHaveValue("40");
   // Anna locks nothing and groups nothing: only the upper one's value goes, as when it came into the group just then.
   await stefan.press("Escape");
   await stefan.click(550, 350);
   await stefan.page.mouse.dblclick(550, 350);
   await expect.poll(async () => (await stefan.selection()).length).toBe(1);
-  await field(stefan).fill("50");
-  await field(stefan).press("Enter");
+  await (await field(stefan)).fill("50");
+  await (await field(stefan)).press("Enter");
   await stefan.synced();
   await expect.poll(async () => (await anna.objects()).map((o) => [o.opacity ?? 1, Object.values(o.groupOpacity as Record<string, number>)[0]])).toEqual([[1, 0.4], [0.5, 0.4]]);
-  await expect(field(anna)).toHaveValue("40");
+  await expect(await field(anna)).toHaveValue("40");
 });

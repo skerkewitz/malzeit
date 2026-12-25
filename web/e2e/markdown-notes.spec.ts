@@ -122,11 +122,11 @@ test("Turn Markdown off for a note: Plain shows the text as typed, and Ctrl+Z tu
   await board.press("v");
   await board.click(400, 450);
   expect(await board.selection()).toEqual([id]);
-  await expect(board.style("Markdown")).toHaveAttribute("aria-pressed", "true");
-  await board.style("Plain").click();
+  await expect(await board.style("Markdown")).toHaveAttribute("aria-pressed", "true");
+  await (await board.style("Plain")).click();
   expect((await board.objects())[0]).not.toHaveProperty("markdown");
   expect(await layoutOf(board, id)).toBeNull();
-  await expect(board.style("Plain")).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.style("Plain")).toHaveAttribute("aria-pressed", "true");
   // Centred now: the stars and the word cross the middle of the note.
   await board.press("Escape");
   expect(await board.darkPixels(400, 400, 10)).toBeGreaterThan(5);
@@ -137,7 +137,7 @@ test("Turn Markdown off for a note: Plain shows the text as typed, and Ctrl+Z tu
 
 test("Plain notes placed next: with Plain picked for the note tool, a new note shows its marks", async ({ board, page }) => {
   await board.press("n");
-  await board.style("Plain").click();
+  await (await board.style("Plain")).click();
   await board.click(400, 400);
   await expect(board.noteField()).toHaveCSS("text-align", "center");
   await page.keyboard.type("**a**");
@@ -145,25 +145,25 @@ test("Plain notes placed next: with Plain picked for the note tool, a new note s
   const [placed] = await board.objects();
   expect(placed).toMatchObject({ text: "**a**" });
   expect(placed).not.toHaveProperty("markdown");
-  await expect(board.style("Plain")).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.style("Plain")).toHaveAttribute("aria-pressed", "true");
 });
 
 test("the switch turns Markdown on for the open note, also when new notes have it @regression", async ({ board, page }) => {
   await board.press("n");
-  await board.style("Plain").click();
+  await (await board.style("Plain")).click();
   await board.click(400, 400);
   await page.keyboard.type("**a**");
-  await board.style("Markdown").click();
+  await (await board.style("Markdown")).click();
   await expect(board.noteField()).toHaveCSS("text-align", "left");
   await expect(board.noteField()).toBeFocused();
-  await board.press("Escape");
+  await board.deselect();
   expect((await board.objects())[0]).toMatchObject({ text: "**a**", markdown: true });
 });
 
 test("The note tool shows Markdown: Markdown is pressed below the note colours after the page loads", async ({ board }) => {
   await board.press("n");
-  await expect(board.style("Markdown")).toHaveAttribute("aria-pressed", "true");
-  await expect(board.style("Plain")).toHaveAttribute("aria-pressed", "false");
+  await expect(await board.style("Markdown")).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.style("Plain")).toHaveAttribute("aria-pressed", "false");
   // The quick bar has no switch.
   await note(board, 400, 400, "a");
   await board.press("v");
@@ -173,20 +173,20 @@ test("The note tool shows Markdown: Markdown is pressed below the note colours a
 
 test("A plain and a Markdown note selected: neither is pressed, and Markdown turns it on for both", async ({ board }) => {
   await note(board, 300, 300, "*a*");
-  await board.style("Plain").click();
+  await (await board.style("Plain")).click();
   await note(board, 600, 300, "*b*");
   await board.press("v");
   await board.press("Control+a");
   expect(await board.selection()).toHaveLength(2);
-  await expect(board.style("Markdown")).toHaveAttribute("aria-pressed", "false");
-  await expect(board.style("Plain")).toHaveAttribute("aria-pressed", "false");
-  await board.style("Markdown").click();
+  await expect(await board.style("Markdown")).toHaveAttribute("aria-pressed", "false");
+  await expect(await board.style("Plain")).toHaveAttribute("aria-pressed", "false");
+  await (await board.style("Markdown")).click();
   expect((await board.objects()).map((o) => o.markdown)).toEqual([true, true]);
 });
 
 test("Markdown comes back: a saved note with Markdown on and one with it off open as they were", async ({ board, browser, baseURL }) => {
   await note(board, 300, 300, "**on**");
-  await board.style("Plain").click();
+  await (await board.style("Plain")).click();
   await note(board, 600, 300, "**off**");
   const objects = await board.objects();
   const { name, data } = await save(board);

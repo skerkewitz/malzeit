@@ -25,7 +25,7 @@ async function drawAll(board: Board): Promise<void> {
 
 test("Draw each further shape: it fills the box in the chosen colour, and the inspector shows it", async ({ board }) => {
   await board.press("r");
-  await board.style("Red").click();
+  await (await board.style("Red")).click();
   await drawAll(board);
   const drawn = await board.objects();
   expect(drawn).toHaveLength(8);
@@ -37,8 +37,10 @@ test("Draw each further shape: it fills the box in the chosen colour, and the in
     expect(drawn[i]).not.toHaveProperty("meaning");
     // The middle of the upper edge is on every outline.
     expect(await board.ink(x + w / 2, y)).toBeGreaterThan(100);
+    // The popup lies over the last ones of a row.
+    await board.closePopup();
     await board.click(x + w / 2, y);
-    await expect(board.inspector().getByRole("group", { name: "More shapes" }).getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(await board.setting("button", name)).toHaveAttribute("aria-pressed", "true");
   }
 });
 
@@ -79,7 +81,7 @@ test("Text beside the inner lines: it wraps between the lines of a double-sided 
 
 test("Further shapes come back: a file with the eight opens with the same shapes", async ({ board, browser, baseURL }) => {
   await board.press("r");
-  await board.style("Light blue").click();
+  await (await board.style("Light blue")).click();
   await drawAll(board);
   const objects = await board.objects();
   const { name, data } = await save(board);

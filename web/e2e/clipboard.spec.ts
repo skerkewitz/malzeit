@@ -65,7 +65,7 @@ test("with the pointer off the canvas, a paste lands in the middle of the canvas
 
 test("Between tabs: a note copied in one tab pastes into another", async ({ board, context }) => {
   await board.press("n");
-  await board.style("Pink").click();
+  await (await board.style("Pink")).click();
   await note(board, 300, 300, "shared");
   await board.press("Control+a");
   await board.press("Control+c");
