@@ -14,7 +14,7 @@ import type { TypedLines } from "../search";
 import { inFont, LINE_HEIGHT, type Measure } from "../text";
 import type { ShapeObject } from "../types";
 import { boxIn, cutCodeIn, endsIn, fontIn, isNumber, keptIn, lineOf, markdownIn } from "./checks";
-import type { ObjectDefinition } from "./definition";
+import { turnable } from "./turnable";
 
 /** The box of `o` with its text, which may stick out at the top and bottom and, a long word, at the
  * side. */
@@ -53,7 +53,7 @@ function drawWords(painter: Painter, o: ShapeObject, text: PlacedText | ShapeTex
   painter.text({ ...typedLines(o, text), color });
 }
 
-export const shape: ObjectDefinition<ShapeObject> = {
+export const shape = turnable<ShapeObject>({
   /** The `rect` and `ellipse` objects of 0.2.0 and older become shapes this way (ADR-6HPC35GD),
    * and a rounded box of format 12 and older a rectangle with the radius it was drawn with
    * (ADR-6HVT8MTV). Only rectangles draw a radius; one left on another kind, as by a change of
@@ -186,4 +186,4 @@ export const shape: ObjectDefinition<ShapeObject> = {
   words: (o) => o.text ?? "",
   reads: ({ text = "", markdown }) => [{ place: "text", text: markdown ? readable(text) : text }],
   laid: (o, measure) => (o.text ? (shapeFormatted(o, measure) ?? typedLines(o, shapeTextLayout(o, measure))) : null),
-};
+});

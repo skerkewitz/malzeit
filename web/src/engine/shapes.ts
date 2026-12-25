@@ -15,6 +15,7 @@ import { cornerPoints, PENTAGON, roomInside } from "./polygon";
 import { layoutRich, type PlacedText } from "./richText";
 import { inFont, LINE_HEIGHT, type Measure } from "./text";
 import { blockHeight, layoutText, type TextLayout } from "./textLayout";
+import { angleOf, middleOf, turnedAgain } from "./turn";
 import type { Corners, FlowKind, FormMeaning, OutlineStyle, ShapeEntry, ShapeKind, ShapeObject, TextAlign, TextFit } from "./types";
 
 /** The plain entries of the chooser in the order it shows them; the rounded box and Square are
@@ -782,5 +783,10 @@ export function widthFor(o: ShapeObject): (h: number) => number {
 /** `o` at least as tall as its text needs, if it grows, from its top left corner. */
 export function grown(o: ShapeObject, measure: Measure): ShapeObject {
   const h = grownHeight(o, measure);
-  return h === o.h ? o : { ...o, h, w: widthFor(o)(h) };
+  return h === o.h ? o : resized(o, { w: widthFor(o)(h), h });
+}
+
+/** `o` with the sides `size`, its upper left corner where it is, also at an angle. */
+export function resized(o: ShapeObject, size: { w: number; h: number }): ShapeObject {
+  return turnedAgain({ ...o, ...size }, middleOf(o), angleOf(o));
 }

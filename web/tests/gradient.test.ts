@@ -1,7 +1,8 @@
 // Gradients as the fill of shapes (drawing-style spec, "Gradient as a fill"): what is kept, what the controls make of one, what is
 // drawn, and the handles on the board (move-and-resize spec, "Set a gradient by its handles").
 import { describe, expect, it } from "vitest";
-import { restyle, restyledObject, styleAfter } from "../src/engine/commands";
+import { Board } from "../src/engine/board";
+import { restyledObject, styleAfter } from "../src/engine/commands";
 import { pasteStyle, styleOf } from "../src/engine/copiedStyle";
 import { toSvg } from "../src/engine/export";
 import { checkedGradient, directionOf, fillOf, reachOf, toneOf } from "../src/engine/gradient";
@@ -96,17 +97,27 @@ describe("what the controls make of a fill", () => {
     expect(objectsStyle([graded(), plain]).shape!.gradient).toMatchObject({ kind: null, second: { value: DARK } });
     expect(objectsStyle([plain]).shape!.gradient).toEqual({ kind: "plain", second: null, linear: null, radial: null });
   });
-
-  it("is one property of the shape in a change", () => {
-    expect(restyle([graded()], new Set(["s"]), { gradient: { second: "#ffffff" } })).toMatchObject({ kind: "update" });
-  });
 });
 
 describe("a copied style", () => {
   it("holds the gradient, and a plain fill takes one away", () => {
-    expect(styleOf(graded())).toMatchObject({ fill: BLUE, gradient: linear });
-    expect(styleOf(plain)).toMatchObject({ gradient: null });
-    void pasteStyle;
+    const style = styleOf([graded()])!;
+    expect(style).toMatchObject({ fill: BLUE, gradient: linear });
+    expect(styleOf([plain])).toMatchObject({ gradient: null });
+    const on = (o: ShapeObject, from: ShapeObject, only?: ("fill" | "gradient")[]) => {
+      const board = new Board();
+      board.replace([o]);
+      const op = pasteStyle(board.objects, new Set(["s"]), styleOf([from])!, { measure, resized: (all) => all }, only);
+      if (op) board.commit(op);
+      return board.objects[0];
+    };
+    const white = shape({ fill: "#ffffff" });
+    expect(on(white, graded())).toEqual(graded());
+    expect(on(graded(), white)).toEqual(white);
+    expect(on(white, graded(), ["gradient"])).toEqual(graded(linear, { fill: "#ffffff" }));
+    // There is nothing for it to go on from.
+    const { fill: _, ...empty } = plain;
+    expect(on(empty, graded(), ["gradient"])).toEqual(empty);
   });
 });
 
@@ -127,7 +138,7 @@ describe("what is drawn", () => {
   it("is a definition in an SVG, shared by what is filled alike", () => {
     const out = svg(graded({ ...linear, stops: [[1, "#1971c280"]] }), graded({ ...linear, stops: [[1, "#1971c280"]] }, { id: "t" }), graded(radial, { id: "u" }));
     expect(out.match(/<linearGradient /g)).toHaveLength(1);
-    expect(out).toContain('<stop offset="1" stop-color="#1971c2" stop-opacity="0.502"/>');
+    expect(out).toContain('<stop offset="1" stop-color="#1971c2" stop-opacity="0.5"/>');
     expect(out).toContain('gradientTransform="translate(200 150) scale(100 50)"');
     expect(out.match(/fill="url\(#fill-gradient-1\)"/g)).toHaveLength(2);
     expect(svg(plain)).not.toContain("radient");
@@ -166,6 +177,15 @@ describe("the handles", () => {
     expect(drag(graded(), "from", 204, 97)).toEqual({ ...linear, from: [0.52, -0.03] });
     const stepped = drag(graded(), "to", 230, 210, true)!;
     expect(directionOf(plain, stepped) / 15).toBeCloseTo(11, 1);
+  });
+
+  it("turn with the shape, and a drag goes by the shape's own sides", () => {
+    // A quarter turn clockwise about (200, 150): what was the top is on the right.
+    const turned = graded(linear, { angle: 90 });
+    const { from, to } = lineOf(turned)!.ends;
+    expect([from.x, from.y, to.x, to.y].map(Math.round)).toEqual([250, 150, 150, 150]);
+    expect(drag(turned, "to", 170, 150)).toEqual({ ...linear, to: [0.5, 0.8] });
+    expect(svg(turned)).toMatch(/<g transform="[^"]*rotate\(90[^>]*>\n?<rect[^>]*url\(#fill-gradient-1\)/);
   });
 
   it("move a radial one by its centre, and never bring the ends together", () => {

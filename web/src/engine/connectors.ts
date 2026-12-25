@@ -12,7 +12,7 @@ import { definitionOf } from "./objects";
 import { outlineWidth } from "./shapes";
 import type { Measure } from "./text";
 import { outlinePoints, ownBox, pointInLoop } from "./transform";
-import { angleOf, middleOf, turnedPlace, upright } from "./turn";
+import { angleOf, boardPlace, middleOf, ownPlace, turnedPlace, upright } from "./turn";
 import type { Binding, BoardObject, FrameObject, ImageObject, ConnectorObject, MermaidObject, NoteObject, ShapeObject, TextObject } from "./types";
 
 /** How close to a target's outline an end still sticks, in screen pixels. */
@@ -83,11 +83,16 @@ export function bindTo(target: Target, atX: number, atY: number, measure: Measur
   return { id: target.id, fx: b.w ? (x - b.x) / b.w : 0.5, fy: b.h ? (y - b.y) / b.h : 0.5, ...(exact && !isFrame(target) && { exact: true as const }) };
 }
 
-/** Where an end at (x, y) in the box of `target` is on its form: there, but for an arc, of which much of the box can
+/** Where an end at (x, y) on the board, in the box of `target`, is on its form: there, but for an arc, of which much of the box can
  * be empty. An end that is not on what is drawn of it goes to the nearest place that is (connectors spec, "Ends at an arc");
  * one in the hole of a ring goes halfway into the ring, so that the line stops at the edge it comes to. */
 export function onForm(target: Target, x: number, y: number, measure: Measure): { x: number; y: number } {
   if (target.type !== "shape" || target.shape !== "arc") return { x, y };
+  if (angleOf(target)) {
+    // Worked out before the turn, as the angles of the arc count from its own top.
+    const own = ownPlace({ x, y }, target);
+    return boardPlace(onForm(upright(target), own.x, own.y, measure), target);
+  }
   const loop = outlinePoints(target, measure);
   if (pointInLoop(x, y, loop)) return { x, y };
   const inRing = fromHole(target, x, y);

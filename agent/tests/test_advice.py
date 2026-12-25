@@ -175,6 +175,15 @@ class ThroughTest(AdviceCase):
         self.assertEqual(self.warned(line("asks", "a", "b"), shape("middle", 350, 0, text="Server", fill="#a5d8ff", gradient=gradient)), [])
         self.assertEqual(len(self.warned({"set": "middle", "props": {"x": 360, "gradient": {**gradient, "stops": [[1, "#1971c200"]]}}})), 1)
 
+    def test_words_at_an_angle_are_where_they_are_on_the_board(self):
+        # Upright this text is below the line, and running upwards it lies across it.
+        self.change(line("asks", "a", "b"))
+        self.assertEqual(self.warned(text("up", 200, 100, "A label that runs upwards")), [])
+        self.assert_one(self.warned({"set": "up", "props": {"angle": 270}}), '"asks" runs through the text of "up"')
+        # The other way round for a line beside the words of a shape.
+        self.assertEqual(self.warned(line("down", (640, 60), (640, 400)), shape("wide", 540, 200, 200, 100, text="Rooms", textAlign="left")), [])
+        self.assert_one(self.warned({"set": "wide", "props": {"angle": 90}}), '"down" runs through the text of "wide"')
+
     def test_a_connector_that_follows_a_moved_object(self):
         self.change(text("t", 400, 300, "Free"), line("asks", "a", "b"))
         self.assert_one(self.warned({"set": "b", "props": {"y": 540}}), '"asks" runs through the text of "t"')

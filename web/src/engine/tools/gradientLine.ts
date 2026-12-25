@@ -5,7 +5,7 @@ import { opaque } from "../color";
 import { Groups } from "../groups";
 import type { Guide } from "../snap";
 import type { Measure } from "../text";
-import { angleOf, middleOf, turnedPlace } from "../turn";
+import { angleOf, boardPlace, ownPlace } from "../turn";
 import type { BoardObject, Gradient, ShapeObject } from "../types";
 import { dotsOf } from "./dots";
 import { arcHandles, frameCorners, HANDLE_REACH, HANDLE_SIZE, polygonHandles, rotateHandle, sameSpot, SELECTION_COLOR, selectionFrame } from "./handles";
@@ -32,8 +32,6 @@ export interface GradientLine {
   shown: Record<GradientEnd, Point>;
 }
 
-const onBoard = (o: ShapeObject, p: Point): Point => turnedPlace(p, middleOf(o), angleOf(o));
-
 /** The line of the only selected object, when that is a shape with a gradient, not locked and not too small. */
 export function gradientLine(objects: BoardObject[], selection: ReadonlySet<string>, measure: Measure, zoom: number): GradientLine | null {
   if (selection.size !== 1) return null;
@@ -45,11 +43,11 @@ export function gradientLine(objects: BoardObject[], selection: ReadonlySet<stri
   const polygon = shape.shape === "polygon" ? polygonHandles(shape, zoom) : { corners: [], sides: [] };
   const others = [
     ...(frame ? [...frameCorners(frame), rotateHandle(frame, zoom)] : []),
-    ...[...polygon.corners, ...polygon.sides].map((p) => onBoard(shape, p)),
+    ...[...polygon.corners, ...polygon.sides].map((p) => boardPlace(p, shape)),
     ...(shape.shape === "arc" ? arcHandles(shape, zoom) : []),
     ...dotsOf(shape, zoom),
   ];
-  const ends = { from: onBoard(shape, placeOf(shape, gradient.from)), to: onBoard(shape, placeOf(shape, gradient.to)) };
+  const ends = { from: boardPlace(placeOf(shape, gradient.from), shape), to: boardPlace(placeOf(shape, gradient.to), shape) };
   return { shape, gradient, ends, shown: { from: clearOf(others, ends.from, ends.to, zoom), to: clearOf(others, ends.to, ends.from, zoom) } };
 }
 
@@ -110,8 +108,7 @@ interface Dragged {
 export function gradientDragged(original: ShapeObject, end: GradientEnd, p: Point, steps: boolean, reach: number, zoom: number): Dragged | null {
   const g = gradientOf(original);
   if (!g) return null;
-  const about = middleOf(original);
-  let to = turnedPlace(p, about, -angleOf(original));
+  let to = ownPlace(p, original);
   const guides: Guide[] = [];
   const moves = g.kind === "radial" && end === "from";
   const fixed = placeOf(original, g[end === "from" ? "to" : "from"]);

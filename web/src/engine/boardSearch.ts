@@ -2,12 +2,13 @@
 // the live layer, and how the view goes to them. All of it is this page's own: nothing of it is saved, sent or
 // exported. What is found is in search.ts.
 import type { Board } from "./board";
-import type { Box } from "./box";
+import { around, boxOf, corners, type Box } from "./box";
 import { innerFrames, isFrame } from "./frames";
 import { boxAround, hitsIn, lookedThrough, piecesOf, wanted, wordsIn, type Hit } from "./search";
 import type { Measure } from "./text";
-import { bounds } from "./transform";
-import type { BoardObject, View } from "./types";
+import { bounds, ownBox } from "./transform";
+import { angleOf, middleOf, turnedPart, turnedPoints } from "./turn";
+import type { BoardObject, Turned, View } from "./types";
 
 export interface SearchState {
   /** What is looked for, as typed. */
@@ -36,8 +37,9 @@ export interface BoardSearch {
   /** Closes the search with the present hit selected; false while it is not open. */
   end(): boolean;
   state(): SearchState | null;
-  /** Where the words that are looked for stand in the present hit, on the board; none where the board does not show them. */
-  words(): Box[];
+  /** Where the words that are looked for stand in the present hit, on the board, each box at the angle of the object;
+   * none where the board does not show them. */
+  words(): (Box & Turned)[];
   /** Says what covers the board, which a hit is not in sight under. */
   setCovered(covered: Covered): void;
   /** Calls `listener` with every new state, null once the search is closed. Returns a function to stop. */
@@ -78,6 +80,8 @@ const READABLE = 8;
 const READ_AT = 13;
 
 const touch = (a: Box, b: Box): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+/** The upright box around `box`, which can be at an angle. */
+const uprightAround = (box: Box & Turned): Box => (angleOf(box) ? boxOf(turnedPoints(corners(box), middleOf(box), angleOf(box))) : box);
 const same = (a: Hit, b: Hit): boolean => a.id === b.id && a.place === b.place;
 
 export function createSearch(ctx: SearchContext): OpenSearch {
@@ -96,7 +100,7 @@ export function createSearch(ctx: SearchContext): OpenSearch {
   let inner: ReadonlySet<string> = new Set();
   const objectOf = (id: string) => board.objects.find((o) => o.id === id);
 
-  /** The laid out text of `hit`. */
+  /** The laid out text of `hit`, as it is before the object turns. */
   const pieces = (o: BoardObject, hit: Hit, zoom: number) => (inner.has(o.id) ? [] : piecesOf(o, hit.place, measure, 1 / zoom));
 
   /** What is marked for `hit`: the object, a frame with its title; of a connector, which can reach over the whole board, the text. */
@@ -106,6 +110,9 @@ export function createSearch(ctx: SearchContext): OpenSearch {
     const whole = bounds(o, measure);
     return o.type === "connector" ? (text ?? whole) : boxAround(text ? [whole, text] : [whole])!;
   }
+
+  /** `box`, a part of `o` before that turns, where it is on the board. */
+  const onBoard = (box: Box, o: BoardObject) => turnedPart(box, { ...ownBox(o, measure), angle: angleOf(o) } as Box & Turned);
 
   const onScreen = ({ x, y, w, h }: Box, view: View): Box => ({ x: (x - view.x) * view.zoom, y: (y - view.y) * view.zoom, w: w * view.zoom, h: h * view.zoom });
 
@@ -126,7 +133,7 @@ export function createSearch(ctx: SearchContext): OpenSearch {
     const zoom = letters !== null && letters * view.zoom < READABLE ? Math.max(view.zoom, Math.min(1, READ_AT / letters)) : view.zoom;
     const text = pieces(o, hit, zoom);
     const words = wordsIn(text, wanted(state!.text), measure);
-    const parts = [markedBox(o, hit, zoom), boxAround(text), words[0]].filter((box) => box != null);
+    const parts = [markedBox(o, hit, zoom), ...[boxAround(text), words[0]].filter((box) => box != null).map((box) => uprightAround(onBoard(box, o)))];
     // Below the panel, so that it covers nothing wherever the hit then is.
     const top = Math.max(covered.top, covered.panel.y + covered.panel.h) + ROOM;
     const [w, h] = [(size.width - 2 * ROOM) / zoom, (size.height - covered.bottom - ROOM - top) / zoom];
@@ -147,10 +154,10 @@ export function createSearch(ctx: SearchContext): OpenSearch {
     return { text, hits, at: at >= 0 ? at : Math.min(Math.max(0, before.at), hits.length - 1) };
   }
 
-  function words(): Box[] {
+  function words(): (Box & Turned)[] {
     const hit = state?.hits[state.at];
     const o = hit && objectOf(hit.id);
-    return o ? wordsIn(pieces(o, hit, ctx.view().zoom), wanted(state!.text), measure) : [];
+    return o ? wordsIn(pieces(o, hit, ctx.view().zoom), wanted(state!.text), measure).map((box) => onBoard(box, o)) : [];
   }
 
   function close(): void {
@@ -211,25 +218,38 @@ export function createSearch(ctx: SearchContext): OpenSearch {
       const window = { x: view.x, y: view.y, w: size.width * pixel, h: size.height * pixel };
       const objects = new Map(board.objects.map((o) => [o.id, o]));
       canvas.save();
+      /** Goes on with `draw` where `place` is upright. */
+      const turned = (place: Box & Turned, draw: () => void): void => {
+        const { x, y } = middleOf(place);
+        canvas.save();
+        canvas.translate(x, y);
+        canvas.rotate((angleOf(place) * Math.PI) / 180);
+        canvas.translate(-x, -y);
+        draw();
+        canvas.restore();
+      };
       const mark = (hit: Hit, present: boolean): void => {
         const o = objects.get(hit.id);
         if (!o) return;
-        const { x, y, w, h } = markedBox(o, hit, view.zoom);
         const gap = MARK_GAP * pixel;
-        const box = { x: x - gap, y: y - gap, w: w + 2 * gap, h: h + 2 * gap };
-        if (!touch(box, window)) return;
-        canvas.beginPath();
-        canvas.roundRect(box.x, box.y, box.w, box.h, gap);
-        canvas.lineWidth = (present ? 3.5 : 1.5) * pixel;
-        canvas.strokeStyle = present ? MARK.color : MARK.quiet;
-        canvas.stroke();
+        // Round an object at an angle as the selection border is.
+        const place = angleOf(o) ? onBoard(ownBox(o, measure), o) : markedBox(o, hit, view.zoom);
+        const box = around(place, gap);
+        if (!touch(uprightAround({ ...place, ...box }), window)) return;
+        turned(place, () => {
+          canvas.beginPath();
+          canvas.roundRect(box.x, box.y, box.w, box.h, gap);
+          canvas.lineWidth = (present ? 3.5 : 1.5) * pixel;
+          canvas.strokeStyle = present ? MARK.color : MARK.quiet;
+          canvas.stroke();
+        });
       };
       state.hits.forEach((hit, i) => {
         if (i !== state!.at) mark(hit, false);
       });
       mark(state.hits[state.at], true);
       canvas.fillStyle = MARK.words;
-      for (const { x, y, w, h } of words()) canvas.fillRect(x, y, w, h);
+      for (const word of words()) turned(word, () => canvas.fillRect(word.x, word.y, word.w, word.h));
       canvas.restore();
     },
   };
