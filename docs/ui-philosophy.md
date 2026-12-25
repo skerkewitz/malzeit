@@ -212,7 +212,7 @@ grey and flat, in one look shared through the custom properties in `web/src/ui/g
 the dialogs share its `.ui-dialog` class as well, and a floating panel `.ui-panel`.
 Nothing is coloured to draw attention: Share is a plain button in the inspector's header, not
 a call to action. That a coding agent looked at the board shows as a small eye at its avatar, which goes by itself; the
-avatar's tooltip keeps the time. Colour on the controls means a state, such as the active tool or a pinned
+avatar's tooltip keeps the time. The same eye shows a person that the agent asked what they have selected. Colour on the controls means a state, such as the active tool or a pinned
 panel. The text in the Mermaid source editor is the exception: its colours tell keywords, names
 and arrows apart (ADR-6HXBGJKS).
 
@@ -233,8 +233,11 @@ two buttons Markdown and Plain, is changed seldom and is only in the inspector t
 the note colours, for shapes, connectors and texts with their other text settings. Right below it stand Wrap and Cut off for
 long lines of code, only while something selected shows a code block. There a shape's text
 colour, whose first choice is that of the outline, comes first, and its alignment, left or centre, stands between the text size and the text fit.
+The opacity stands right below the position and size, as it is of the object or group as a whole and every kind but the frame has it. It is
+a slider and a field, set seldom and only in the inspector. A colour's own opacity is in its picker.
 A text's width, a number with a button that takes it away, stands below the font. It is mostly set
-by dragging a side of the text, so the quick bar does not have it.
+by dragging a side of the text, so the quick bar does not have it. The weight and the letter spacing of texts and shapes stand between the font and that width.
+Both are set now and then, for a title, so the quick bar does not have them either.
 
 **The inspector's settings stand in sections by what they are about.** The sections keep one order for every
 selection and every tool, so that a setting is always looked for in the same place:
@@ -245,7 +248,7 @@ selection and every tool, so that a setting is always looked for in the same pla
 | Fill | The fill, or a note's colour |
 | Outline, for connectors and pen strokes Line | Colour, width, style; for connectors route and heads, and under the heads of an end that sticks whether it stops at the edge or at its place |
 | Shadow | None, Raised, Sunken or Custom, and what a custom one is made of; for images too |
-| Text | Colour, size, font, the width of texts, alignment, fit, Markdown or plain, long lines of code |
+| Text | Colour, size, font, weight, letter spacing, the width of texts, alignment, fit, Markdown or plain, long lines of code |
 
 Above the sections stand the position and size. They belong to no section and do not collapse. X and Y of what is in a frame count from the frame, which
 a light tint shows, as a number alone would not say it, and the tooltip names the frame. A value that cannot be typed, such as the place of

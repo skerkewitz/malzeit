@@ -12,7 +12,7 @@ import { formattedText } from "./markdown";
 import { polySegs, sample, type Seg } from "./path";
 import { cornerPoints, PENTAGON, roomInside } from "./polygon";
 import { layoutRich, type PlacedText } from "./richText";
-import { inFont, LINE_HEIGHT, type Measure } from "./text";
+import { faceOf, LINE_HEIGHT, measureIn, type Measure } from "./text";
 import { blockHeight, layoutText, type TextLayout } from "./textLayout";
 import { angleOf, middleOf, turnedAgain } from "./turn";
 import type { Corners, FlowKind, FormMeaning, OutlineStyle, ShapeEntry, ShapeKind, ShapeObject, TextAlign, TextFit } from "./types";
@@ -711,7 +711,7 @@ export interface ShapeTextLayout extends TextLayout {
 /** How `text` sits in a shape like `o`. */
 export function layoutShapeText(o: ShapeObject, text: string, measure: Measure): ShapeTextLayout {
   const area = textArea(o);
-  const layout = layoutText(text, area.w, area.h, textSizeOf(o), fitOf(o), inFont(measure, o.font));
+  const layout = layoutText(text, area.w, area.h, textSizeOf(o), fitOf(o), measureIn(measure, faceOf(o, text)));
   return { ...layout, area, top: area.y + (area.h - blockHeight(layout.lines.length, layout.size)) / 2 };
 }
 
@@ -725,8 +725,9 @@ export function shapeFormatted(o: ShapeObject, measure: Measure): PlacedText | n
   if (placed === undefined) {
     const rich = formattedText(o.text);
     const area = textArea(o);
-    const layout = rich && layoutRich(rich, area.w, area.h, textSizeOf(o), fitOf(o), inFont(measure, o.font), alignOf(o), o.cutCode);
-    placed = layout && { layout, family: o.font, x: area.x, top: area.y + (area.h - layout.height) / 2 };
+    const face = faceOf(o, o.text);
+    const layout = rich && layoutRich(rich, area.w, area.h, textSizeOf(o), fitOf(o), measureIn(measure, face), alignOf(o), o.cutCode);
+    placed = layout && { layout, ...face, x: area.x, top: area.y + (area.h - layout.height) / 2 };
     formatted.set(o, placed);
   }
   return placed;
@@ -752,7 +753,7 @@ export function shapeTextLayout(o: ShapeObject, measure: Measure): ShapeTextLayo
 export function grownHeight(o: ShapeObject, measureAny: Measure, source?: string): number {
   const text = source ?? o.text ?? "";
   if (fitOf(o) !== "grow" || text.trim() === "" || !fontsReady()) return o.h;
-  const measure = inFont(measureAny, o.font);
+  const measure = measureIn(measureAny, faceOf(o, text));
   const size = textSizeOf(o);
   const rich = source === undefined && o.markdown ? formattedText(text) : null;
   const heightIn = (area: Box) => (rich ? layoutRich(rich, area.w, area.h, size, "grow", measure, "left", o.cutCode).height : blockHeight(layoutText(text, area.w, area.h, size, "grow", measure).lines.length, size));

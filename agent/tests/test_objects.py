@@ -55,7 +55,7 @@ class RulesTest(unittest.TestCase):
         for case in cases("drawable.json"):
             shown[case["object"]["type"]] |= set(case["object"])
         for kind in TYPES:
-            every = {"locked", "order", "frame", "groups"} if kind != "shape" else set()
+            every = {"locked", "order", "frame", "groups", "opacity", "groupOpacity"} if kind != "shape" else set()
             self.assertEqual(set(properties(kind)) - every - shown[kind], set(), kind)
 
     def test_takes_every_object_of_the_newest_saved_boards(self):

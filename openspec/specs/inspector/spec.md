@@ -319,8 +319,8 @@ the More menu does (see `quick-bar`). See `selection` for what it adds.
 ### Requirement: Sections in the inspector
 Below the position and size the inspector SHALL show the style settings of the selection, and those of the active tool for new objects, in
 sections in this order: Shape (kinds, corners), Fill, Outline or, for connectors and pen strokes,
-Line (colour, width, style, route, heads, where stuck ends stop) and Text (colour, size, font, width of texts, alignment, fit, Markdown or
-plain, long lines of code). Only sections and settings that apply SHALL show.
+Line (colour, width, style, route, heads, where stuck ends stop) and Text (colour, size, font, weight, letter
+spacing, width of texts, alignment, fit, Markdown or plain, long lines of code). Only sections and settings that apply SHALL show.
 
 #### Scenario: A shape's settings in sections
 - **WHEN** the user selects a rectangle with text
@@ -783,3 +783,52 @@ head, neither of them dotted.
 #### Scenario: No ends for a pie piece
 - **WHEN** an arc is selected and the user picks a fill
 - **THEN** the choice of ends is gone
+
+
+### Requirement: Weight and letter spacing in the inspector
+For texts and shapes, and for new ones, the inspector SHALL show the three weights below the font, and below them the
+letter spacing in percent of the text size. The arrow keys SHALL change it by 1, with Shift by 10, and a number outside -5 to 50
+SHALL become the nearest one inside. When the objects differ, no weight SHALL be pressed and the field SHALL say "Mixed".
+The quick bar SHALL show neither.
+
+#### Scenario: Type a letter spacing
+- **WHEN** a text is selected and the user types 12 into the letter spacing, and then 80
+- **THEN** the text has 12% and then 50%, each as one change
+
+#### Scenario: Weights that differ
+- **WHEN** a semibold text with a letter spacing of 10% and a regular shape without one are selected
+- **THEN** no weight is pressed and the letter spacing says "Mixed", and picking Medium makes both medium
+
+#### Scenario: Where there is no weight
+- **WHEN** only a note, or only an arrow, is selected
+- **THEN** the inspector shows neither weights nor a letter spacing
+
+### Requirement: Opacity in the inspector
+Below the position and size of a selection that is not locked and not only frames, the inspector SHALL show an Opacity row
+with a slider and a field in percent. With whole groups selected it SHALL show and set the groups' opacity, inside a
+group that of the selected objects. Each group and each object outside one SHALL get the value for itself. Where they
+differ, the row SHALL say Mixed.
+
+#### Scenario: Fade a group in the inspector
+- **WHEN** a group is selected and the user types 40 in the Opacity field
+- **THEN** the group has 40%, its objects still have 100% each, and Ctrl+Z brings the group back to 100%
+
+#### Scenario: Fade an object inside a group
+- **WHEN** the user picks one object inside a group of 40% and types 50
+- **THEN** the object has 50%, and the group still has 40%
+
+#### Scenario: Several opacities
+- **WHEN** an object of 100% and one of 40% are selected and the user types 70
+- **THEN** the field said Mixed before, and both have 70%
+
+#### Scenario: No opacity for a frame
+- **WHEN** a frame alone is selected
+- **THEN** the inspector has no Opacity row
+
+### Requirement: Dragging the opacity
+While the slider is dragged the board SHALL show the opacity, and letting go SHALL make it one change. Escape SHALL give the
+drag up.
+
+#### Scenario: Drag the opacity
+- **WHEN** the user drags the slider to the left, presses Escape, and then drags it again and lets go
+- **THEN** the board shows each opacity on the way, the first drag changes nothing, and the second is one change

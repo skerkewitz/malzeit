@@ -137,7 +137,7 @@ class LookTest(RoomCase):
         self.hold.clear()
         thread, ran = self.in_background("look")
         self.assertEqual(self.ok("read", "--type", "note")["objects"], [NOTE])
-        self.assertIn("on its way already", self.refused("look"))
+        self.assertIn("is on its way", self.refused("look"))
         self.assertEqual(ran, [])
         self.hold.set()
         thread.join(20)

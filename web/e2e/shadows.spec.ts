@@ -161,6 +161,21 @@ test("A pane of glass: a see-through fill looks the same with the shadow around 
   expect((await light(board, [400, 407]))[0]).toBeLessThan(235);
 });
 
+test("Fade a raised shape: the shadow is half as dark, and the fill as without one", async ({ board }) => {
+  await open(board, shape({ outline: "none", opacity: 0.5 }), shape({ id: "o", x: 600, outline: "none", shadow: wide }));
+  const [plain] = await light(board, [400, 380]);
+  await click(board, 700, 350);
+  const opacity = board.inspector().getByRole("spinbutton", { name: "Opacity in percent" });
+  const [full] = await light(board, [700, 420]);
+  await opacity.fill("50");
+  await board.page.keyboard.press("Enter");
+  expect(await get(board, "o")).toMatchObject({ opacity: 0.5, shadow: wide });
+  const [half, fill] = await light(board, [700, 420], [700, 380]);
+  expect(full).toBeLessThan(20);
+  expect(Math.abs(half - (255 + full) / 2)).toBeLessThan(4);
+  expect(Math.abs(fill - plain)).toBeLessThan(2);
+});
+
 test("Click on the shadow: it selects nothing, and the selection border goes by the shape", async ({ board }) => {
   await open(board, shape({ shadow: wide }));
   await click(board, 400, 425);

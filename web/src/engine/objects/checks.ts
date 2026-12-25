@@ -1,9 +1,9 @@
 // The checks of fields from outside that types of objects share (board-files spec, ADR-6HK9Y5RS).
 import type { Box } from "../box";
 import { colorIn } from "../color";
-import { isTextFont } from "../palette";
+import { isLetterSpacing, isTextFont, isTextWeight } from "../palette";
 import { MAX_SHADOW_BLUR, MAX_SHADOW_OFFSET } from "../shadow";
-import type { Shadowed, TextFont } from "../types";
+import type { Lettered, Shadowed, TextFont } from "../types";
 
 /** An object from outside of which only the id is checked. */
 export type Raw = Record<string, unknown> & { id: string };
@@ -63,6 +63,20 @@ export function endsIn(raw: Raw): { ends?: "flat" } | null {
 export function fontIn(raw: Raw): { font?: TextFont } | null {
   if (raw.font === undefined) return {};
   return isTextFont(raw.font) ? { font: raw.font } : null;
+}
+
+/** The weight and the letter spacing of the text of `raw`, as markdownIn. */
+export function letteredIn({ weight, letterSpacing }: Raw): Lettered | null {
+  const out: Lettered = {};
+  if (weight !== undefined && weight !== "regular") {
+    if (!isTextWeight(weight)) return null;
+    out.weight = weight;
+  }
+  if (letterSpacing !== undefined && letterSpacing !== 0) {
+    if (!isLetterSpacing(letterSpacing)) return null;
+    out.letterSpacing = letterSpacing;
+  }
+  return out;
 }
 
 /** Keep proportions as `raw` holds it: `{ keepRatio: true }` when on, `{}` when off, or null for

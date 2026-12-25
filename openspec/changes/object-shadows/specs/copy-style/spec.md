@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Shadow in a style
-A copied style SHALL hold the shadow of a shape, also None, and that of an image that has one. An image without a shadow SHALL have no style to copy. Pasted, a shadow SHALL go to shapes and images.
+A copied style SHALL hold the shadow of a shape, also None, and that of an image that has one. Pasted, a shadow SHALL go to shapes and images.
 
 #### Scenario: From a button to a screenshot
 - **WHEN** the user copies the style of a raised shape and pastes it onto an image
@@ -36,3 +36,16 @@ a notice and leave the style copied before.
 #### Scenario: Paste a font
 - **WHEN** the user copies the style of a handwritten text and pastes it onto one in Sans, and then that of a text without a font
 - **THEN** the text is handwritten, and then in the system's font
+
+### Requirement: The opacity in a style
+A copied style SHALL hold the opacity as the inspector shows it: of a whole group the group's, else the object's own. Pasting
+SHALL set it in the same way, and the list of parts SHALL offer it. An image SHALL have a style only while it is faded or has
+a shadow. An opacity that the selected objects have already SHALL NOT count as something that fits.
+
+#### Scenario: The opacity goes along
+- **WHEN** the user copies the style of a group of 40% and pastes it onto an image
+- **THEN** the image has 40%
+
+#### Scenario: Leave the opacity out
+- **WHEN** the user copies the style of a red line of 40%, opens the list for a black line, unticks Opacity and presses Enter
+- **THEN** the line is red and still has 100%

@@ -6,6 +6,7 @@ import { keysAt } from "./frameOrder";
 import { withContents } from "./frameTree";
 import { Groups, MAX_GROUPS, withGroups } from "./groups";
 import { newId } from "./ids";
+import { Fades, keepingLook } from "./fades";
 import { FLOOR, keysBetween, Layers } from "./order";
 import type { Measure } from "./text";
 import { boundsOf, type Box } from "./transform";
@@ -63,9 +64,10 @@ function group(objects: readonly BoardObject[], groups: Groups, ids: Ids): Op | 
 
 function ungroup(objects: readonly BoardObject[], groups: Groups, ids: Ids): Op | null {
   const units = groups.units(ids).filter((u) => u.size > 1);
+  const fades = new Fades(objects);
   return update(objects, (o) => {
     const unit = units.find((u) => u.has(o.id));
-    return unit ? withGroups(o, groups.ungrouped(o, unit)) : o;
+    return unit ? keepingLook(o, withGroups(o, groups.ungrouped(o, unit)), groups, fades, unit) : o;
   });
 }
 

@@ -7,6 +7,8 @@
     python3 room.py change <file or -> [--free]        add, set and remove objects, as one step
     python3 room.py change <file or -> --try           only say how large texts would be and what would look wrong
     python3 room.py look [file] [--frame ...]          a picture of the board, as a PNG file
+    python3 room.py selection <name> [--full] [--relative]
+                                                       what the person of that screen name has selected
     python3 room.py undo                               take back the last change
     python3 room.py leave
 
@@ -57,10 +59,14 @@ WAIT = 10.0
 RETRY = (0.5, 1.0, 2.0, 5.0, 10.0)
 """Seconds between the tries to connect again; the last one repeats."""
 LOOK_WAIT = 30.0
-"""Seconds `look` waits for the picture: longer than the server takes to ask three pages."""
+"""Seconds `look` and `selection` wait for the answer: longer than the server takes to ask three pages."""
 NO_PICTURE = {
     "nobody": "nobody in the room has it open in a browser that can draw a picture; ask your user to open the room's link (or to reload it), and try again",
     "no-answer": "no open malzeit tab in the room drew the picture in time; ask your user to bring theirs to the front, and try again",
+}
+NO_SELECTION = {
+    "nobody": "%s's malzeit cannot tell what is selected: the page is gone or from an older malzeit; ask your user to open the room's link again (or to reload it), and try again",
+    "no-answer": "%s's malzeit did not answer in time, so what is selected is not known; ask your user to bring its tab to the front, and try again",
 }
 MAX_COMMAND = 32 * 1024 * 1024
 """The largest command in bytes: above the largest request a room takes."""
@@ -113,7 +119,7 @@ class Session:
         self.command = threading.Lock()
         self.looking = threading.Lock()
         self.awaited: str | None = None
-        """The picture `look` waits for, by the id of its question."""
+        """The picture or the selection a command waits for, by the id of its question."""
         self.arrived: dict[str, Any] | None = None
         self.folder: Path | None = None
         """Where the pictures lie that got no file of their own; it goes when the stay ends."""
@@ -195,7 +201,7 @@ class Session:
             elif kind == "presence" and event.get("view") and event["view"] != self.views.get(event["from"]):
                 self.views.pop(event["from"], None)
                 self.views[event["from"]] = event["view"]
-            elif kind == "picture" and event["id"] == self.awaited:
+            elif kind in ("picture", "selected") and event["id"] == self.awaited:
                 self.arrived = event
             self.changed.notify_all()
 
@@ -226,12 +232,13 @@ class Session:
     def answer(self, request: dict[str, Any]) -> Any:
         if request.get("do") == "here":
             return True  # also while the connection is down: the stay goes on
-        if request.get("do") == "look":
+        asking = {"look": self.look, "selection": self.selection}.get(request.get("do", ""))
+        if asking is not None:
             # Beside the other commands: it can take seconds, and they need not wait for it.
             with self.changed:
                 if not self.connected:
                     raise Refused("there is no connection to the room at the moment; try again")
-            return self.look(request)
+            return asking(request)
         commands = {"read": self.read, "change": self.change, "try": self.change, "undo": self.undo, "leave": self.leave}
         with self.command:
             command = commands.get(request.get("do", ""))
@@ -246,8 +253,12 @@ class Session:
     def read(self, request: dict[str, Any]) -> dict[str, Any]:
         with self.changed:
             board, people = self.board, self.others()
-        held = {o["id"]: o for o in board}
         wanted = request.get("type")
+        return {"people": people, "objects": self.described(board, [o for o in in_order(board) if wanted in (None, o["type"])], request)}
+
+    def described(self, board: list[dict[str, Any]], objects: list[dict[str, Any]], request: dict[str, Any]) -> list[dict[str, Any]]:
+        """What the agent gets to see of `objects`, which are on `board`."""
+        held = {o["id"]: o for o in board}
         names = {i: name for name, i in self.names.items()}
         relative = bool(request.get("relative"))
         held_by = holders(board) if relative else {}
@@ -260,7 +271,7 @@ class Session:
             size = estimate(obj)
             return {"id": obj["id"], **name, **out, **({"estimate": size} if size else {})}
 
-        return {"people": people, "objects": [seen(o) for o in in_order(board) if wanted in (None, o["type"])]}
+        return [seen(o) for o in objects]
 
     def change(self, request: dict[str, Any]) -> dict[str, Any]:
         with self.changed:
@@ -316,12 +327,7 @@ class Session:
             what["frame"] = frame_named(board, request["frame"], self.names)
         elif request.get("area") is not None:
             what["area"] = dict(zip("xywh", request["area"]))
-        if not self.looking.acquire(blocking=False):
-            raise Refused("a picture is on its way already; wait for it")
-        try:
-            event = self.picture(what)
-        finally:
-            self.looking.release()
+        event = self.asked({"type": "look", **what}, "pictures of the board", NO_PICTURE["no-answer"])
         if "picture" not in event:
             raise Refused(NO_PICTURE.get(event.get("why", ""), "there is no picture"))
         data = base64.b64decode(event["picture"])
@@ -338,18 +344,49 @@ class Session:
             answer["grey_boxes"] = event["missing"]
         return answer
 
-    def picture(self, what: dict[str, Any]) -> dict[str, Any]:
-        """Asks the room for a picture and waits for the answer."""
+    def selection(self, request: dict[str, Any]) -> dict[str, Any]:
+        """The objects that the person of a screen name has selected, as their open page tells it (room-agent
+        spec, "Know what a person has selected")."""
+        with self.changed:
+            people = {client: name for client, name in self.people.items() if client != self.client}
+        client = person_named(people, str(request.get("name")))
+        name = people[client]
+        no_answer = NO_SELECTION["no-answer"] % name
+        event = self.asked({"type": "selection", "of": client}, "what somebody has selected", no_answer)
+        if "selected" not in event:
+            raise Refused(NO_SELECTION["nobody"] % name if event.get("why") == "nobody" else no_answer)
+        with self.changed:
+            board = self.board
+        selected = set(event["selected"])
+        answer: dict[str, Any] = {"person": name, "objects": self.described(board, [o for o in in_order(board) if o["id"] in selected], request)}
+        if not selected:
+            answer["nothing_selected"] = True
+        gone = sorted(selected - {o["id"] for o in answer["objects"]})
+        if gone:
+            answer["not_on_the_board"] = gone
+        return answer
+
+    def asked(self, question: dict[str, Any], topic: str, no_answer: str) -> dict[str, Any]:
+        """Asks the room `question`, one at a time, and waits for what an open page answers. `topic` says
+        what a server too old for it cannot give."""
+        if not self.looking.acquire(blocking=False):
+            raise Refused("the answer to another `look` or `selection` is on its way; wait for it")
+        try:
+            return self.answered(question, topic, no_answer)
+        finally:
+            self.looking.release()
+
+    def answered(self, message: dict[str, Any], topic: str, no_answer: str) -> dict[str, Any]:
         question = str(uuid.uuid4())
         with self.changed:
             self.awaited, self.arrived = question, None
             drops = self.drops
         try:
             try:
-                self.post({"type": "look", "id": question, **what})
+                self.post({**message, "id": question})
             except Refused as refused:
                 if "unknown message type" in str(refused):
-                    raise Refused("the malzeit server of this room is too old to give pictures of the board") from None
+                    raise Refused("the malzeit server of this room is too old to give %s" % topic) from None
                 raise
             with self.changed:
                 # After a drop nothing comes any more, also when the connection is back by now: the
@@ -357,7 +394,7 @@ class Session:
                 self.changed.wait_for(lambda: self.arrived is not None or self.drops != drops or self.over is not None, LOOK_WAIT)
                 if self.arrived is not None:
                     return self.arrived
-                raise Refused(NO_PICTURE["no-answer"] if self.drops == drops and self.over is None else "the connection to the room was lost before the picture came; try again")
+                raise Refused(no_answer if self.drops == drops and self.over is None else "the connection to the room was lost before the answer came; try again")
         finally:
             with self.changed:
                 self.awaited = self.arrived = None
@@ -410,6 +447,22 @@ def frame_named(board: list[dict[str, Any]], wanted: str, names: dict[str, str])
         named(wanted, names, {o["id"]: o for o in board})  # says so when the agent's frame is gone
     if len(found) != 1:
         raise Refused("%s has the name %r or an id that starts with it" % ("more than one frame" if found else "no frame", wanted))
+    return found[0]
+
+
+def person_named(people: dict[str, str], wanted: str) -> str:
+    """The client of the one person in `people`, names by client, who is called `wanted`: exactly, or else but for upper and
+    lower case and spaces at the ends."""
+    found = [c for c, name in people.items() if name == wanted]
+    found = found or [c for c, name in people.items() if name.strip().casefold() == wanted.strip().casefold()]
+    if not found:
+        there = ", ".join(people.values())
+        raise Refused("nobody in the room is called %r; %s" % (wanted, "there are: %s" % there if there else "you are alone in it"))
+    if len(found) > 1:
+        raise Refused(
+            "%d people in the room are called %r, or one has it open in several tabs, so whose selection is meant is not known; ask your user "
+            "to close the other tab or to join again under another name, or which object they mean" % (len(found), wanted)
+        )
     return found[0]
 
 
@@ -525,7 +578,7 @@ def join(link: str, name: str) -> int:
     finally:
         desk.close()
         if session.looking.locked():
-            time.sleep(0.2)  # the answer to `look`, that no picture comes, is on its way
+            time.sleep(0.2)  # the answer to `look` or `selection`, that nothing comes, is on its way
         session.tidy()
     if session.over == "":
         time.sleep(0.2)  # the answer to `leave` is on its way
@@ -559,6 +612,10 @@ def main(argv: list[str] | None = None) -> int:
     part = p.add_mutually_exclusive_group()
     part.add_argument("--frame", help="only this frame: its title, the name you gave it, or the start of its id")
     part.add_argument("--area", nargs=4, type=float, metavar=("X", "Y", "W", "H"), help="only this part of the board")
+    p = commands.add_parser("selection", help="what a person in the room has selected, as JSON; their open malzeit tab tells it")
+    p.add_argument("name", help="the person's screen name")
+    p.add_argument("--full", action="store_true", help="with every point of the handwriting")
+    p.add_argument("--relative", action="store_true", help="places count from the top left corner of the frame an object is in")
     commands.add_parser("undo", help="take back your last change")
     commands.add_parser("leave", help="leave the room")
     args = vars(parser.parse_args(argv))

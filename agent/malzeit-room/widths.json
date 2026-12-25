@@ -1,4 +1,22 @@
 {
+ "weights": {
+  "sans": {
+   "medium": 0.33,
+   "semibold": 0.67
+  },
+  "serif": {
+   "medium": 0.25,
+   "semibold": 0.49
+  },
+  "mono": {
+   "medium": 0,
+   "semibold": 0
+  },
+  "hand": {
+   "medium": 0.33,
+   "semibold": 0.67
+  }
+ },
  "sans": {
   "regular": {
    "91": "\u200a",

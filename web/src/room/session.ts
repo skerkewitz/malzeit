@@ -55,6 +55,9 @@ export interface Person {
   /** When this agent last got a picture of the board, as Date.now() (presence spec, "Who looked at a
    * picture"). */
   looked?: number;
+  /** When this agent last got to know what the user has selected, as Date.now() (presence spec, "Who asked for
+   * your selection"). */
+  sawSelection?: number;
 }
 
 export interface RoomListener {
@@ -474,11 +477,16 @@ export class RoomSession {
       case "looked": {
         const other = this.others.get(String(m.from));
         if (!other) return;
-        other.looked = Date.now();
+        if (m.selection === true) other.sawSelection = Date.now();
+        else other.looked = Date.now();
         return this.peopleChanged();
       }
       case "draw":
         void this.draw(m);
+        return;
+      case "tell":
+        // What an agent asked for (ADR-6J3ZCCPQ). As with a picture, a failed answer costs the user nothing.
+        void this.transport.send([{ type: "told", id: m.id, selected: this.engine.getSelection() }]).catch(() => {});
         return;
     }
   }
@@ -606,7 +614,13 @@ export class RoomSession {
   }
 
   private list(): Person[] {
-    const others = [...this.others.values()].map(({ client, name, colour, looked }) => ({ client, name, colour, ...(looked !== undefined && { looked }) }));
+    const others = [...this.others.values()].map(({ client, name, colour, looked, sawSelection }) => ({
+      client,
+      name,
+      colour,
+      ...(looked !== undefined && { looked }),
+      ...(sawSelection !== undefined && { sawSelection }),
+    }));
     return this.you ? [this.you, ...others] : others;
   }
 

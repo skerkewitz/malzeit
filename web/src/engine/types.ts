@@ -7,6 +7,12 @@ import type { LayoutGrid } from "./layoutGrid";
 export interface Arranged {
   /** The ids of the groups the object is in, the innermost first (groups.ts). */
   groups?: string[];
+  /** How much of the object shows as a whole, from 0 to 1, besides the opacity of its colours; left out at 1
+   * (fades.ts). Frames have none. */
+  opacity?: number;
+  /** The opacity of groups the object is in, by their ids, each left out at 1. Every member carries it; where they
+   * differ, that of the lowest one with a value counts. */
+  groupOpacity?: Record<string, number>;
   /** Locked: nothing changes the object until it is unlocked. */
   locked?: true;
   /** The object's place in the drawing order; without it, its place in the list (order.ts). */
@@ -166,7 +172,7 @@ export interface Shadowed {
   shadow?: ShadowLook;
 }
 
-export interface ShapeObject extends Arranged, Turned, Shadowed {
+export interface ShapeObject extends Arranged, Turned, Lettered, Shadowed {
   id: string;
   type: "shape";
   shape: ShapeKind;
@@ -212,9 +218,20 @@ export interface ShapeObject extends Arranged, Turned, Shadowed {
 /** The fonts malzeit brings along (ADR-6J02RJ9Y); an object without one is set in the system's font. */
 export type TextFont = "sans" | "serif" | "mono" | "hand";
 
+/** A weight between regular and bold, for all of a text but what is bold anyway. */
+export type TextWeight = "medium" | "semibold";
+
+/** How the letters of a text or of the text in a shape are set besides their font (ADR-6J451XDN). */
+export interface Lettered {
+  /** Left out for regular. */
+  weight?: TextWeight;
+  /** The room between two letters besides their own, as a share of the text size; left out at 0. */
+  letterSpacing?: number;
+}
+
 /** (x, y) is the top left corner of the first line; `size` is the font size, of body text when
  * `markdown` has its text read as Markdown (text-tool spec). */
-export interface TextObject extends Arranged, Turned {
+export interface TextObject extends Arranged, Turned, Lettered {
   id: string;
   type: "text";
   x: number;

@@ -43,6 +43,13 @@ A shadow outside SHALL NOT show through the fill of its shape or through its ima
 - **WHEN** a raised shape has a see-through fill
 - **THEN** inside it the board shows through as without a shadow, and around it lies the shadow
 
+### Requirement: A shadow fades with its object
+The opacity of an object or of its group SHALL fade its shadow in the same measure, as one picture with the object.
+
+#### Scenario: Fade a raised shape
+- **WHEN** a shape with a black custom shadow outside gets an opacity of 50%
+- **THEN** the shadow is half as dark, and does not show through the shape
+
 ### Requirement: Shapes without a fill have no shadow
 A shape without a fill SHALL keep its shadow as a setting and not draw one. A filled shape without an outline SHALL draw it.
 

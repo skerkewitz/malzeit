@@ -8,7 +8,7 @@ import { deriveConnectors, placeBoundEnds } from "../src/engine/connectors";
 import { connectorTexts } from "../src/engine/connectorText";
 import { noteFormatted, noteLayout } from "../src/engine/note";
 import { shapeFormatted, shapeTextLayout } from "../src/engine/shapes";
-import type { Measure } from "../src/engine/text";
+import type { FontStyle, Measure } from "../src/engine/text";
 import { blockHeight } from "../src/engine/textLayout";
 import { textBox } from "../src/engine/textObject";
 import type { BoardObject } from "../src/engine/types";
@@ -22,7 +22,7 @@ interface Case {
 }
 
 const place = (path: string) => new URL(`../../${path}`, import.meta.url);
-const widths = JSON.parse(readFileSync(place("agent/malzeit-room/widths.json"), "utf8")) as Record<string, Record<string, Table>>;
+const { weights, ...widths } = JSON.parse(readFileSync(place("agent/malzeit-room/widths.json"), "utf8")) as Record<string, Record<string, Table>> & { weights: Record<string, Record<string, number>> };
 const cases = JSON.parse(readFileSync(place("testdata/texts/cases.json"), "utf8")) as Case[];
 
 const byCharacter = new Map(
@@ -31,13 +31,35 @@ const byCharacter = new Map(
   ),
 );
 
+const isMark = (c: string) => /[\p{Mn}\p{Me}\p{Cf}]/u.test(c);
+
 /** As in agent/malzeit-room/measure.py. */
 const measure: Measure = (line, size, style = {}) => {
+  const letters = [...line].filter((c) => !isMark(c)).length;
+  const room = letters ? (letters - 1) * (style.spacing ?? 0) * size : 0;
+  const { bold, weight, ...rest } = style;
+  if (bold || !weight) return unspaced(line, size, style) + room;
+  const between = [...line].map((c) => {
+    const regular = unspaced(c, size, rest);
+    return regular + weights[fontOf(c, style)][weight] * (unspaced(c, size, { ...rest, bold: true }) - regular);
+  });
+  return between.reduce((sum, w) => sum + w, 0) + room;
+};
+
+/** The font `c` comes from: that of `style`, or Sans for what it does not have. */
+function fontOf(c: string, style: FontStyle): string {
+  const font = style.mono ? "mono" : (style.family ?? "sans");
+  const table = byCharacter.get(`${font} regular`)!;
+  return typeof table === "number" || table.has(c) || table.has(c.normalize("NFD")[0]) ? font : "sans";
+}
+
+/** The width of `line` without its weight and letter spacing. */
+const unspaced: Measure = (line, size, style = {}) => {
   const face = `${style.bold ? "bold" : ""}${style.bold && style.italic ? "-" : ""}${style.italic ? "italic" : ""}` || "regular";
   const sans = byCharacter.get(`sans ${face}`) as Map<string, number>;
   const own = byCharacter.get(`${style.mono ? "mono" : (style.family ?? "sans")} ${face}`)!;
   const widthOf = (c: string): number => {
-    if (/[\p{Mn}\p{Me}\p{Cf}]/u.test(c)) return 0;
+    if (isMark(c)) return 0;
     const plain = c.normalize("NFD")[0];
     if (typeof own === "number") {
       if (c < "\u2000" || sans.has(c)) return own;

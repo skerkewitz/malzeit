@@ -26,8 +26,8 @@ limit SHALL be taken as that limit.
 ### Requirement: Sections in the inspector
 Below the position and size the inspector SHALL show the style settings of the selection, and those of the active tool for new objects, in
 sections in this order: Shape (kinds, corners), Fill, Outline or, for connectors and pen strokes,
-Line (colour, width, style, route, heads, where stuck ends stop), Shadow and Text (colour, size, font, width of texts, alignment, fit, Markdown or
-plain, long lines of code). Only sections and settings that apply SHALL show.
+Line (colour, width, style, route, heads, where stuck ends stop), Shadow and Text (colour, size, font, weight, letter
+spacing, width of texts, alignment, fit, Markdown or plain, long lines of code). Only sections and settings that apply SHALL show.
 
 #### Scenario: A shape's settings in sections
 - **WHEN** the user selects a rectangle with text

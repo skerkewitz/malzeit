@@ -24,11 +24,11 @@ const context = { measure, resized: (_: MermaidObject, after: MermaidObject) => 
 describe("styleOf", () => {
   it("holds the attributes an object has, defaults included", () => {
     expect(styleOf([line({ endHead: "arrow" })])).toEqual({ color: "#1e1e1e", width: 3, dash: "solid", startHead: "none", endHead: "arrow", route: "straight", ends: "round", textSize: expect.any(Number), font: null });
-    expect(styleOf([shape({ radius: 8, outline: "dotted" })])).toEqual({ color: "#1e1e1e", width: 3, dash: "dotted", fill: null, corners: [8, 8, 8, 8], shadow: null, textSize: expect.any(Number), font: null, textColor: null });
+    expect(styleOf([shape({ radius: 8, outline: "dotted" })])).toEqual({ color: "#1e1e1e", width: 3, dash: "dotted", fill: null, corners: [8, 8, 8, 8], shadow: null, textSize: expect.any(Number), font: null, weight: "regular", letterSpacing: 0, textColor: null });
     expect(styleOf([shape({ shape: "ellipse" })])).not.toHaveProperty("corners");
     expect(styleOf([note])).toEqual({ noteColor: "#a5d8ff", font: null });
     expect(styleOf([stroke])).toEqual({ color: "#2f9e44", width: 8 });
-    expect(styleOf([text()])).toEqual({ color: "#1e1e1e", textSize: 20, font: null });
+    expect(styleOf([text()])).toEqual({ color: "#1e1e1e", textSize: 20, font: null, weight: "regular", letterSpacing: 0 });
     expect(styleOf([diagram])).toEqual({ look: "plain" });
   });
 
@@ -38,6 +38,35 @@ describe("styleOf", () => {
     expect(styleOf([])).toBeNull();
     expect(styleOf([stroke, { ...stroke, id: "q", color: "#e03131" } as BoardObject])).toEqual({ width: 8 });
     expect(styleOf([note, stroke, image])).toEqual({ noteColor: "#a5d8ff", font: null, color: "#2f9e44", width: 8 });
+  });
+});
+
+describe("the opacity in a style", () => {
+  const faded = { ...image, opacity: 0.4 } as BoardObject;
+  const group = [shape({ groups: ["g"], groupOpacity: { g: 0.4 } }), shape({ id: "s2", groups: ["g"], groupOpacity: { g: 0.4 } })];
+
+  it("is what the selection has as a whole, and an image has a style only by it", () => {
+    expect(styleOf([image], [1])).toBeNull();
+    expect(styleOf([faded], [0.4])).toEqual({ opacity: 0.4 });
+    expect([hasStyle(image), hasStyle(faded)]).toEqual([false, true]);
+    expect(styleOf([stroke], [1])).toEqual({ color: "#2f9e44", width: 8, opacity: 1 });
+    expect(styleOf([stroke, faded], [1, 0.4])).not.toHaveProperty("opacity");
+  });
+
+  it("goes to a group as the group's, and can be left out", () => {
+    const style: CopiedStyle = { color: "#e03131", opacity: 0.7 };
+    const paste = (only?: StyleAttribute[]) => {
+      const op = pasteStyle(group, new Set(["s", "s2"]), style, context, only);
+      return op?.kind === "update" ? op.items.map(({ after }) => after) : null;
+    };
+    expect(paste()).toEqual(group.map((o) => ({ ...o, color: "#e03131", groupOpacity: { g: 0.7 } })));
+    expect(paste(["color"])).toEqual(group.map((o) => ({ ...o, color: "#e03131" })));
+    expect(paste(["opacity"])).toEqual(group.map((o) => ({ ...o, groupOpacity: { g: 0.7 } })));
+  });
+
+  it("is listed when it changes something, and does not fit by itself when it is the same", () => {
+    expect(differences([image], new Set(["i"]), { opacity: 0.4 })).toEqual({ fits: true, changes: [{ name: "opacity", from: 1, to: 0.4 }] });
+    expect(differences([image], new Set(["i"]), { color: "#e03131", opacity: 1 })).toEqual({ fits: false, changes: [] });
   });
 });
 

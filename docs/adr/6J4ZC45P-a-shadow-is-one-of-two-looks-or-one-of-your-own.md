@@ -19,6 +19,7 @@ itself, but does so again in every frame, and the board redraws whenever it is p
 - The offset stays where it is when the object is turned, as the light does.
 - A shape without a fill keeps the setting and draws no shadow. The shadow is cut out below a fill that lets the board through, and always
   below an image, whose transparency is not known.
+- The opacity of an object or a group fades the shadow with it, as one picture (ADR-6J4VT1RN).
 - The board keeps the finished shadow of each object as a picture in device pixels, one for outside and one for inside. All pictures together take at most
   32 million pixels (128 MB), one at most 8 million; what does not fit is blurred by the canvas in each frame. While the board is zoomed the old
   pictures are stretched. 150 ms after the last step they are made anew, for at most 8 ms in each frame.
