@@ -238,3 +238,17 @@ test("Undo a scaling: one Ctrl+Z for two rectangles", async ({ board }) => {
   expect(await get(board, "b")).toMatchObject({ x: 600, y: 300, w: 100, h: 100, width: 6 });
   await expect(board.history("Undo")).toBeDisabled();
 });
+
+test("Scale with the arrow keys: a step of 1, with Shift 10, shown at once @regression", async ({ board, page }) => {
+  await open(board, rect("a", 500, 400, 100, 100));
+  await board.press("Control+a");
+  const percent = (await openScale(board)).getByLabel("Percent");
+  await page.keyboard.press("ArrowUp");
+  await expect(percent).toHaveValue("101");
+  for (let i = 0; i < 10; i++) await page.keyboard.press("Shift+ArrowUp");
+  await expect(percent).toHaveValue("201");
+  const edge = await onPage(board, 449.5, 420);
+  await expect.poll(() => board.ink(...edge)).toBeGreaterThan(0);
+  await page.keyboard.press("Escape");
+  expect(await get(board, "a")).toMatchObject({ w: 100 });
+});

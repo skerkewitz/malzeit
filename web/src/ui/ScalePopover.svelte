@@ -6,7 +6,7 @@
   import Button from "./Button.svelte";
   import type { Size } from "./placement";
   import { coversPage } from "./Popup.svelte";
-  import { leave } from "./typedField";
+  import { goSteps, leave } from "./typedField";
 
   let {
     engine,
@@ -51,6 +51,11 @@
   function onKey(e: KeyboardEvent): void {
     // Keys are the field's.
     e.stopPropagation();
+    if (e.shiftKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+      e.preventDefault();
+      goSteps(field, e.key === "ArrowUp" ? 10 : -10);
+      return;
+    }
     // Held down since it chose Scale… in the menu, Enter does nothing yet.
     if (e.key !== "Enter" || e.isComposing) return;
     e.preventDefault();

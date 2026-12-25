@@ -139,6 +139,7 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6J3XA533 | [The highlighter's strokes are pen strokes with a mark, and multiply with what lies below them](adr/6J3XA533-the-highlighter-s-strokes-are-pen-strokes-with-a.md) | Accepted | 2026-12-25 |
 | ADR-6J3Y3344 | [An arc is a kind of shape whose angles count from the top, clockwise](adr/6J3Y3344-an-arc-is-a-kind-of-shape-whose-angles-count-from.md) | Accepted | 2026-12-25 |
 | ADR-6J3Y33PA | [Flat ends run on into the outline they stick to](adr/6J3Y33PA-flat-ends-run-on-into-the-outline-they-stick-to.md) | Accepted | 2026-12-25 |
+| ADR-6J3YG1G5 | [Shift takes the larger step everywhere, and Ctrl leaves the stops](adr/6J3YG1G5-shift-takes-the-larger-step-everywhere-and-ctrl.md) | Accepted | 2026-12-25 |
 | ADR-6J41HDEM | [A text at an angle is written upright, and what grows at an angle keeps its own upper left corner](adr/6J41HDEM-a-text-at-an-angle-is-written-upright-and-what.md) | Accepted; amends ADR-6J3VPXSA | 2026-12-25 |
 | ADR-6J43QH7Q | [The search goes through every text on the board with each letter, without an index](adr/6J43QH7Q-the-search-goes-through-every-text-on-the-board.md) | Accepted | 2026-12-25 |
 | ADR-6J4X1K7F | [Scaling is a resize that also changes every length, and each type of object lists its lengths](adr/6J4X1K7F-scaling-is-a-resize-that-also-changes-every-length.md) | Accepted | 2026-12-25 |

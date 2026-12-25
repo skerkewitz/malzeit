@@ -738,6 +738,15 @@ box it takes on the board.
 - **WHEN** an image 400 wide and 300 high is turned by 90°
 - **THEN** W shows 300 and H shows 400
 
+### Requirement: Larger steps in a field for a number
+In a field of the inspector for a number that the up and down arrow keys change by a step, Shift with one of them SHALL go ten steps (see
+"Shift and Ctrl change a step" in `keyboard-shortcuts`), within the field's limits. Each press SHALL be one change. The same fields in the
+popovers of the quick bar SHALL do the same.
+
+#### Scenario: Larger steps in a field
+- **WHEN** a rectangle 3 wide is selected and the user presses Shift and the up arrow key in X, in Corner radius and in the exact width, and then Shift and the down arrow key five times in the last
+- **THEN** X and the radius are 10 larger and the width is 4, then 0.5
+
 ### Requirement: The width of a text on its side
 For a text at 90° or 270° H SHALL be the length of its lines, and a value typed there SHALL set where they wrap, as W does for a text at any other angle.
 

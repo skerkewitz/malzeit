@@ -131,6 +131,11 @@ worth reading when it appears. A held key looks pressed and its words are underl
 reads a key brings its words along (ADR-6J149YDE), so such a key is not listed anywhere else. The line lies below all controls and takes
 no press. Key hints in the menu switches it off, which people do once they know the keys.
 
+**Shift is the larger step, Ctrl leaves the stops.** Wherever a key, the wheel or a drag on a control changes a value in steps, Shift takes
+a larger step and never a finer one: ten steps in a number field and in the colour picker, 10 units for the arrow keys on the board, two stops in the
+width control. A control with fixed stops gives the values between them with Ctrl, which places freely on the board too, and its tooltip
+names the key (ADR-6J3YG1G5). A new control with steps follows this, and Ctrl with the wheel over it must not zoom the page.
+
 **Enter opens, Escape goes back to the object.** Enter does what a double-click does on the one selected object, and every control that opens
 the same shows the key. Escape ends writing, cropping and the editors of diagrams with the object selected; a press on the board ends them and does what it always
 does (ADR-6J38DJX5).
