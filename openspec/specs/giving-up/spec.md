@@ -101,6 +101,14 @@ that were dragged.
 - **WHEN** Stefan drags a rectangle, Anna makes it blue and adds a note, and Stefan presses Escape before letting go
 - **THEN** on both boards the rectangle is blue and where it was, and the note is there
 
+### Requirement: Giving up a drag on the overview map
+Escape during a drag on the overview map (see `overview-map`) SHALL put the view back to where it was at the press, and leave the overview map open and the selection as it is. Until the
+button is up, moving on SHALL do nothing.
+
+#### Scenario: Give up a drag on the overview map
+- **WHEN** a note is selected, and the user drags on the overview map, presses Escape, moves on and lets go
+- **THEN** the view is where it was before the press, the map still shows, and the note is still selected
+
 ### Requirement: Escape is always safe
 Each press of Escape SHALL end the innermost thing going on. It SHALL NOT change or lose anything finished; what is not
 finished, such as a stroke being drawn, a polygon without its last corner or a half-typed number, it MAY drop. Pressed often enough, it SHALL

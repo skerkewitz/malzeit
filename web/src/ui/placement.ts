@@ -41,9 +41,42 @@ export function onScreen(box: Rect, area: Size): boolean {
   return box.x < area.w && box.y < area.h && box.x + box.w > 0 && box.y + box.h > 0;
 }
 
+/** The overview map with its edge, and its space from the board's edges, as the controls at the bottom left have it. */
+export const MAP_SIZE: Size = { w: 232, h: 158 };
+const EDGE = 12;
+/** What the controls at the bottom left take from the bottom. */
+const BOTTOM_ROW = 46;
+
+/** The overview map's place at the bottom right of `area`: beside the controls at the bottom left, which end at
+ * `controls`, else above them; null where it would reach the controls at the top, which end at `top`
+ * (page-layout spec, "Where the overview map is"). */
+export function mapPlace(area: Size, controls: number, top: number): Rect | null {
+  const x = area.w - EDGE - MAP_SIZE.w;
+  const beside = x >= controls + MARGIN;
+  const y = area.h - (beside ? EDGE : BOTTOM_ROW + MARGIN) - MAP_SIZE.h;
+  return x < EDGE || y < top ? null : { x, y, ...MAP_SIZE };
+}
+
+/** `at` moved so that the `size` box there is off the overview map `map`: to the left of it or above it, `first` the one
+ * that leaves the selection alone. */
+function offMap(at: Point, size: Size, map: Rect | null, top: number, first: "left" | "above"): Point {
+  if (!map || at.x + size.w + MARGIN <= map.x || at.x >= map.x + map.w + MARGIN || at.y + size.h + MARGIN <= map.y || at.y >= map.y + map.h + MARGIN) return at;
+  const x = map.x - MARGIN - size.w;
+  const y = map.y - MARGIN - size.h;
+  const left = x >= MARGIN ? { x, y: at.y } : null;
+  const above = y >= top ? { x: at.x, y } : null;
+  return (first === "left" ? (left ?? above) : (above ?? left)) ?? at;
+}
+
+/** The space of the hint bar from the bottom: above the controls at the bottom left, so that it covers none of them
+ * in a narrow window, and above the overview map where the two would touch. */
+export function hintSpace(width: number, area: Size, map: Rect | null): number {
+  return map && (area.w + width) / 2 + MARGIN > map.x ? area.h - map.y + MARGIN : 60;
+}
+
 /** The quick bar's place: centred above the selection, below it when there is no room above,
- * and inside the area. `below` says which it took. */
-export function barPlace(box: Rect, bar: Size, area: Size, bands: Bands, gap = GAP): Point & { below: boolean } {
+ * inside the area and off the overview map. `below` says which it took. */
+export function barPlace(box: Rect, bar: Size, area: Size, bands: Bands, gap = GAP, map: Rect | null = null): Point & { below: boolean } {
   let y = box.y - gap - bar.h;
   let below = false;
   if (y < bands.top) {
@@ -51,7 +84,7 @@ export function barPlace(box: Rect, bar: Size, area: Size, bands: Bands, gap = G
     below = true;
   }
   const x = clamp(box.x + box.w / 2 - bar.w / 2, MARGIN, area.w - bar.w - MARGIN);
-  return { x, y: clamp(y, bands.top, area.h - bands.bottom - bar.h), below };
+  return { ...offMap({ x, y: clamp(y, bands.top, area.h - bands.bottom - bar.h) }, bar, map, bands.top, "left"), below };
 }
 
 /** The space between two controls at the top, and from there to the board's sides. */
@@ -127,8 +160,12 @@ function clearSpace(size: Size, area: Size, top: number, taken: Rect[], first: n
 
 /** A popover's place beside the selection: to the right if there is room, else to the left,
  * else below `under` (the lower edge of the selection, or of the quick bar when that is below
- * the selection). */
-export function popoverPlace(box: Rect, pop: Size, area: Size, bands: Bands, under: number): Point {
+ * the selection); and off the overview map. */
+export function popoverPlace(box: Rect, pop: Size, area: Size, bands: Bands, under: number, map: Rect | null = null): Point {
+  return offMap(besidePlace(box, pop, area, bands, under), pop, map, bands.top, "above");
+}
+
+function besidePlace(box: Rect, pop: Size, area: Size, bands: Bands, under: number): Point {
   const top = clamp(box.y, bands.top, area.h - pop.h - MARGIN);
   const right = box.x + box.w + GAP;
   if (right + pop.w <= area.w - MARGIN) return { x: right, y: top };

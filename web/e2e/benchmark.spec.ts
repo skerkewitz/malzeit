@@ -1,5 +1,5 @@
 // How large boards behave: the size of each as saved, how long it takes to open, whether the
-// browser keeps it and how fast it pans (ADR-6HPH4XF4). It runs only when asked for, because it
+// browser keeps it, and how fast it pans and takes strokes, without the overview map and with it (ADR-6HPH4XF4). It runs only when asked for, because it
 // takes minutes and its numbers depend on the machine:
 //
 //   MALZEIT_BENCHMARK=1 npx playwright test e2e/benchmark.spec.ts
@@ -31,6 +31,56 @@ async function open(page: Board, path: string, text: string): Promise<void> {
   await chooser.setFiles(path);
 }
 
+interface Frames {
+  /** Frames a second, and the longest time between two of them, in ms. */
+  fps: number;
+  longest: number;
+}
+
+/** Counts the frames drawn in three seconds while the view is panned with the middle button, or while strokes of half a
+ * second are drawn with the pen, with a pause between them in which the overview map is drawn again. The button goes down through Playwright, so the engine captures a real
+ * pointer; the moves, and the ends of the strokes, are sent in the page, so that the round trip to Playwright
+ * does not count. */
+async function frames(board: Board, what: "pan" | "draw"): Promise<Frames> {
+  const { page } = board;
+  const button = what === "pan" ? "middle" : "left";
+  await board.press("p");
+  await page.mouse.move(1920, 1080);
+  // Listening before the button goes down: a call still on its way to the page would miss it.
+  await page.evaluate(() => document.addEventListener("pointerdown", (e) => ((window as unknown as { benchPointer: number }).benchPointer = e.pointerId), { once: true, capture: true }));
+  await page.mouse.down({ button });
+  const result = await page.evaluate(
+    (what) =>
+      new Promise<Frames>((resolve) => {
+        const { benchPointer: pointerId } = window as unknown as { benchPointer: number };
+        const live = [...document.querySelectorAll(".board canvas")].at(-1)!;
+        let [frames, longest, last, down] = [0, 0, performance.now(), true];
+        const started = last;
+        const tick = (now: number) => {
+          const t = (now - started) / 1000;
+          if (frames) longest = Math.max(longest, now - last);
+          last = now;
+          if (t >= 3) {
+            resolve({ fps: Math.round(frames / t), longest: Math.round(longest) });
+            return;
+          }
+          frames++;
+          const init = { pointerId, pointerType: "mouse", isPrimary: true, button: 0, buttons: what === "pan" ? 4 : 1, bubbles: true, cancelable: true, clientX: 1920 + Math.sin(t * 2) * 800, clientY: 1080 + Math.cos(t * 2) * 400 };
+          const drawing = what === "pan" || t % 1 < 0.5;
+          if (drawing !== down) live.dispatchEvent(new PointerEvent(drawing ? "pointerdown" : "pointerup", init));
+          else live.dispatchEvent(new PointerEvent("pointermove", init));
+          down = drawing;
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }),
+    what,
+  );
+  await page.mouse.up({ button });
+  await board.frame();
+  return result;
+}
+
 interface Result {
   board: string;
   objects: number;
@@ -39,7 +89,11 @@ interface Result {
   openSeconds: number;
   kept: boolean;
   keptMB: number;
-  panFps: number;
+  pan: Frames;
+  draw: Frames;
+  /** The same with the overview map open. */
+  mapPan: Frames;
+  mapDraw: Frames;
   heapMB: number | null;
 }
 
@@ -66,40 +120,13 @@ for (const { screens, density } of BOARDS) {
     const keptChars = await page.page.evaluate(() => localStorage.getItem("malzeit.board")?.length ?? 0);
     const refused = await page.page.getByText("This browser does not keep the board").isVisible();
 
-    // Pan at 100% with the middle button for three seconds, counting the frames drawn. The
-    // button goes down through Playwright, so the engine captures a real pointer; the moves are
-    // sent in the page, one each frame, so that the round trip to Playwright does not count.
+    // Each without the overview map and then with it, back to back.
     await page.zoomDisplay().click();
     await page.frame();
-    const mouse = page.page.mouse;
-    await mouse.move(1920, 1080);
-    // Listening before the button goes down: a call still on its way to the page would miss it.
-    await page.page.evaluate(() => document.addEventListener("pointerdown", (e) => ((window as unknown as { benchPointer: number }).benchPointer = e.pointerId), { once: true, capture: true }));
-    await mouse.down({ button: "middle" });
-    const pointerId = await page.page.evaluate(() => (window as unknown as { benchPointer: number }).benchPointer);
-    const panFps = await page.page.evaluate(
-      (pointerId) =>
-        new Promise<number>((resolve) => {
-          const canvases = document.querySelectorAll("canvas");
-          const live = canvases[canvases.length - 1]!;
-          let frames = 0;
-          const started = performance.now();
-          const tick = (now: number) => {
-            const t = (now - started) / 1000;
-            if (t >= 3) {
-              resolve(frames / t);
-              return;
-            }
-            frames++;
-            const init = { pointerId, pointerType: "mouse", isPrimary: true, buttons: 4, bubbles: true, clientX: 1920 + Math.sin(t * 2) * 800, clientY: 1080 + Math.cos(t * 2) * 400 };
-            live.dispatchEvent(new PointerEvent("pointermove", init));
-            requestAnimationFrame(tick);
-          };
-          requestAnimationFrame(tick);
-        }),
-      pointerId,
-    );
-    await mouse.up({ button: "middle" });
+    const [pan, draw] = [await frames(page, "pan"), await frames(page, "draw")];
+    await page.press("w");
+    await expect.poll(async () => (await page.overview())?.objects).toBeGreaterThanOrEqual(objects.length);
+    const [mapPan, mapDraw] = [await frames(page, "pan"), await frames(page, "draw")];
     const heap = await page.page.evaluate(() => (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? null);
 
     const result: Result = {
@@ -110,7 +137,10 @@ for (const { screens, density } of BOARDS) {
       openSeconds: Math.round(openSeconds * 10) / 10,
       kept: keptChars > 0 && !refused,
       keptMB: Math.round((keptChars / 1e6) * 100) / 100,
-      panFps: Math.round(panFps),
+      pan,
+      draw,
+      mapPan,
+      mapDraw,
       heapMB: heap === null ? null : Math.round(heap / 1e6),
     };
     results.push(result);
@@ -120,6 +150,6 @@ for (const { screens, density } of BOARDS) {
 
 test.afterAll(() => {
   if (!results.length) return;
-  const rows = results.map((r) => `| ${r.board} | ${r.objects.toLocaleString("en")} | ${r.points.toLocaleString("en")} | ${r.savedMB} MB | ${r.openSeconds} s | ${r.kept ? `yes, ${r.keptMB} MB` : "no"} | ${r.panFps} | ${r.heapMB ?? "?"} MB |`);
-  console.log(["| Board | Objects | Pen points | Saved | Open | Kept | Pan, frames/s | Heap |", "|---|---|---|---|---|---|---|---|", ...rows].join("\n"));
+  const rows = results.map((r) => `| ${r.board} | ${r.objects.toLocaleString("en")} | ${r.points.toLocaleString("en")} | ${r.savedMB} MB | ${r.openSeconds} s | ${r.kept ? `yes, ${r.keptMB} MB` : "no"} | ${[r.pan, r.mapPan, r.draw, r.mapDraw].map((f) => `${f.fps} (${f.longest} ms)`).join(" | ")} | ${r.heapMB ?? "?"} MB |`);
+  console.log(["| Board | Objects | Pen points | Saved | Open | Kept | Pan, frames/s (longest frame) | Pan with the map | Draw | Draw with the map | Heap |", "|---|---|---|---|---|---|---|---|---|---|---|", ...rows].join("\n"));
 });

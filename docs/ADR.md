@@ -135,4 +135,5 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6J3V3P0S | [None as a shape's outline counts only while the shape has a fill or a text](adr/6J3V3P0S-none-as-a-shape-s-outline-counts-only-while-the.md) | Accepted | 2026-12-25 |
 | ADR-6J3VB48W | [Escape is always safe, and pressed often enough leads back to the plain board](adr/6J3VB48W-escape-is-always-safe-and-pressed-often-enough.md) | Accepted | 2026-12-25 |
 | ADR-6J3VPXSA | [An object at an angle keeps its box as it was and turns about the middle of it](adr/6J3VPXSA-an-object-at-an-angle-keeps-its-box-as-it-was-and.md) | Accepted | 2026-12-25 |
+| ADR-6J3WQSQ7 | [The overview map is drawn late, and only its rectangle moves with the view](adr/6J3WQSQ7-the-overview-map-is-drawn-late-and-only-its.md) | Accepted | 2026-12-25 |
 | ADR-6J3XA533 | [The highlighter's strokes are pen strokes with a mark, and multiply with what lies below them](adr/6J3XA533-the-highlighter-s-strokes-are-pen-strokes-with-a.md) | Accepted | 2026-12-25 |

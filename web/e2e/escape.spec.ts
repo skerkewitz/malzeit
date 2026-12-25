@@ -86,6 +86,7 @@ const STATES: [name: string, begin: (board: Board) => Promise<unknown>, shows: (
   ["a stroke being drawn", (b) => b.press("p").then(() => drag(b, [200, 200], [300, 220])), hint("give up")],
   ["a drag of an object", (b) => select(b, "box").then(() => drag(b, [140, 365], [200, 420])), hint("give up")],
   ["a turn by the rotate handle", (b) => drag(b, [800, 136], [860, 200]), hint("steps of 15°"), image],
+  ["a drag on the overview map", (b) => b.press("w").then(async () => { const at = (await b.overviewMap().boundingBox())!; await drag(b, [at.x + 30, at.y + 30], [at.x + 60, at.y + 50]); }), hint("give up")],
   ["a polygon without its last corner", (b) => b.chooseShape("Polygon").then(async () => { for (const at of [[650, 160], [750, 160], [750, 240]] as Point[]) await b.click(...at); }), hint("take back a corner")],
   // Menus and popovers
   ["the main menu", (b) => b.page.getByRole("button", { name: "Main menu" }).click(), menu("Main menu")],
@@ -124,6 +125,7 @@ const STATES: [name: string, begin: (board: Board) => Promise<unknown>, shows: (
   ["an image rotated right", (b) => expectAngle(b, 90), quickBar, (b) => image(b).then(() => b.press("Shift+R"))],
   ["an image rotated left", (b) => expectAngle(b, 270), quickBar, (b) => image(b).then(() => b.press("Shift+L"))],
   ["one object of a group", (b) => select(b, "one").then(() => b.page.mouse.dblclick(...ON.one)), quickBar],
+  ["the overview map, with the pen", (b) => b.press("w").then(() => b.press("p")), (p) => p.getByRole("img", { name: "Overview map" })],
   ["Zen Mode", (b) => b.press("p").then(() => zen(b)), leaveZen],
 ];
 

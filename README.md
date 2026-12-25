@@ -60,7 +60,7 @@ shape tool or the connector tool is active, the tool option bar below the toolba
 colours and a button for all others, the width and the recognition switch for the pen, the highlighter's own colours and width, the shapes, with a meaning and plain, and Line, Arrow
 and the three routes for connectors, with the tool selection lock on also seven words to put on the arrow just drawn. The menu at the
 top left opens, saves and exports boards, inserts a legend, explains what shapes mean, lists the keyboard shortcuts, starts a new one, switches the key hints and shows malzeit's version, next to the board's name; zoom,
-undo and the switches for grid and snapping are at the bottom left, beside the button for Zen Mode, and the inspector on the right shows everything about the
+the overview map, undo and the switches for grid and snapping are at the bottom left, beside the button for Zen Mode, and the inspector on the right shows everything about the
 selection.
 
 While you draw, move or resize something, the hint bar at the bottom centre names the keys that change it, such as Shift for an
@@ -76,7 +76,7 @@ Select active and nothing selected. In a room the last press stops following a p
 `?` or Keyboard shortcuts in the menu shows all keys and what they do, also those for writing, mind maps and the Mermaid source.
 
 To show a board in a call, press `Z` or click the button at the far bottom left. Zen Mode hides all controls and leaves only the board, over
-the whole window: any drag pans, the wheel zooms, Ctrl+click opens a link, and nothing you do changes the board. Escape, `Z` or the faint button at
+the whole window: any drag pans, the wheel zooms, `1` shows the whole board, Ctrl+click opens a link, and nothing you do changes the board. Escape, `Z` or the faint button at
 the bottom left brings the controls back. In a room only your own page changes, and the others go on drawing. Zen Mode is not full screen, which is the browser's F11.
 
 | Key | Tool | What a drag does |
@@ -455,6 +455,11 @@ Drag with the middle button, or hold the space bar and drag, to move the canvas.
 wheel to zoom, or use the buttons at the bottom left, which step through 10% to 800%; click
 the percentage between them to go back to 100%. On a touchscreen, drag with one finger to move
 the canvas and pinch with two to zoom; fingers never draw or select, so the mouse and a pen do that.
+
+`1` shows the whole board, at 100% at most, and `2` shows what is selected, at 200% at most. `W` shows or hides the overview map at the bottom right, a small
+picture of the whole board with the names of its frames and the view as a rectangle: click on it to go there, or drag the rectangle to move the view along.
+It follows changes of the board a moment later ([ADR-6J3WQSQ7](docs/adr/6J3WQSQ7-the-overview-map-is-drawn-late-and-only-its.md)). The three also have buttons beside the zoom, and the browser
+remembers whether the map is open.
 
 On a phone or a tablet malzeit is for looking: the board fills the screen, with its name and the zoom, and
 nothing on it can be changed. Open a room's link there and type a screen name, and you see what the others draw

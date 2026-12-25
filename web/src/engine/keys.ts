@@ -91,6 +91,9 @@ const table = {
   save: { section: "view", keys: ["Ctrl+S"], does: "Save to a file", by: "page" },
   export: { section: "view", keys: ["Ctrl+Shift+E"], does: "Export as an image", by: "page" },
   grid: { section: "view", keys: ["G"], does: "Grid" },
+  showAll: { section: "view", keys: ["1"], does: "Show the whole board", by: "page" },
+  showSelection: { section: "view", keys: ["2"], does: "Show the selection", by: "page" },
+  overview: { section: "view", keys: ["W"], does: "Overview map", by: "page" },
   zen: { section: "view", keys: ["Z"], does: "Zen Mode", by: "page" },
   shortcuts: { section: "view", keys: ["?"], does: "Keyboard shortcuts", by: "page" },
 

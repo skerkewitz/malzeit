@@ -24,6 +24,7 @@ import { legendFor } from "./legend";
 import { forgetLayouts } from "./layoutCache";
 import { createLayers } from "./layers";
 import { keyOnTop } from "./order";
+import { createOverview, type Overview, type OverviewState } from "./overview";
 import { canRotate, rotate, type RotateCommand } from "./rotate";
 import { place, placeOf, type Place, type PlaceField } from "./place";
 import { clampZoom, panBy, type ScreenPoint, toCanvas, toScreen, viewUnderFingers, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
@@ -350,6 +351,13 @@ export interface Engine {
   /** Shows all objects, centred, at the zoom that fits them but not above 100%; an empty board
    * at 100% from the origin (board-files spec, "The view after opening"). */
   showAll(): void;
+  /** Shows the selected objects, centred, at the zoom that fits them but not above 200%; nothing without a
+   * selection (canvas-navigation spec, "Show the selection"). */
+  showSelection(): void;
+  /** Shows the overview map in `container`, until the returned function is called (overview-map spec). */
+  showOverview(container: HTMLElement): () => void;
+  /** What the overview map shows, or null while there is none; for the browser tests. */
+  overviewState(): OverviewState | null;
   /** The pixels of the board as the screen shows it, `reach` on each side of the one at (x, y) in the
    * window, without the selection and what else lies over the objects; null outside the board. */
   pixelsAt(x: number, y: number, reach: number): ImageData | null;
@@ -489,8 +497,13 @@ export interface Engine {
   destroy(): void;
 }
 
-/** The space left around the objects by showAll(), in screen pixels. */
+/** The space left around the objects by showAll(), and beside them by showSelection(), in screen pixels. */
 export const SHOW_ALL_MARGIN = 40;
+
+/** The space above and below the selection that showSelection() leaves, in screen pixels, for the toolbar and the quick bar
+ * with the connect dots, and the largest zoom it takes. */
+const SHOW_SELECTION_MARGIN = 140;
+const SHOW_SELECTION_ZOOM = 2;
 
 type Gesture =
   | { kind: "none" }
@@ -498,6 +511,8 @@ type Gesture =
   | { kind: "tool"; pointerId: number; x: number; y: number }
   /** `link`: the link its press opens if it stays a click, and where that was. */
   | { kind: "pan"; pointerId: number; lastX: number; lastY: number; link?: { href: string; at: ScreenPoint } | undefined }
+  /** A drag of the view on the overview map. */
+  | { kind: "overview"; pointerId: number }
   | FingerGesture;
 
 /** What Escape goes back to when it gives up a drag. */
@@ -585,7 +600,16 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     diagram: (o) => diagrams.look(o),
     picture: (o) => images.look(o),
   });
-  const { canvas, size, visibleArea, sceneChanged, liveChanged } = layers;
+  const { canvas, size, visibleArea, liveChanged } = layers;
+
+  /** The overview map while it shows. */
+  let overview: Overview | null = null;
+
+  /** The objects changed, or how they look. */
+  function sceneChanged(): void {
+    layers.sceneChanged();
+    overview?.changed();
+  }
 
   // How far the canvas puts the alphabetic baseline below the top it draws text from, so that
   // SVG text, which is placed by its baseline, lines up with the board.
@@ -823,7 +847,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function keyHints(): readonly KeyHint[] {
     const own = tool.hints?.() ?? [];
     if (viewOnly || !press.moved) return own;
-    if (gesture.kind === "pan") return givingUp(own.filter((hint) => hint.keys.includes("escape")));
+    if (gesture.kind === "pan" || gesture.kind === "overview") return givingUp(own.filter((hint) => hint.keys.includes("escape")));
     return gesture.kind === "tool" && (tool.givesUp?.() ?? true) ? givingUp(own) : own;
   }
 
@@ -1445,9 +1469,68 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       setView({ x: 0, y: 0, zoom: 1 });
       return;
     }
-    const fit = (room: number, size: number) => (size > 0 ? (room - 2 * SHOW_ALL_MARGIN) / size : Infinity);
-    const zoom = clampZoom(Math.min(1, fit(size.width, box.w), fit(size.height, box.h)));
-    setView({ x: box.x + box.w / 2 - size.width / 2 / zoom, y: box.y + box.h / 2 - size.height / 2 / zoom, zoom });
+    showBox(box, 1, SHOW_ALL_MARGIN);
+  }
+
+  /** Shows all of `box`, centred, at the zoom that fits it with `margin` above and below, and `most` at most. */
+  function showBox(box: Box, most: number, margin: number): void {
+    const fit = (room: number, size: number, margin: number) => (size > 0 ? (room - 2 * margin) / size : Infinity);
+    const zoom = clampZoom(Math.min(most, fit(size.width, box.w, SHOW_ALL_MARGIN), fit(size.height, box.h, margin)));
+    setView(viewAround(box.x + box.w / 2, box.y + box.h / 2, zoom));
+  }
+
+  /** The view at `zoom` with the canvas point (x, y) in the middle. */
+  function viewAround(x: number, y: number, zoom: number): View {
+    return { x: x - size.width / 2 / zoom, y: y - size.height / 2 / zoom, zoom };
+  }
+
+  function showSelection(): void {
+    const box = boundsOf(selectedObjects(), measure);
+    // In a low window the selection comes before the space around it.
+    if (box) showBox(box, SHOW_SELECTION_ZOOM, Math.min(SHOW_SELECTION_MARGIN, size.height / 4));
+  }
+
+  function showOverview(container: HTMLElement): () => void {
+    const shown = createOverview(container, {
+      objects: () => board.objects,
+      measure,
+      view: () => view,
+      size,
+      diagram: diagrams.look,
+      picture: images.look,
+      dragging,
+      begin(pointerId, at) {
+        if (gesture.kind !== "none") return false;
+        gesture = { kind: "overview", pointerId };
+        pressedAt(at);
+        return true;
+      },
+      going: () => gesture.kind === "overview",
+      moved(at) {
+        noteMoved(at);
+        return press.moved;
+      },
+      goTo: (x, y) => setView(viewAround(x, y, view.zoom), true),
+      end() {
+        gesture = { kind: "none" };
+        dragEnded();
+      },
+    });
+    overview = shown;
+    const stop = layers.onDrawn(shown.viewChanged);
+    return () => {
+      stop();
+      shown.destroy();
+      if (overview === shown) overview = null;
+    };
+  }
+
+  /** After every drag: a frame, also when it changed nothing at its end, so that controls that step aside during
+   * a drag come back (onDrawn), and what waited for its end. */
+  function dragEnded(): void {
+    hoverAgain();
+    liveChanged();
+    arrivals.dragEnded();
   }
 
   /** Shows the whole board unless `box` is in view, within the margin that leaves, where the
@@ -1482,7 +1565,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function setView(next: View, byUser = false): void {
     if (byUser && gesture.kind !== "none") press.view ??= view;
     view = next;
-    sceneChanged();
+    // The overview map moves its rectangle alone.
+    layers.sceneChanged();
     liveChanged();
     tool.viewChanged?.();
     for (const listener of viewListeners) listener(view);
@@ -1530,10 +1614,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (press.view) setView(press.view, true);
     // The next press is the first of a double-click.
     pressed = [null, null];
-    hoverAgain();
-    // As after every drag (onPointerUp).
-    liveChanged();
-    arrivals.dragEnded();
+    dragEnded();
     return true;
   }
 
@@ -1573,7 +1654,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (gesture.at.size > 0) return fingersFromHere(gesture);
     gesture = { kind: "none" };
     settle();
-    // As after every drag (onPointerUp).
+    // As after every drag (dragEnded).
     liveChanged();
     arrivals.dragEnded();
   }
@@ -1623,7 +1704,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     pointer = screenPoint(e);
     held = heldBy(e);
     if (gesture.kind === "none") hoverAgain();
-    if (gesture.kind === "none" || gesture.kind === "fingers" || e.pointerId !== gesture.pointerId) return;
+    if (gesture.kind === "none" || gesture.kind === "fingers" || gesture.kind === "overview" || e.pointerId !== gesture.pointerId) return;
     if (gesture.kind === "pan") {
       const [sx, sy] = screenPoint(e);
       if (gesture.link) {
@@ -1652,7 +1733,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     // On Linux, releasing the middle button pastes the primary selection: a pan would drop the
     // text selected last onto the board. Text fields are not the canvas and still take it.
     if (e.button === 1) e.preventDefault();
-    if (gesture.kind === "none" || gesture.kind === "fingers" || e.pointerId !== gesture.pointerId) return;
+    if (gesture.kind === "none" || gesture.kind === "fingers" || gesture.kind === "overview" || e.pointerId !== gesture.pointerId) return;
     const ended = gesture;
     gesture = { kind: "none" };
     if (ended.kind === "tool") {
@@ -1660,11 +1741,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       else tool.up(canvasPoint(e), e);
       settle();
     } else if (ended.link && e.type === "pointerup") context.openLink(ended.link.href);
-    hoverAgain();
-    // A frame after every drag, also a pan that changed nothing at its end, so that controls
-    // that step aside during a drag come back (onDrawn).
-    liveChanged();
-    arrivals.dragEnded();
+    dragEnded();
   }
 
   function onWheel(e: WheelEvent): void {
@@ -1910,6 +1987,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       record(op);
     },
     showAll,
+    showSelection,
+    showOverview,
+    overviewState: () => overview?.state() ?? null,
     pixelsAt: layers.pixelsAt,
     getView() {
       return { ...view };
@@ -2104,7 +2184,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     showArea(area) {
       if (![area.x, area.y, area.w, area.h].every(Number.isFinite) || area.w <= 0 || area.h <= 0 || size.width <= 0 || size.height <= 0) return;
       const zoom = clampZoom(Math.min(size.width / area.w, size.height / area.h));
-      setView({ x: area.x + area.w / 2 - size.width / 2 / zoom, y: area.y + area.h / 2 - size.height / 2 / zoom, zoom });
+      setView(viewAround(area.x + area.w / 2, area.y + area.h / 2, zoom));
     },
     onUserView(listener) {
       userViewListeners.add(listener);

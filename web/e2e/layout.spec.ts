@@ -21,9 +21,11 @@ test("On load; Bottom left on load: toolbar at the top centre, menu and name at 
   }
   for (const control of [page.getByRole("group", { name: "Zoom" }), page.getByRole("group", { name: "History" }), page.getByRole("group", { name: "Snapping" })]) {
     const box = (await control.boundingBox())!;
-    expect(box.x).toBeLessThan(300);
+    expect(box.x).toBeLessThan(400);
     expect(box.y + box.height).toBeGreaterThan(760);
   }
+  await expect(page.getByRole("group", { name: "Zoom" }).getByRole("button")).toHaveCount(6);
+  await expect(page.getByRole("button", { name: "Overview map" })).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByRole("button", { name: "Grid", exact: true })).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByRole("button", { name: "Snap to objects" })).toHaveAttribute("aria-pressed", "true");
   expect((await board.inspector().boundingBox())!.x).toBe(width);

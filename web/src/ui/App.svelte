@@ -20,13 +20,14 @@
     type Area,
     type BoardEntry,
     type EngineState,
+    type KeyId,
     type ShownHint,
     type TextConflict,
   } from "../engine";
   import ExportDialog, { type ExportAction } from "./ExportDialog.svelte";
   import Inspector, { INSPECTOR_STRIP, INSPECTOR_WIDTH, loadCollapsed, saveCollapsed } from "./Inspector.svelte";
   import { onPaletteChange, showPalette } from "./boardPalette.svelte";
-  import BottomBar from "./BottomBar.svelte";
+  import BottomBar, { BOTTOM_LEFT, TIGHT } from "./BottomBar.svelte";
   import DropHintLabel from "./DropHint.svelte";
   import { dropHint, type DropHint } from "./dropHint";
   import ConnectMenu from "./ConnectMenu.svelte";
@@ -49,6 +50,7 @@
   import NameDialog from "./NameDialog.svelte";
   import RoomGoneDialog from "./RoomGoneDialog.svelte";
   import OutdatedDialog from "./OutdatedDialog.svelte";
+  import OverviewMap from "./OverviewMap.svelte";
   import { BoardKeeper, forgetRoom, keepRoom, keptPictures, restoreBoard, roomKey } from "./storage";
   import { PictureStore } from "./pictureStore";
   import { RoomController, type RoomState } from "../room/controller";
@@ -57,10 +59,10 @@
   import { leftOutText } from "./leftOut";
   import { loadPenSettings } from "./penSettings";
   import { loadPictureSettings } from "./pictureSettings";
-  import { loadKeepFirst, loadKeepTool, loadKeyHints, loadSnapToObjects, saveKeepFirst, saveKeepTool, saveKeyHints, saveSnapToObjects } from "./switches";
+  import { loadKeepFirst, loadKeepTool, loadKeyHints, loadOverview, loadSnapToObjects, saveKeepFirst, saveKeepTool, saveKeyHints, saveOverview, saveSnapToObjects } from "./switches";
   import { loadRecognizing, loadTuning, saveRecognizing } from "./recognition";
-  import { bands } from "./overBoard.svelte";
-  import { BANDS, ROW_TOP, SECOND_LINE, topPlace } from "./placement";
+  import { bands, overviewMap } from "./overBoard.svelte";
+  import { BANDS, mapPlace, ROW_TOP, SECOND_LINE, topPlace } from "./placement";
   import Toolbar from "./Toolbar.svelte";
   import ToolRow from "./ToolRow.svelte";
   import TuningPanel from "./TuningPanel.svelte";
@@ -93,6 +95,13 @@
   const shownHints = $derived(byTouch ? [] : hints.filter((h) => keyHints || h.always).map((h) => ({ ...h, keys: h.keys.map((key) => HINT_KEYS[key]) })));
 
   let zoom = $state(1);
+
+  /** Shows the whole board or the selection; a view the user chose ends following someone. */
+  function show(what: "showAll" | "showSelection"): void {
+    if (!engine || engine.busy() || (what === "showSelection" && !engineState.selection.count)) return;
+    engine[what]();
+    if (room.following) rooms.follow(null);
+  }
 
   /** Zooms to the next step out or in, around the middle of the board, as the wheel does. */
   function zoomStep(direction: 1 | -1): void {
@@ -235,14 +244,24 @@
     if (!zenWaits && !viewing) zen = true;
   }
 
-  /** Zen Mode's key, in it Escape too, and `?`: after fields, menus and editors had the key. */
+  /** What a key of the page does; in Zen Mode only those that leave it or move the view. */
+  const pageKeys: Partial<Record<KeyId, { does: () => void; zen?: true }>> = {
+    zen: { does: switchZen, zen: true },
+    showAll: { does: () => show("showAll"), zen: true },
+    showSelection: { does: () => show("showSelection") },
+    overview: { does: toggleOverview },
+    shortcuts: { does: openShortcuts },
+  };
+
+  /** The keys of the page but those for files and styles, and in Zen Mode Escape: after fields, menus and editors
+   * had the key. */
   function onPageKey(e: KeyboardEvent): void {
     if (viewing || e.repeat || e.defaultPrevented || takesTyping(e.target as Element | null)) return;
     const id = keyOf(e, "board");
-    const what = id === "zen" || (zen && id === "leave") ? switchZen : id === "shortcuts" && !zen ? openShortcuts : null;
-    if (!what || engine?.busy()) return;
+    const key = id && pageKeys[zen && id === "leave" ? "zen" : id];
+    if (!key || (zen && !key.zen) || engine?.busy()) return;
     e.preventDefault();
-    what();
+    key.does();
   }
 
   $effect(() => {
@@ -273,6 +292,19 @@
   $effect.pre(() => {
     bands.top = BANDS.top + lowered;
   });
+  /** Whether the overview map is on, as on the last visit (overview-map spec), and where it is. */
+  let overview = $state(loadOverview());
+  let bottomWidth = $state(0);
+  const mapAt = $derived(overview && !looking && bottomWidth ? mapPlace(area, BOTTOM_LEFT + bottomWidth, messageTop) : null);
+  $effect.pre(() => {
+    overviewMap.at = mapAt;
+  });
+
+  function toggleOverview(): void {
+    if (engine?.busy()) return;
+    overview = !overview;
+    saveOverview(overview);
+  }
   /** Whether the export dialog is open. */
   let exporting = $state(false);
   /** Whether the help on what shapes and words mean is open. */
@@ -740,6 +772,7 @@
           textSize: (id: string) => created.textSize(id),
           room: () => rooms.people(),
           area: () => created.visibleArea(),
+          overview: () => created.overviewState(),
           picture: (name: string) => {
             const p = created.pictures.get(name);
             return p ? { type: p.type, width: p.width, height: p.height, bytes: p.bytes.length } : null;
@@ -783,7 +816,8 @@
 <!-- The board, with its menu, tool bar, zoom and quick bar, takes the window beside the inspector. -->
 <div class="stage" style:right="{looking ? 0 : collapsed ? INSPECTOR_STRIP : INSPECTOR_WIDTH}px" bind:clientWidth={stageWidth} bind:clientHeight={stageHeight}>
   <div class="board" bind:this={board}></div>
-  <!-- Before the controls, so that they lie over it. -->
+  <!-- Before the controls, so that they lie over it, as does what the user drags onto the map. -->
+  {#if engine && mapAt}<OverviewMap {engine} at={mapAt} />{/if}
   {#if shownHints.length && !looking}<KeyLine label="Keys" hints={shownHints} {area} />{/if}
   {#if engine}
     {#if mindmap && board}
@@ -855,6 +889,13 @@
         {zoom}
         onreset={() => engine?.resetZoom()}
         onstep={zoomStep}
+        onall={() => show("showAll")}
+        onselection={() => show("showSelection")}
+        selected={engineState.selection.count > 0}
+        overview={!overview ? "off" : mapAt ? "on" : "no room"}
+        onoverview={toggleOverview}
+        tight={stageWidth < TIGHT}
+        bind:width={bottomWidth}
         canUndo={engineState.canUndo}
         canRedo={engineState.canRedo}
         inRoom={room.id !== null}
