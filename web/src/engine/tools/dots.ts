@@ -12,7 +12,7 @@ import { onTitle } from "../objects/frame";
 import { PENTAGON } from "../polygon";
 import { drawObject } from "../render";
 import { guidesOfEnd, snapEnd, type Guide, type SnapTargets } from "../snap";
-import { newTextIn, newTextOn, reconnected, reshaped, type Style } from "../style";
+import { newFormIn, newTextIn, newTextOn, reconnected, reshaped, type Style } from "../style";
 import type { Measure } from "../text";
 import { bounds, outlinePoints, type Box } from "../transform";
 import type { BoardObject, ConnectorObject, FrameObject, NoteObject, ShapeEntry, ShapeObject, TextObject } from "../types";
@@ -305,9 +305,7 @@ function madeFor(choice: ConnectChoice, source: Source, style: Style): Source | 
     const made = reshaped(blank(source, 0, 0), choice) as ShapeObject;
     return choice === "polygon" && source.shape !== "polygon" ? pentagon(made) : made;
   }
-  const shape: ShapeObject = { id: newId(), type: "shape", shape: "rect", x: 0, y: 0, w: source.w, h: source.h, color: style.color, width: style.width, ...newTextOn("shape", style) };
-  if (style.fill !== null) shape.fill = style.fill;
-  if (style.outline !== "solid") shape.outline = style.outline;
+  const shape: ShapeObject = { id: newId(), type: "shape", shape: "rect", x: 0, y: 0, w: source.w, h: source.h, color: style.color, width: style.width, ...newTextOn("shape", style), ...newFormIn(style) };
   return choice === "polygon" ? pentagon(shape) : (reshaped(shape, choice) as ShapeObject);
 }
 

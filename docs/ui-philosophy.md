@@ -234,7 +234,9 @@ kinds selected, a setting shows when one of them has it and changes only those t
 shapes or texts: there the line colour, the width and the note colours are left out, as in the quick bar. A section can be collapsed, and its
 heading then shows its values; that is the only way a setting that applies is hidden, and nothing is until the
 user collapses it. A setting that belongs to a choice, as Wrap and Cut off belong to code, is not there until that choice is
-made. A section of one row has its heading as the row's label and does not collapse. A new setting
+made, and one that a choice leaves without effect, as the colour and the width of an outline with None, is not there while it
+lasts. A choice that cannot be made is not offered, as None without fill and text. A section of one row has its heading as
+the row's label and does not collapse. A new setting
 goes into the section of what it changes, after the row it belongs to: one entry in the list `rows` of
 `StyleControls.svelte`, with what the collapsed heading shows of it. The sections are listed in
 `inspectorGroups.svelte.ts`. What is no style of an object, such as Align, Diagram, Image or Frame, has a section of its own

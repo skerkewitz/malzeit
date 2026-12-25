@@ -8,10 +8,10 @@ import { headsOf, routeOf } from "./connectorPath";
 import { Groups } from "./groups";
 import { lookOf, withLook, type Look } from "./diagramLooks";
 import { definitionOf } from "./objects";
-import { cornersOf, grown, meaningOf, textSizeOf } from "./shapes";
+import { canLackOutline, cornersOf, grown, meaningOf, outlineOf, textSizeOf } from "./shapes";
 import { reconnected, recoloured, refilled, refonted, reoutlined, repapered, reradiused, retextSizedTo, retextWidened, rewidened, rewritten } from "./style";
 import type { Measure } from "./text";
-import type { BoardObject, DashStyle, HeadShape, MermaidObject, Route, TextFont } from "./types";
+import type { BoardObject, HeadShape, MermaidObject, OutlineStyle, Route, ShapeObject, TextFont } from "./types";
 
 /** What a style can hold; the values as the objects keep them, with "no fill", a text in the
  * colour of the outline and the system's font as null. */
@@ -19,7 +19,7 @@ export interface CopiedStyle {
   color?: string;
   width?: number;
   /** A connector's line style and a shape's outline style. */
-  dash?: DashStyle;
+  dash?: OutlineStyle;
   startHead?: HeadShape;
   endHead?: HeadShape;
   route?: Route;
@@ -44,8 +44,8 @@ interface Attribute<K extends StyleAttribute> {
   of(o: BoardObject): Value<K> | undefined;
   /** `o` with the value; only for objects that have the attribute. */
   on(o: BoardObject, value: Value<K>): BoardObject;
-  /** Whether `o` keeps its own value although it has the attribute. */
-  keeps?(o: BoardObject): boolean;
+  /** Whether `o` keeps its own value although it has the attribute and `style` another one. */
+  keeps?(o: BoardObject, style: CopiedStyle): boolean;
 }
 
 const isLine = (o: BoardObject) => definitionOf(o).look === "line";
@@ -56,8 +56,10 @@ const ATTRIBUTES: { [K in StyleAttribute]-?: Attribute<K> } = {
   color: { of: (o) => (isLine(o) && "color" in o ? o.color : undefined), on: recoloured },
   width: { of: (o) => (isLine(o) && "width" in o ? o.width : undefined), on: rewidened },
   dash: {
-    of: (o) => (o.type === "connector" ? (o.dash ?? "solid") : o.type === "shape" ? (o.outline ?? "solid") : undefined),
-    on: (o, dash) => (o.type === "shape" ? reoutlined(o, dash) : reconnected(o, { dash })),
+    of: (o) => (o.type === "connector" ? (o.dash ?? "solid") : o.type === "shape" ? outlineOf(o) : undefined),
+    on: (o, dash) => (o.type === "shape" ? reoutlined(o, dash) : dash === "none" ? o : reconnected(o, { dash })),
+    // A connector has no None, nor has a shape that would then not be seen, with the fill the style gives it.
+    keeps: (o, { dash, fill }) => dash === "none" && !(o.type === "shape" && canLackOutline(fill === undefined ? o : (refilled(o, fill) as ShapeObject))),
   },
   startHead: { of: (o) => (o.type === "connector" ? headsOf(o).start : undefined), on: (o, startHead) => reconnected(o, { startHead }) },
   endHead: { of: (o) => (o.type === "connector" ? headsOf(o).end : undefined), on: (o, endHead) => reconnected(o, { endHead }) },
@@ -100,7 +102,7 @@ export function styleOf(objects: readonly BoardObject[]): CopiedStyle | null {
 
 /** Whether `o` takes the attribute `name` of `style`. */
 function takes(o: BoardObject, style: CopiedStyle, name: StyleAttribute): boolean {
-  return style[name] !== undefined && valueOf(o, name) !== undefined && !ATTRIBUTES[name].keeps?.(o);
+  return style[name] !== undefined && valueOf(o, name) !== undefined && !ATTRIBUTES[name].keeps?.(o, style);
 }
 
 function withAttribute<K extends StyleAttribute>(o: BoardObject, style: CopiedStyle, name: K): BoardObject {
@@ -140,11 +142,13 @@ export interface PasteContext {
 /** Gives the objects `ids` what they can take of `style`, or of its attributes `only`. */
 export function pasteStyle(objects: readonly BoardObject[], ids: ReadonlySet<string>, style: CopiedStyle, { measure, resized }: PasteContext, only: readonly StyleAttribute[] = NAMES): Op | null {
   const free = new Groups(objects).free(ids);
+  // What an object keeps depends on what else it is given.
+  const picked = Object.fromEntries(only.map((name) => [name, style[name]])) as CopiedStyle;
   const items: Change[] = [];
   for (const before of objects) {
     if (!free.has(before.id)) continue;
     let after = before;
-    for (const name of only) if (takes(before, style, name) && !same(valueOf(after, name), style[name])) after = withAttribute(after, style, name);
+    for (const name of only) if (takes(before, picked, name) && !same(valueOf(after, name), style[name])) after = withAttribute(after, style, name);
     if (after === before) continue;
     // A shape that grows stays as tall as its text needs, as after any change of style.
     if (after.type === "shape") after = grown(after, measure);

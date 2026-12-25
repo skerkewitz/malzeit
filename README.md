@@ -10,7 +10,7 @@ server your team shares, with nothing but Python 3 and contacts no service outsi
 ellipse, diamond, rounded box, cylinder, cloud), eight further flowchart shapes such as hexagon, parallelogram and
 trapezoid, seven shapes that say what they stand for (start / end, step,
 decision, person, system, data store, document), polygons with corners you click, squares and circles that keep their proportions,
-with a fill, a dashed or dotted outline, rounded corners of any radius on rectangles, and text inside,
+with a fill, a dashed or dotted outline or none, rounded corners of any radius on rectangles, and text inside,
 let malzeit turn rough pen strokes into clean shapes, place sticky notes and Mermaid diagrams, paste and drop screenshots and other pictures, connect them with lines and arrows that run straight, as an elbow or curved, with nine kinds of head and a solid, dashed or dotted line, bend them through as many control points as needed and write on them, select, move, resize, copy
 and paste, erase, undo, pan and zoom, save the board to a file and export it as PNG or SVG, and
 share it in a room where everyone draws at once and sees the others' pointers. `docs/vision.md` describes what malzeit is for, what the first version
@@ -86,7 +86,7 @@ the bottom left brings the controls back. In a room only your own page changes, 
 | `A` | Connector, Arrow | Draws a connector with an open arrow at its end; with Shift in steps of 45°. Its ends stick as a line's do. Word in the quick bar puts a word on it, such as "calls" or "reads", and Enter opens it for a word of your own. With the tool selection lock on, the words for an arrow between two objects are in the tool option bar. An arrow starts at whoever acts: "Service reads Database" points to the database |
 | `T` | Text | A click opens a field to write in, a click on a text changes it. Enter starts a new line; Escape or a click elsewhere finishes |
 | `N` | Note | A click places a sticky note and opens it for writing, a click on a note changes it. The text shrinks to fit the note. New notes read Markdown: while writing, Ctrl+B and Ctrl+I mark the selection bold or italic, and Enter in a list starts the next item |
-| `E` | Eraser | Removes every object the pointer touches: a note, image or diagram anywhere, a filled shape anywhere inside it, a shape without a fill only at its outline. What a click would remove is faint while the pointer is on it |
+| `E` | Eraser | Removes every object the pointer touches: a note, image or diagram anywhere, a filled shape anywhere inside it, a shape without a fill only at its outline, or at its text when it has no outline. What a click would remove is faint while the pointer is on it |
 
 The switch at the end of the toolbar, also in the pen's tool option bar, turns shape recognition on and off; the browser remembers it. While
 it is on, a pen stroke that looks like a line, an arrow, a rectangle or an ellipse becomes that
@@ -104,7 +104,7 @@ in the middle of the shape in its outline colour, until you give it one of its o
 inspector or the quick bar, such as white on a dark fill. In the inspector it can shrink to fit (the
 default), make the shape grow downwards, or run out of the shape. Its text is centred,
 or aligned left when the inspector says so. The inspector and the quick
-bar also change a selected shape's kind and fill; the inspector its outline style and text size.
+bar also change a selected shape's kind and fill; the inspector its outline style and text size. The outline style None is there while the shape has a fill or a text.
 Seven shapes have a meaning. Start / end, Step and Decision say what happens; Person, System, Data store and
 Document say what exists. The meaning is saved with the shape and shown when it is selected. Picking a
 plain shape, or other corners, takes it away, as the tooltip of the corners says. A shape needs no meaning: `R` starts with the plain rectangle.

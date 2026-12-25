@@ -70,7 +70,7 @@ describe("agent/malzeit-room/objects.json", () => {
 
   it.each([
     ["dash", "connector", "dash"],
-    ["dash", "shape", "outline"],
+    ["outline", "shape", "outline"],
     ["route", "connector", "route"],
     ["text-fit", "shape", "fit"],
     ["text-align", "shape", "textAlign"],

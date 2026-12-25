@@ -2,7 +2,7 @@
 // and its values are named in the list of what a paste would change.
 import { keyOf, LOOKS, type StyleAttribute, type StyleDifference } from "../engine";
 import type { Choice } from "./choice";
-import { AS_OUTLINE, colorName, DASHES, ENDS, fills, FONTS, lineColors, NO_FILL, noteFills, ROUTE_CHOICES, STARTS, SYSTEM_FONT, textColors } from "./styleLists";
+import { AS_OUTLINE, colorName, ENDS, fills, FONTS, lineColors, NO_FILL, noteFills, OUTLINES, ROUTE_CHOICES, STARTS, SYSTEM_FONT, textColors } from "./styleLists";
 
 export type StyleAction = "copy" | "paste" | "choose";
 
@@ -29,7 +29,7 @@ const NAMES: Record<StyleAttribute, string> = {
   look: "Diagram look",
 };
 const CHOICES: Partial<Record<StyleAttribute, readonly Choice<string | number>[]>> = {
-  dash: DASHES,
+  dash: OUTLINES,
   startHead: STARTS,
   endHead: ENDS,
   route: ROUTE_CHOICES,

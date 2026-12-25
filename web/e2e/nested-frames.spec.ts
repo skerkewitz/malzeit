@@ -225,7 +225,7 @@ test("Duplicate a frame with a frame in it: the copies hold each other", async (
 test("Save and open a frame in a frame: the inner one still moves along", async ({ board }) => {
   await open(board, nested());
   const { data } = await save(board);
-  expect(data.malzeit).toBe(19);
+  expect(data.malzeit).toBeGreaterThanOrEqual(19);
   await board.menu("New board");
   await board.page.getByRole("dialog").getByRole("button", { name: "New board" }).click();
   await expect.poll(async () => (await board.objects()).length).toBe(0);

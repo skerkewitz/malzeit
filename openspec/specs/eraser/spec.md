@@ -46,7 +46,7 @@ Frames SHALL not be erased, only what is in them.
 - **THEN** the arrow is removed with its texts
 
 ### Requirement: Only the outline counts
-Inside a shape without a fill, away from its outline, the eraser SHALL NOT remove the shape, even
+Inside a shape with an outline and without a fill, away from its outline, the eraser SHALL NOT remove the shape, even
 where the shape's text is drawn.
 
 #### Scenario: Drag inside a rectangle
@@ -87,3 +87,11 @@ inside of a shape without a fill, SHALL look as always.
 #### Scenario: Point at what the eraser passes over
 - **WHEN** the eraser is active and the user rests the pointer on the outline of a locked rectangle, and then inside a rectangle without a fill
 - **THEN** both rectangles look as before
+
+### Requirement: Erase a shape without an outline
+Of a shape without an outline the eraser SHALL reach everything inside its form when it has a fill, and else the box around
+its text.
+
+#### Scenario: A shape that is only a text
+- **WHEN** the user clicks with the eraser inside a rectangle without fill and outline, first beside its text and then on it
+- **THEN** the rectangle stays at the first click and is removed at the second

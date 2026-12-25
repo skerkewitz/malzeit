@@ -988,7 +988,7 @@ const FILLS = [...FILL_COLORS.map((c) => c.value), "#d0ebff80"];
 /** The text sizes a shape stores; the default one is left out of the object. */
 const TEXT_SIZES_KEPT = TEXT_SIZES.filter((size) => size !== DEFAULT_TEXT_SIZE);
 const FONTS = TEXT_FONTS.map((f) => f.value);
-const OUTLINES = ["dashed", "dotted"] as const;
+const OUTLINES = ["dashed", "dotted", "none"] as const;
 const FITS = ["grow", "overflow"] as const;
 const SOURCES = ["graph TD; A-->B", "graph LR; A-->B-->C"];
 const PICTURES = ["a", "b"].map((digit) => "sha256-" + digit.repeat(64));

@@ -12,7 +12,7 @@ import { cornerPoints, PENTAGON, roomInside } from "./polygon";
 import { layoutRich, type PlacedText } from "./richText";
 import { inFont, LINE_HEIGHT, type Measure } from "./text";
 import { blockHeight, layoutText, type TextLayout } from "./textLayout";
-import type { Corners, FlowKind, FormMeaning, ShapeEntry, ShapeKind, ShapeObject, TextAlign, TextFit } from "./types";
+import type { Corners, FlowKind, FormMeaning, OutlineStyle, ShapeEntry, ShapeKind, ShapeObject, TextAlign, TextFit } from "./types";
 
 /** The plain entries of the chooser in the order it shows them; the rounded box and Square are
  * rectangles, Circle an ellipse (shape-tools spec, "Square and Circle"). */
@@ -208,6 +208,7 @@ export const OUTLINE_STYLES = [
   { value: "solid", name: "Solid" },
   { value: "dashed", name: "Dashed" },
   { value: "dotted", name: "Dotted" },
+  { value: "none", name: "None" },
 ] as const;
 
 /** The sizes of text to pick from (drawing-style spec, "Text size"); any other from MIN_TEXT_SIZE to
@@ -254,6 +255,22 @@ export function alignOf(o: ShapeObject): TextAlign {
 /** Whether a shape is hit and erased anywhere inside it, as a note is. */
 export function isFilled(o: ShapeObject): boolean {
   return o.fill !== undefined;
+}
+
+/** Whether a shape can do without an outline: something else of it is seen. */
+export function canLackOutline(o: ShapeObject): boolean {
+  return isFilled(o) || !!o.text?.trim();
+}
+
+/** The outline a shape is drawn with. Where "none" would leave nothing to see, as after one person took the
+ * fill away and another chose None, it is solid (ADR-6J3V3P0S). */
+export function outlineOf(o: ShapeObject): OutlineStyle {
+  return o.outline === "none" && !canLackOutline(o) ? "solid" : (o.outline ?? "solid");
+}
+
+/** The width of the line around a shape, 0 for one without an outline. */
+export function outlineWidth(o: ShapeObject): number {
+  return outlineOf(o) === "none" ? 0 : o.width;
 }
 
 /** The dash pattern of an outline, which scales with its width. */

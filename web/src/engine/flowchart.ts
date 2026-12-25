@@ -9,7 +9,7 @@ import { FLOWCHART_SHAPES } from "./flowchartShapes";
 import { withSigns } from "./entities";
 import { newId } from "./ids";
 import { MAX_FRAME_NAME } from "./objects/frame";
-import { DEFAULT_TEXT_SIZE, kindOf, layoutShapeText, shapeFormatted, textArea, textSizeOf } from "./shapes";
+import { canLackOutline, DEFAULT_TEXT_SIZE, kindOf, layoutShapeText, shapeFormatted, textArea, textSizeOf } from "./shapes";
 import { CONNECTOR_TEXT_SIZE } from "./connectorText";
 import { DEFAULT_STYLE, reoutlined, reshaped, widthOf } from "./style";
 import { inFont, type Measure } from "./text";
@@ -313,13 +313,14 @@ export function flowchartObjects(model: FlowModel, drawn: DrawnFlowchart, { at, 
     let shape: ShapeObject = { id: newId(), type: "shape", shape: kindOf(entry), ...placed(box), color, width: wide(widthIn(styles, WIDTH)), font: DEFAULT_STYLE.font };
     if (fill) shape.fill = fill;
     if (text) shape.text = text;
+    const bare = ["none", "transparent"].includes(styles.get("stroke") ?? "") && canLackOutline(shape);
     if (text && textColor !== color) shape.textColor = textColor;
     if (text && size !== DEFAULT_TEXT_SIZE) shape.textSize = size;
     if (text && v.labelType === "markdown") shape.markdown = true;
     shape = reshaped(shape, entry) as ShapeObject;
     // A box in Mermaid has a form and no meaning: a pill is not yet a start.
     delete shape.meaning;
-    targets.set(v.id, roomy(reoutlined(shape, dashIn(styles) ?? "solid") as ShapeObject, measure));
+    targets.set(v.id, roomy(reoutlined(shape, bare ? "none" : (dashIn(styles) ?? "solid")) as ShapeObject, measure));
   }
 
   const connectors: ConnectorObject[] = [];

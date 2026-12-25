@@ -359,7 +359,7 @@
           onclick={() => (popPinnedHere ? onshowpinned(frame.id) : details ? closeDetails() : (details = true))}
         />
       {/if}
-      {#if style.kind || info.diagram || image || info.frame}<span class="ui-divider"></span>{/if}
+      {#if style.colors || style.onlyShapes || info.diagram || image || info.frame}<span class="ui-divider"></span>{/if}
       {#if aligning.length}<MoreMenu items={aligning} option={{ label: KEEP_FIRST.label, on: es.keepFirst, set: (on) => engine.setKeepFirst(on) }} label="Align" icon="align" tip={{ label: "Align", detail: "Lines the objects up or spaces them evenly" }} />{/if}
       <!-- Spelled out for frames alone, whose bar has the room. -->
       {const inWords = $derived(info.selection.contents && info.selection.onlyFrames)}
