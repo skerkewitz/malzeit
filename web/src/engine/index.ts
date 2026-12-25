@@ -49,7 +49,7 @@ export { DEFAULT_RECOGNITION, RECOGNITION_LIMITS, type RecognitionSettings } fro
 export { DEFAULT_PEN, PEN_LIMITS, type PenSettings } from "./smoothing";
 export { GRID_STEPS, isObject, newBoard, type Grid } from "./grid";
 export { canLackOutline, cornersOf, DEFAULT_TEXT_SIZE, entryOf, MAX_RADIUS, MAX_TEXT_SIZE, meaningOf, MIN_TEXT_SIZE, MORE_SHAPES, OUTLINE_STYLES, outlineOf, RADII, SHAPE_KINDS, SHAPE_MEANINGS, TEXT_ALIGNS, TEXT_FITS, TEXT_SIZES } from "./shapes";
-export { COLORS, DASH_STYLES, DEFAULT_STYLE, FILL_COLORS, HEAD_SHAPES, HIGHLIGHT_COLORS, NOTE_COLORS, TEXT_COLORS, TEXT_FONTS, ROUTES, MAX_WIDTH, MIN_WIDTH, WIDTH_STOPS, wrapsCode } from "./style";
+export { COLORS, DASH_STYLES, DEFAULT_STYLE, FILL_COLORS, HEAD_SHAPES, HIGHLIGHT_COLORS, LETTER_SPACING, NOTE_COLORS, TEXT_COLORS, TEXT_FONTS, TEXT_WEIGHTS, ROUTES, MAX_WIDTH, MIN_WIDTH, WIDTH_STOPS, wrapsCode } from "./style";
 export { MAX_TEXT_WIDTH } from "./textObject";
 export type { TextConflict } from "./tools/textWatch";
 export type { ConnectChoice } from "./tools/dots";
@@ -61,5 +61,5 @@ export { canSetColors, isFlowchart, isMindmap, mindmapPalette, ownColors, setCol
 export { MAX_FRAME_NAME } from "./objects/frame";
 export { MAX_SOURCE } from "./mermaid";
 export { MAX_BANDS, MAX_GRIDS, MAX_LENGTH, newGrid, withKind, type GridAlign, type GridKind, type LayoutGrid } from "./layoutGrid";
-export type { BoardEntry, BoardObject, DashStyle, HeadShape, LineEnds, Route, OutlineStyle, PaletteEntry, ShapeEntry, ShapeObject, TextAlign, TextFit, TextFont, TextPlace, View } from "./types";
+export type { BoardEntry, BoardObject, DashStyle, HeadShape, LineEnds, Route, OutlineStyle, PaletteEntry, ShapeEntry, ShapeObject, TextAlign, TextFit, TextFont, TextPlace, TextWeight, View } from "./types";
 export { IMAGE_FITS } from "./objects/image";

@@ -10,7 +10,7 @@ import math
 from functools import lru_cache
 from typing import Any, NamedTuple
 
-from measure import Laid, lay_out, text_size
+from measure import Laid, lay_out, lettered, text_size
 from objects import box_around, corners_of, turned_loop
 
 Object = dict[str, Any]
@@ -297,7 +297,7 @@ def text_in(obj: Object, narrow: float = 0) -> Placed | None:
         area = found
         size, shrink, centred = obj.get("textSize", TEXT_SIZE), obj.get("fit", "shrink") == "shrink", obj.get("textAlign") != "left"
     x, y, w, h = area
-    laid = lay_out(text, obj.get("font"), size, w * (1 + narrow), h, markdown=markdown, always=obj["type"] == "note", shrink=shrink, centred=centred, cut=bool(obj.get("cutCode")))
+    laid = lay_out(text, obj.get("font"), size, w * (1 + narrow), h, markdown=markdown, always=obj["type"] == "note", shrink=shrink, centred=centred, cut=bool(obj.get("cutCode")), **lettered(obj))
     return Placed(laid, x, y + (h - laid.h) / 2)
 
 

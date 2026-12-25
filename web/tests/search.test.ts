@@ -69,6 +69,18 @@ describe("the reading order", () => {
 });
 
 describe("where the words are", () => {
+  it("counts the room between spaced letters, and takes it for no space where the look changes", () => {
+    const spaced: Measure = (line, size, style) => measure(line, size) + Math.max(0, line.length - 1) * (style?.spacing ?? 0) * size;
+    const typed = (more: object) => wordsIn(piecesOf(text("t", "SECTION TITLE", 0, 0, { letterSpacing: 0.5, ...more }), "text", spaced, 1), wanted("title"), spaced);
+    // Every letter is 10 wide, with 10 after it; eight come first.
+    expect(typed({})).toEqual([{ x: 160, y: 0, w: 90, h: 25 }]);
+    const parts = typed({ text: "SECTION TI**TLE**", markdown: true });
+    expect(parts.map(({ x, w }) => [x, w])).toEqual([[160, 30], [200, 50]]);
+    expect(ids([text("t", "SECTION TI**TLE**", 0, 0, { letterSpacing: 0.5, markdown: true })], "title")).toEqual(["t"]);
+    const centred: BoardObject = { id: "s", type: "shape", shape: "rect", x: 0, y: 0, w: 300, h: 100, color: "#1e1e1e", width: 2, text: "TITLE", textSize: 20, letterSpacing: 0.5 };
+    expect(wordsIn(piecesOf(centred, "text", spaced, 1), wanted("title"), spaced)).toMatchObject([{ x: 105, w: 90 }]);
+  });
+
   it("in a text as typed, each time", () => {
     expect(words(text("t", "ab cd ab", 100, 50), "AB")).toEqual([
       { x: 100, y: 50, w: 20, h: 25 },

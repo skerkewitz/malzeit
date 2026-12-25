@@ -126,6 +126,8 @@ jumps the last few pixels to a line or a point. Snapping is over after the relea
 | hole | The empty middle of a filled arc, as a share of the radius | |
 | ends | How a line looks where it has no head: Round or Flat | `LineEnds` |
 | text fit | What happens when a shape's text is too long: shrink, grow or overflow | `TextFit` |
+| weight | How thick the letters of a text or of the text in a shape are: Regular, Medium or Semibold. Bold is not one of them: it belongs to words, through Markdown | `TextWeight` |
+| letter spacing | The room between the letters of a text or of the text in a shape, in percent of the text size. "Spacing" as a label | `letterSpacing` |
 | style | Colours, widths, fonts and the like, as taken along by Copy style | |
 | look | How a whole Mermaid diagram is coloured: Board, Mermaid or Plain | |
 | mode | How a picture sits in its image: fill, fit or crop | `ImageFit` |

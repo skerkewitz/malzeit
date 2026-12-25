@@ -14,7 +14,7 @@ import { svgPath, type Seg } from "./path";
 import { dataUrl, type Picture } from "./picture";
 import { CanvasPainter, type PictureLook } from "./render";
 import { embeddedFonts, UsedCharacters } from "./fonts";
-import { familyOf, FONT_FAMILY, type FontStyle, type Measure } from "./text";
+import { familyOf, FONT_FAMILY, weightOf, type FontStyle, type Measure } from "./text";
 import type { BoardObject, ImageObject, MermaidObject } from "./types";
 
 /** The room around what is drawn of the objects, in board units. */
@@ -209,12 +209,13 @@ class SvgPainter implements Painter {
   }
 
   text(block: TextBlock): void {
-    const { lines, x, size, family, color, centred, within } = block;
+    const { lines, size, family, color, centred, within } = block;
     const style: FontStyle = { family };
+    const x = centred ? middleOf(block.x, size, block) : block.x;
     for (const line of lines) this.used.add(line, style);
     const clip = within ? this.clip(within) : "";
     const placed = lines.map((t, i) => ({ text: t, x, y: glyphTop(block, i) + this.ascent(size, style) }));
-    this.body.push(...textGroup(`${colored("fill", color)}${centred ? ' text-anchor="middle"' : ""}${clip}`, familyOf(style), size, placed));
+    this.body.push(...textGroup(`${colored("fill", color)}${centred ? ' text-anchor="middle"' : ""}${clip}${letters(block)}`, familyOf(style), size, placed));
   }
 
   /** One `text` element per run, each with its own font, in a group that carries the colour. */
@@ -228,8 +229,8 @@ class SvgPainter implements Painter {
       ...shown.map((r) => {
         this.used.add(r.text, r.font);
         const family = familyOf(r.font);
-        const font = `${r.font.bold ? ' font-weight="bold"' : ""}${r.font.italic ? ' font-style="italic"' : ""}${family === common ? "" : ` font-family="${attr(family)}"`}`;
-        const element = `<text x="${n(r.middle ?? r.x)}" y="${n(r.top + HALF_LEADING * r.size + this.ascent(r.size, r.font))}" font-size="${n(r.size)}"${r.color ? ` ${colored("fill", r.color)}` : ""}${r.middle === undefined ? "" : ' text-anchor="middle"'}${font} xml:space="preserve" style="white-space: pre">${text(r.text)}</text>`;
+        const font = `${letters(r.font)}${r.font.italic ? ' font-style="italic"' : ""}${family === common ? "" : ` font-family="${attr(family)}"`}`;
+        const element = `<text x="${n(r.middle === undefined ? r.x : middleOf(r.middle, r.size, r.font))}" y="${n(r.top + HALF_LEADING * r.size + this.ascent(r.size, r.font))}" font-size="${n(r.size)}"${r.color ? ` ${colored("fill", r.color)}` : ""}${r.middle === undefined ? "" : ' text-anchor="middle"'}${font} xml:space="preserve" style="white-space: pre">${text(r.text)}</text>`;
         return r.link ? `<a href="${attr(r.link)}" target="_blank" rel="noopener noreferrer">${element}</a>` : element;
       }),
       "</g>",
@@ -278,6 +279,15 @@ class SvgPainter implements Painter {
     this.body.push(`<svg ${boxAttributes(o)} overflow="hidden"><image ${inner} preserveAspectRatio="none" xlink:href="${dataUrl(picture)}"/></svg>`);
   }
 }
+
+/** The attributes for the weight and the letter spacing of text in `style`, each left out at its default. */
+function letters(style: FontStyle): string {
+  const weight = weightOf(style);
+  return `${weight === "normal" ? "" : ` font-weight="${weight}"`}${style.spacing ? ` letter-spacing="${style.spacing}em"` : ""}`;
+}
+
+/** Where a line in the middle of `x` is anchored: a viewer counts the room after its last letter to it. */
+const middleOf = (x: number, size: number, { spacing = 0 }: FontStyle): number => x + (spacing * size) / 2;
 
 /** The attributes that paint with `color`, its opacity apart: programs that know only SVG 1.1 read no
  * "#rrggbbaa". */

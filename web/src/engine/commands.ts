@@ -14,12 +14,12 @@ import { Groups } from "./groups";
 import { MAX_FRAME_NAME } from "./objects/frame";
 import { withConnectorText } from "./connectorText";
 import { LINE_ENDS, showsEnds, withEnds } from "./lineEnds";
-import { isTextFont } from "./palette";
+import { isLetterSpacing, isTextFont, isTextWeight } from "./palette";
 import { canLackOutline, grown, isShapeEntry, OUTLINE_STYLES, pickedTextSize } from "./shapes";
-import { realigned, reconnected, recoloured, reended, refilled, refitted, refonted, rekept, remarked, reoutlined, repapered, reradiused, reshaped, retextSized, retextWidened, rewidened, rewrapped, rewritten, widthOf, type ConnectorStyle, type RadiusChange, type Style } from "./style";
+import { realigned, reconnected, recoloured, reended, refilled, refitted, refonted, rekept, remarked, reoutlined, repapered, reradiused, reshaped, respaced, retextSized, retextWidened, reweighted, rewidened, rewrapped, rewritten, widthOf, type ConnectorStyle, type RadiusChange, type Style } from "./style";
 import type { Measure } from "./text";
 import { keptInPlace } from "./transform";
-import type { BoardEntry, BoardObject, LineEnds, OutlineStyle, ShapeEntry, TextAlign, TextFit, TextFont } from "./types";
+import type { BoardEntry, BoardObject, LineEnds, OutlineStyle, ShapeEntry, TextAlign, TextFit, TextFont, TextWeight } from "./types";
 
 /** What a change of style sets; what is left out stays. Values an object cannot take leave it
  * as it is. */
@@ -53,6 +53,9 @@ export interface StyleChanges {
   textWidth?: number | null;
   /** The font of notes, shapes, connectors and texts. */
   font?: TextFont;
+  /** The weight and the letter spacing, a share of the text size, of texts and of the text in shapes. */
+  weight?: TextWeight | "regular";
+  letterSpacing?: number;
   textFit?: TextFit;
   textAlign?: TextAlign;
   /** Whether notes, shapes, connectors and texts read their text as Markdown. */
@@ -75,7 +78,7 @@ export function restyling(objects: readonly BoardObject[], ids: ReadonlySet<stri
 
 /** `o` after `changes`, without an opacity, which goes by the group. */
 export function restyledObject(o: BoardObject, changes: StyleChanges): BoardObject {
-  const { color, noteColor, width, fill, outline, ends, shapeKind, arcStart, arcEnd, hole, radius, connector, startExact, endExact, textColor, textSize, textWidth, font, textFit, textAlign, markdown, wrapCode, keepRatio } = changes;
+  const { color, noteColor, width, fill, outline, ends, shapeKind, arcStart, arcEnd, hole, radius, connector, startExact, endExact, textColor, textSize, textWidth, font, weight, letterSpacing, textFit, textAlign, markdown, wrapCode, keepRatio } = changes;
   let out = color === undefined ? o : recoloured(o, color);
   if (noteColor !== undefined) out = repapered(out, noteColor);
   if (width !== undefined) out = rewidened(out, width);
@@ -94,6 +97,8 @@ export function restyledObject(o: BoardObject, changes: StyleChanges): BoardObje
   if (textSize !== undefined) out = retextSized(out, textSize);
   if (textWidth !== undefined) out = retextWidened(out, textWidth);
   if (font !== undefined) out = refonted(out, font);
+  if (weight !== undefined) out = reweighted(out, weight);
+  if (letterSpacing !== undefined) out = respaced(out, letterSpacing);
   if (textFit !== undefined) out = refitted(out, textFit);
   if (textAlign !== undefined) out = realigned(out, textAlign);
   if (markdown !== undefined) out = remarked(out, markdown);
@@ -116,12 +121,12 @@ const LINED: readonly StyledKind[] = ["stroke", "connector", "shape", "text"];
 
 /** The style of new objects after `changes` were picked for objects of the kinds `of`; `style` itself when it
  * stays the same (drawing-style spec, "What new objects take over"). Colour, width, fill, outline, the ends of lines, the kind of
- * shape, the style of connectors and the font are one for all, but the highlighter has a colour and a width of its own. Markdown is remembered for notes, and for shapes,
+ * shape, the style of connectors, the font, and the weight and letter spacing of texts and shapes are one for all, but the highlighter has a colour and a width of its own. Markdown is remembered for notes, and for shapes,
  * connectors and texts together; the text size for each of those three. Corners, the angles and the hole of an arc, text colour, text width,
  * text fit, text alignment, the wrapping of code, opacity, where ends are drawn and Keep proportions belong to the objects they
  * are set on, and no new object starts with them. */
 export function styleAfter(style: Style, changes: StyleChanges, of: ReadonlySet<StyledKind>): Style {
-  const { width, fill, outline, ends, shapeKind, connector, textSize, font, markdown } = changes;
+  const { width, fill, outline, ends, shapeKind, connector, textSize, font, weight, letterSpacing, markdown } = changes;
   const next: Style = { ...style };
   const color = colorIn(changes.color);
   const wide = width === undefined ? null : widthOf(width);
@@ -147,6 +152,8 @@ export function styleAfter(style: Style, changes: StyleChanges, of: ReadonlySet<
     if (of.has("connector")) next.connectorTextSize = size;
   }
   if (isTextFont(font)) next.font = font;
+  if (weight === "regular" || isTextWeight(weight)) next.weight = weight;
+  if (isLetterSpacing(letterSpacing)) next.letterSpacing = letterSpacing;
   if (markdown !== undefined) {
     if (of.has("note")) next.noteMarkdown = markdown;
     if (of.has("shape") || of.has("connector") || of.has("text")) next.textMarkdown = markdown;

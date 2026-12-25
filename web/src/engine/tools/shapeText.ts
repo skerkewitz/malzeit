@@ -4,11 +4,11 @@
 // "Writing").
 import { toScreen } from "../camera";
 import { alignOf, grown, grownHeight, layoutShapeText, resized, widthFor } from "../shapes";
-import { familyOf } from "../text";
+import { faceOf } from "../text";
 import { blockHeight } from "../textLayout";
 import { boardPlace, middleOf } from "../turn";
 import type { ShapeObject } from "../types";
-import { EditField, type FieldOwner } from "./field";
+import { EditField, lettering, type FieldOwner } from "./field";
 import { textOf, TextWatch } from "./textWatch";
 import type { Tool, ToolContext } from "./tool";
 
@@ -83,13 +83,14 @@ export class ShapeWriter implements Tool, FieldOwner {
     const middle = middleOf(area);
     const at = boardPlace(middle, shape);
     const [sx, sy] = toScreen(view, area.x + at.x - middle.x, top + at.y - middle.y);
+    const { room, style } = lettering(faceOf(shape, text), size * view.zoom);
     Object.assign(editing.field.element.style, {
       left: `${sx}px`,
       top: `${sy}px`,
-      width: `${area.w * view.zoom}px`,
+      width: `${area.w * view.zoom + room}px`,
       height: `${Math.ceil(blockHeight(Math.max(1, lines.length), size) * view.zoom) + 1}px`,
       fontSize: `${size * view.zoom}px`,
-      fontFamily: familyOf({ family: shape.font }),
+      ...style,
       color: shape.textColor ?? shape.color,
       textAlign: alignOf(shape),
     });

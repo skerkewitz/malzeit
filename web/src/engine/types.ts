@@ -154,7 +154,7 @@ export type TextAlign = "center" | "left";
  * w and h >= 0. Properties at their default are left out: no fill, a solid outline, no text,
  * text size 24, text that shrinks, centred and shown as typed (design of add-shapes,
  * ADR-6HPC35GD, ADR-6HWXVPPZ). */
-export interface ShapeObject extends Arranged, Turned {
+export interface ShapeObject extends Arranged, Turned, Lettered {
   id: string;
   type: "shape";
   shape: ShapeKind;
@@ -200,9 +200,20 @@ export interface ShapeObject extends Arranged, Turned {
 /** The fonts malzeit brings along (ADR-6J02RJ9Y); an object without one is set in the system's font. */
 export type TextFont = "sans" | "serif" | "mono" | "hand";
 
+/** A weight between regular and bold, for all of a text but what is bold anyway. */
+export type TextWeight = "medium" | "semibold";
+
+/** How the letters of a text or of the text in a shape are set besides their font (ADR-6J451XDN). */
+export interface Lettered {
+  /** Left out for regular. */
+  weight?: TextWeight;
+  /** The room between two letters besides their own, as a share of the text size; left out at 0. */
+  letterSpacing?: number;
+}
+
 /** (x, y) is the top left corner of the first line; `size` is the font size, of body text when
  * `markdown` has its text read as Markdown (text-tool spec). */
-export interface TextObject extends Arranged, Turned {
+export interface TextObject extends Arranged, Turned, Lettered {
   id: string;
   type: "text";
   x: number;

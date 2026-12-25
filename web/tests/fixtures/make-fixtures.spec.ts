@@ -418,6 +418,22 @@ test("make the fixtures of this version", async ({ page }) => {
     await press(page, "Flat ends");
     await drag(page, [[640, 560], [680, 600]]);
   }
+  // And a semibold title with a letter spacing. Only a version that has them shows the field for a selected text.
+  await page.keyboard.press("v");
+  await page.keyboard.press("Escape");
+  await page.mouse.click(650, 635);
+  const letterSpacing = inspector.getByRole("spinbutton", { name: "Letter spacing" });
+  const hasSpacing = await letterSpacing.isVisible();
+  await page.keyboard.press("Escape");
+  if (hasSpacing) {
+    await write(page, "t", 760, 560, "TITLE");
+    await page.keyboard.press("v");
+    await page.mouse.click(770, 575);
+    await press(page, "Semibold weight");
+    await letterSpacing.fill("50");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Escape");
+  }
   await page.keyboard.press("v");
   // From format 20: the image at an angle, and later the polygon and the text that wraps. Only a version that has the
   // field for one of them shows it when that is selected.
