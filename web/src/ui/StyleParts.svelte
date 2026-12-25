@@ -8,6 +8,7 @@
   import { describeDifference, type ShownValue } from "./copiedStyle";
   import { swatchLook, swatchOf } from "./styleLists";
   import { bands, overviewMap } from "./overBoard.svelte";
+  import { coversPage } from "./Popup.svelte";
   import { followDrawn, popoverPlace, sameRect, type Size } from "./placement";
 
   let { engine, state: es, ids, area, onclose }: { engine: Engine; state: EngineState; ids: string[]; area: Size; onclose: () => void } = $props();
@@ -54,7 +55,7 @@
     const here = root?.contains(e.target as Node);
     // Space ticks here and does not take the hand to pan the board.
     if (e.key === " " && here) e.stopPropagation();
-    if (e.key !== "Enter" && e.key !== "Escape") return;
+    if ((e.key !== "Enter" && e.key !== "Escape") || e.defaultPrevented || coversPage()) return;
     if (e.key === "Enter" && here && e.target instanceof HTMLButtonElement) return;
     e.preventDefault();
     e.stopPropagation();

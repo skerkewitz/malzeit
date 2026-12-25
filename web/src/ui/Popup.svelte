@@ -1,3 +1,9 @@
+<script lang="ts" module>
+  /** Whether something that dropped from a button or a modal dialog is open. Escape ends that before what else is
+   * open on the page (giving-up spec, "The order in which things end"). */
+  export const coversPage = (): boolean => document.querySelector(".ui-popup-panel, dialog:modal") !== null;
+</script>
+
 <script lang="ts">
   // What drops from a button: a menu, or a small panel such as the width's. It opens below, or
   // above when there is no room below and more above, and scrolls when neither side has enough.
@@ -93,8 +99,9 @@
 
   /** Escape is caught before the board sees it, so the selection stays. */
   function escape(e: KeyboardEvent): void {
-    // The loupe over it goes first.
-    if (!open || e.key !== "Escape" || panel?.querySelector("[data-loupe]")) return;
+    // The loupe over it goes first, and a dialog that a key opened over it.
+    if (!open || e.key !== "Escape" || e.defaultPrevented || panel?.querySelector("[data-loupe]")) return;
+    if (document.querySelector("dialog:modal") && !root?.closest("dialog:modal")) return;
     e.preventDefault();
     e.stopPropagation();
     open = false;

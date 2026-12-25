@@ -87,6 +87,8 @@ test("Escape ends the offer: the words are grey, and Enter then writes nothing",
   await offered(board, true);
   await board.press("Escape");
   await offered(board, false);
+  // Only the offer: the tool ends with the next press.
+  expect(await board.tool()).toBe("Connector");
   await board.press("Enter");
   await expect(field(board)).toHaveCount(0);
   expect(await texts(board)).toEqual([null]);

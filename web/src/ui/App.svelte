@@ -41,6 +41,7 @@
   import Notice from "./Notice.svelte";
   import { styleKey, type StyleAction } from "./copiedStyle";
   import StyleParts from "./StyleParts.svelte";
+  import { coversPage } from "./Popup.svelte";
   import ReplaceDialog from "./ReplaceDialog.svelte";
   import TextConflictDialog from "./TextConflictDialog.svelte";
   import LinkDialog from "./LinkDialog.svelte";
@@ -206,7 +207,7 @@
     types = false;
   });
   function closeTypesOnKey(e: KeyboardEvent): void {
-    if (!types || e.key !== "Escape" || (e.target instanceof Element && e.target.closest("dialog"))) return;
+    if (!types || e.key !== "Escape" || e.repeat || coversPage() || (e.target instanceof Element && e.target.closest("dialog"))) return;
     e.preventDefault();
     e.stopPropagation();
     types = false;

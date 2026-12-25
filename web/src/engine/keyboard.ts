@@ -39,6 +39,10 @@ export interface KeyCommands {
   toggleKeepTool(): void;
   /** Opens the one selected object, as a double-click does. */
   openSelected(): false | void;
+  /** Makes Select the active tool; false when it is that already. */
+  backToSelect(): boolean;
+  /** Escape found nothing left to end on the board. */
+  nothingToEnd(): void;
   /** Whether words are offered for the arrow drawn last; writing one's own, and ending the offer. */
   offering(): boolean;
   writeOffered(): false | void;
@@ -145,10 +149,14 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
     diagram: () => board.insertDiagram(),
     keepTool: () => board.toggleKeepTool(),
     edit: (e) => (e.shiftKey ? false : board.endCrop() ? undefined : open(e)),
-    leave: () => {
+    // One thing with each press, in the order of the giving-up spec, "The order in which things end". What
+    // is open on the page, such as a menu, a field or Zen Mode, had the key before.
+    leave: (e) => {
+      if (e.defaultPrevented) return false;
       if (board.endCrop()) return;
-      board.endOffer();
-      board.selectOutwards();
+      if (board.offering()) board.endOffer();
+      else if (board.selected()) board.selectOutwards();
+      else if (!board.backToSelect()) board.nothingToEnd();
       return false;
     },
     delete: board.deleteSelection,
@@ -231,15 +239,11 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
   /** The board took the last press of Enter. */
   let enterTaken = false;
 
-  /** The last press of Escape gave a drag up. */
-  let escapeTaken = false;
-
   /** Escape gives up a drag wherever the focus is, such as in the source editor beside the diagram that is
-   * dragged, and does nothing else, also while it stays down (giving-up spec). */
+   * dragged, and does nothing else. Held down, it does nothing more, whatever it ended (giving-up spec). */
   function onEscapeFirst(e: KeyboardEvent): void {
     if (e.key !== "Escape") return;
-    if (!e.repeat) escapeTaken = !(e.target instanceof Element && e.target.closest("dialog:modal")) && board.giveUpDrag();
-    if (!escapeTaken) return;
+    if (!e.repeat && ((e.target instanceof Element && e.target.closest("dialog:modal")) || !board.giveUpDrag())) return;
     e.preventDefault();
     e.stopImmediatePropagation();
   }

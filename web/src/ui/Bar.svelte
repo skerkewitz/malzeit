@@ -9,7 +9,7 @@
   // keeps acting on its own objects. Its Details popover opens beside the objects, never over
   // them, and can be moved and pinned too; a pinned popover is QuickBar's.
   import { untrack } from "svelte";
-  import { ARROW_RULE, ARROW_WORDS, hasStyle, isFlowchart, isMindmap, type Area, type ArrangeCommand, type BoardObject, type Engine, type EngineState, type StyleChanges } from "../engine";
+  import { ARROW_RULE, ARROW_WORDS, hasStyle, isFlowchart, isMindmap, type Area, type ArrangeCommand, type BoardObject, type Engine, type EngineState, notForBoard, type StyleChanges } from "../engine";
   import { ALIGN_ITEMS, KEEP_FIRST } from "./align";
   import Button from "./Button.svelte";
   import type { Choice } from "./choice";
@@ -23,6 +23,7 @@
   import StyleControls from "./StyleControls.svelte";
   import { barStyle } from "./styleChoice";
   import { bands, overviewMap, takesPlace } from "./overBoard.svelte";
+  import { coversPage } from "./Popup.svelte";
   import { tooltip } from "./tooltip.svelte";
   import { barPlace, DOTS_GAP, followDrawn, grab, keepInside, onScreen, popoverPlace, sameRect, type Point, type Rect, type Size } from "./placement";
 
@@ -268,6 +269,15 @@
     popAt = null;
   }
 
+  /** Escape closes the popover before the board sees it, so the selection stays. In a field of it, Escape
+   * leaves the field first. */
+  function escape(e: KeyboardEvent): void {
+    if (!popShown || e.key !== "Escape" || e.defaultPrevented || coversPage() || notForBoard(e.target)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    closeDetails();
+  }
+
   // Other objects (a new selection): the popover closes.
   let shownFor = "";
   $effect(() => {
@@ -288,6 +298,8 @@
     else if (bar) onpin({ x: bar.x, y: bar.y });
   }
 </script>
+
+<svelte:window onkeydowncapture={escape} />
 
 {#if shown && bar && (at || pinned)}
   <LinkLine from={bar} to={box} width={area.w} height={area.h} />

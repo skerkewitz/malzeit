@@ -5,6 +5,7 @@ import { serializeBoard } from "../src/engine/format";
 import type { BoardObject } from "../src/engine/types";
 import { openFile } from "./files";
 import { type Board, expect, test, toolbar } from "./fixtures";
+import { pastePicture } from "./pictures";
 import { leaveZen, zen } from "./zen";
 
 const note = (id: string, x: number, y: number): BoardObject => ({ id, type: "note", x, y, w: 200, h: 200, text: id, color: "#ffec99" });
@@ -43,6 +44,26 @@ async function onPage(board: Board, id: string): Promise<{ x: number; y: number;
   const view = await board.view();
   const o = (await board.objects()).find((o) => o.id === id) as unknown as { x: number; y: number; w: number; h: number };
   return { x: (o.x - view.x) * view.zoom, y: (o.y - view.y) * view.zoom, r: (o.x + o.w - view.x) * view.zoom, b: (o.y + o.h - view.y) * view.zoom };
+}
+
+/** The colour of the overview map at the canvas point (x, y). */
+async function mapColour(board: Board, x: number, y: number): Promise<number[]> {
+  const at = await onMap(board, x, y);
+  return board.page.evaluate(([px, py]) => {
+    const c = document.querySelector<HTMLCanvasElement>(".overview canvas")!;
+    const box = c.getBoundingClientRect();
+    const k = c.width / box.width;
+    return [...c.getContext("2d")!.getImageData(Math.round((px - box.left) * k), Math.round((py - box.top) * k), 1, 1).data];
+  }, at);
+}
+
+/** Pastes the screenshot at (200, 200) to (600, 500), with a blue bar along its top, and turns it by `degrees`. */
+async function turnedPicture(board: Board, degrees: number): Promise<void> {
+  await pastePicture(board, "screenshot", 800, 600, 400, 350);
+  await expect.poll(() => board.colorAt(210, 205)).toBe("#1971c2");
+  await board.placeField("Angle").fill(String(degrees));
+  await board.placeField("Angle").press("Enter");
+  await expect.poll(async () => (await board.objects())[0]).toMatchObject({ angle: degrees });
 }
 
 async function inWindow(board: Board, id: string): Promise<boolean> {
@@ -116,6 +137,24 @@ test.describe("The commands", () => {
     expect([await inWindow(board, "near"), await inWindow(board, "far")]).toEqual([true, true]);
   });
 
+  test("a rotated selection is shown with its corners, clear of the toolbar", { tag: "@regression" }, async ({ board, page }) => {
+    await turnedPicture(board, 45);
+    await board.press("Escape");
+    await board.press("Control+a");
+    await board.press("2");
+    const { x, y, zoom } = await board.view();
+    expect(zoom).toBeGreaterThan(1);
+    const bar = (await toolbar(page).boundingBox())!;
+    const [w, h] = await page.locator(".board").evaluate((e) => [e.clientWidth, e.clientHeight]);
+    for (const [dx, dy] of [[-200, -150], [200, -150], [200, 150], [-200, 150]]) {
+      const [cx, cy] = [(400 + (dx - dy) * Math.SQRT1_2 - x) * zoom, (350 + (dx + dy) * Math.SQRT1_2 - y) * zoom];
+      expect(cx).toBeGreaterThan(0);
+      expect(cx).toBeLessThan(w);
+      expect(cy).toBeGreaterThan(bar.y + bar.height);
+      expect(cy).toBeLessThan(h);
+    }
+  });
+
   test("Nothing to show: the key does nothing, and the button says why", async ({ board, page }) => {
     await open(board, FAR);
     const view = await board.view();
@@ -167,24 +206,24 @@ test.describe("The overview map", () => {
     expect(await board.overview()).toBeNull();
   });
 
-  test("Objects and frames on the map: at their places, with the name that can be read", async ({ board, page }) => {
+  test("Objects and frames on the map: at their places, with the name that can be read", async ({ board }) => {
     await open(board, [frame("big", "Payment", 0, 0, 3000, 2000), frame("small", "Refunds of last year", 4500, 1800, 200, 200), { ...note("yellow", 3500, 200), text: "" } as BoardObject]);
     await showMap(board);
     expect(await board.overview()).toMatchObject({ labels: ["Payment"], objects: 3 });
-    /** The colour of the map at a canvas point. */
-    const at = async (x: number, y: number) => {
-      const [px, py] = await onMap(board, x, y);
-      return page.evaluate(([px, py]) => {
-        const c = document.querySelector<HTMLCanvasElement>(".overview canvas")!;
-        const box = c.getBoundingClientRect();
-        const k = c.width / box.width;
-        return [...c.getContext("2d")!.getImageData(Math.round((px - box.left) * k), Math.round((py - box.top) * k), 1, 1).data];
-      }, [px, py]);
-    };
+    const at = (x: number, y: number) => mapColour(board, x, y);
     expect(await at(1500, 1500)).toEqual([255, 255, 255, 255]);
     expect(await at(4600, 1900)).toEqual([255, 255, 255, 255]);
     expect(await at(3600, 300)).toEqual([255, 236, 153, 255]);
     expect((await at(4000, 1000))[3]).toBe(0);
+  });
+
+  test("a rotated image is turned on the map too", { tag: "@regression" }, async ({ board }) => {
+    await turnedPicture(board, 90);
+    await showMap(board);
+    // The bar along the top is at the right now, and what the turn left is empty.
+    await expect.poll(async () => (await mapColour(board, 540, 350)).slice(0, 3)).toEqual([25, 113, 194]);
+    expect((await mapColour(board, 585, 350))[3]).toBe(0);
+    expect((await mapColour(board, 400, 170))[3]).toBe(255);
   });
 
   test("The rectangle follows the view; The view is far away: it ends at the edge, on the side of the view", async ({ board, page }) => {
