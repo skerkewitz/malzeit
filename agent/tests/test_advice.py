@@ -204,12 +204,17 @@ class LabelTest(AdviceCase):
     def test_what_is_seen_counts_whole(self):
         self.change(shape("box", 92, 0, 200, 36))
         gradient = {"kind": "linear", "from": [0.5, 0], "to": [0.5, 1], "stops": [[1, "#1971c2"]]}
-        seen = [{"fill": "#a5d8ff"}, {"fill": "#a5d8ff", "gradient": gradient}, {"fill": "#a5d8ff", "shadow": "raised"}, {"shadow": "raised"}, {"outline": "dashed"}]
+        seen = [{"fill": "#a5d8ff"}, {"fill": "#a5d8ff", "gradient": gradient}, {"fill": "#a5d8ff", "shadow": "raised"}, {"outline": "dashed"}]
         for props in seen:
             patch = self.label("velo", 0, 0, "Env Velo")
             patch["add"].update(props)
             self.assert_one(self.warned(patch), '"velo"', '"box"')
             self.change({"remove": "velo"})
+
+    def test_a_shadow_without_a_fill_is_not_drawn(self):
+        self.assertEqual(self.warned(self.label("velo", 0, 0, "Env Velo", shadow="raised"), shape("box", 92, 0, 200, 36)), [])
+        # With a fill it is, and so is the form.
+        self.assert_one(self.warned({"set": "velo", "props": {"fill": "#a5d8ff"}}), '"velo" and "box" partly cover each other')
 
     def test_without_words_the_outline_is_drawn(self):
         for words in ("", "  "):

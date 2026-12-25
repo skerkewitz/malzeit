@@ -20,7 +20,8 @@ that runs out of its shape and of connectors through a text go by the text itsel
   inside a box gives none about that box.
 - A shape with neither a fill nor an outline nor words is drawn with its outline after all (ADR-6J3V3P0S), so it counts whole.
   `outline_width` in `drawn.py` holds that rule.
-- A gradient and a shadow count as drawn.
+- A gradient counts as drawn. A shadow does not: without a fill it is kept as a setting and not drawn (`object-shadows`, "Shapes
+  without a fill have no shadow").
 - A shape that gets a fill or an outline covers more without having moved. Its overlaps are looked at again, its text is not.
 
 ## Risks / Trade-offs

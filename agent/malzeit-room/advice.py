@@ -346,9 +346,9 @@ def _is_opaque(obj: Object) -> bool:
 
 
 def _is_bare(obj: Object) -> bool:
-    """Whether nothing is seen of a shape but its words, as of a label: it has neither a fill nor an outline. One without
-    words too is drawn with its outline all the same (ADR-6J3V3P0S)."""
-    return obj["type"] == "shape" and not obj.keys() & {"fill", "gradient", "shadow"} and outline_width(obj) == 0
+    """Whether nothing is seen of a shape but its words, as of a label: it has neither a fill nor an outline. A shadow
+    is not drawn without a fill, and one without words too is drawn with its outline all the same (ADR-6J3V3P0S)."""
+    return obj["type"] == "shape" and not obj.keys() & {"fill", "gradient"} and outline_width(obj) == 0
 
 
 def _around_words(lines: list[Box], size: float) -> Box:
