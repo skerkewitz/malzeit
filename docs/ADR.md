@@ -133,3 +133,4 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6J3JVQRP | [The fixed keys stand in one table, and the hints of an action stay with the tools](adr/6J3JVQRP-the-fixed-keys-stand-in-one-table-and-the-hints-of.md) | Accepted | 2026-12-24 |
 | ADR-6J3TZBBB | [UI mockups may go up to the look of a finished product, and the advanced settings stay out of the way](adr/6J3TZBBB-ui-mockups-may-go-up-to-the-look-of-a-finished.md) | Accepted; amends ADR-6HPH4XF4 | 2026-12-25 |
 | ADR-6J3V3P0S | [None as a shape's outline counts only while the shape has a fill or a text](adr/6J3V3P0S-none-as-a-shape-s-outline-counts-only-while-the.md) | Accepted | 2026-12-25 |
+| ADR-6J3VPXSA | [An object at an angle keeps its box as it was and turns about the middle of it](adr/6J3VPXSA-an-object-at-an-angle-keeps-its-box-as-it-was-and.md) | Accepted | 2026-12-25 |

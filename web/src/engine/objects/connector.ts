@@ -1,7 +1,7 @@
 // A connector: a line with or without heads whose ends can stick to other objects.
 import { opacityOf, opaque } from "../color";
 import { around, boxOf, distanceToBox, distanceToPolyline, pointInLoop } from "../box";
-import { connectorDash, geometryOf } from "../connectorPath";
+import { connectorDash, connectorTurned, geometryOf } from "../connectorPath";
 import { CONNECTOR_TEXT_SIZE, connectorTexts, labelCorners } from "../connectorText";
 import { kindName } from "../kindNames";
 import { isHeadShape } from "../palette";
@@ -142,6 +142,7 @@ export const connector: ObjectDefinition<ConnectorObject> = {
     if (o.bend !== undefined) next.bend = (o.bend * (t.sx + t.sy)) / 2;
     return next;
   },
+  turn: connectorTurned,
   draw(painter, o, measure, withoutText) {
     const { heads } = geometryOf(o);
     const { width } = o;
