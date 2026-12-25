@@ -8,5 +8,6 @@ export const boxed = {
   distance: (o: Box, px: number, py: number): number => distanceToBox(px, py, o),
   halfWidth: (): number => 0,
   transform: <T extends BoardObject & Box>(o: T, t: Transform): T => ({ ...o, ...placed(o, t) }),
+  lengths: {},
   holdsEnds: true,
 };

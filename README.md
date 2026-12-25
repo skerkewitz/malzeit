@@ -152,7 +152,7 @@ that Delete or a new colour goes to it. A click elsewhere ends writing too and s
 With the Select tool, a click selects an object and a click with Shift adds it to the
 selection or takes it out. Drag a corner handle to resize the selection (Shift keeps the
 proportions; a text or diagram always keeps them, and so does a shape, image or note with the lock beside W and H
-closed in the inspector), or the handle at an end of a single selected line or
+closed in the inspector; Alt scales it as a picture, see below), or the handle at an end of a single selected line or
 arrow to move that end; on an arrow connected to the middle of a shape, take it by its head. A click on a
 connected arrow selects it, and only then does a drag of its line bend it. The mouse pointer shows what a drag would do. Dragging the small handle in the middle of a segment of a selected line or
 arrow adds a control point there; drag a point to move it, double-click it to remove it. Every
@@ -178,6 +178,12 @@ moving it, so a slip of the mouse never tears it off.
 
 The arrow keys move the selected objects by one unit, with Shift by ten, without snapping. Presses that follow each other are one change for Ctrl+Z. A stuck line or
 arrow on its own stays, and so do locked objects.
+
+Resizing keeps line widths, corners and the text sizes in shapes, as a diagram needs it. To make something built from many objects, such
+as a knob, larger or smaller as a whole, scale it: hold Alt while you drag a corner handle, or choose Scale… in More and type a percentage, which
+the board shows before you press Enter. All of its lengths change by the same factor, in a frame also what it holds and its grids. A line width or text size stops at
+the smallest or largest it can be, so scaling down and up again in two steps can leave it at another value
+([ADR-6J4X1K7F](docs/adr/6J4X1K7F-scaling-is-a-resize-that-also-changes-every-length.md)). Where the desktop keeps Alt with a drag for itself, as some on Linux do, use Scale….
 
 The inspector shows the position and size of the selection as X, Y, W and H, and takes typed values: a new size keeps the top left
 corner in place, and with the lock on, W and H keep their ratio. X and Y count from the board's origin, or, with a light blue tint, from the
@@ -315,7 +321,7 @@ A quick bar appears above the selection, or below it when there is no room above
 colours and the width (a text size and a font for texts) or the note colours, Details and Crop for an image, Edit source for a diagram (and Edit mind map before it for a mind map),
 Align for several objects, Delete, and More (⋮). More lists every action on the selection with its key: Copy, Cut,
 Duplicate, Copy style and, once a style is copied, the two ways to paste it; Edit text for a shape, note or text (and for each of the three texts of a line or arrow), Edit source for a diagram
-(with Edit mind map or Convert to shapes where they apply) or Rename for a frame; Select connected, Group, Ungroup or Remove frame, Rotate right and Rotate left for images, shapes and texts, the four steps in the
+(with Edit mind map or Convert to shapes where they apply) or Rename for a frame; Select connected, Group, Ungroup or Remove frame, Rotate right and Rotate left for images, shapes and texts, Scale…, the four steps in the
 drawing order and Lock; Convert to Mermaid, Export… and Delete. For locked objects the bar holds only Unlock and More. It hides while you draw, move, write or pan. Details opens a popover beside the image,
 never over it. Drag the bar by its grip to put it elsewhere; pin it, or a Details popover, to
 keep it open for its own objects while you select others. A dashed line shows what it belongs

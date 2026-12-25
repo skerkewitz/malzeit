@@ -37,6 +37,7 @@ certain.
 | Sticky notes | Yes | Yes | Yes | Yes, with Markdown: bold, italic, strikethrough, code, code blocks, tables, headings, lists and checklists, and keys for bold, italic and the next list item while writing |
 | Pasted pictures | Yes | Yes | Yes | Yes: Fill, Fit and Crop, cropped on the board |
 | Rotate | Yes | Yes | Yes | Images, shapes and texts: by 90°, by a handle to any angle, or by a typed angle, with strokes and connectors selected along (ADR-6J3VPXSA); not notes, diagrams and frames |
+| Scaling with line widths and text sizes | Not known | Yes, a scale tool | Not known | Yes: with Alt at a corner, or by a percentage; a plain resize keeps them (ADR-6J4X1K7F) |
 | Embeds (video, web pages, PDF) | Yes | Some | Some | No |
 
 ### Organising the board
@@ -151,7 +152,6 @@ a finished product (ADR-6J3TZBBB).
 
 | Feature | Notes |
 |---|---|
-| Scaling as a picture | Making a selection larger or smaller together with its line widths, text sizes and corners (issue #415). |
 | Gradients | A linear or radial gradient as a shape's fill (issue #417). |
 | Shadows | A shape that looks raised or sunken (issue #418). |
 | Polygons with curved sides | Corners that the outline runs through as a curve, without Bezier handles (issue #419). |

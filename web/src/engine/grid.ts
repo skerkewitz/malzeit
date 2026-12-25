@@ -14,8 +14,8 @@ const NEW_GRID: Grid = { on: true, step: 20 };
 /** The sides of the squares to choose from, in canvas units. */
 export const GRID_STEPS = [10, 20, 40] as const;
 /** The sides taken from outside, so that a later malzeit can offer others. */
-const MIN_STEP = 1;
-const MAX_STEP = 10_000;
+export const MIN_STEP = 1;
+export const MAX_STEP = 10_000;
 
 export function isObject(entry: BoardEntry): entry is BoardObject {
   return entry.type !== "grid" && entry.type !== "palette";

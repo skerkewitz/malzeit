@@ -1,10 +1,11 @@
 // The layout grids of a frame (frames spec, "The grids of a frame"): squares, columns and rows,
 // each with its own colour, opacity and visibility. bands() is where the columns and rows are,
 // for drawing, for snapping and for the tests alike.
-import { isStep } from "./grid";
+import { isStep, MAX_STEP, MIN_STEP } from "./grid";
 import { COLORS } from "./palette";
 import { colorIn, opaque } from "./color";
 import { isNumber, isRecord } from "./objects/checks";
+import { timesWithin } from "./objects/lengths";
 
 export type GridKind = "squares" | "columns" | "rows";
 /** Stretch fills the frame less the margins; start is left or top, end right or bottom. */
@@ -62,6 +63,13 @@ export function withKind(grid: LayoutGrid, kind: GridKind): LayoutGrid {
   const look: GridLook = { color: grid.color, opacity: grid.opacity, ...(grid.hidden && { hidden: true as const }) };
   if (kind === "squares") return { ...squaresGrid(20), ...look };
   return { kind, count: kind === "columns" ? 12 : 8, align: "stretch", gutter: 20, margin: 20, size: 60, offset: 0, ...look };
+}
+
+/** `grid` with its lengths `by` times as large, for a frame that is scaled. */
+export function gridTimes(grid: LayoutGrid, by: number): LayoutGrid {
+  if (grid.kind === "squares") return { ...grid, step: timesWithin(grid.step, by, MIN_STEP, MAX_STEP) };
+  const times = (value: number, least = 0) => timesWithin(value, by, least, MAX_LENGTH);
+  return { ...grid, gutter: times(grid.gutter), margin: times(grid.margin), size: times(grid.size, 1), offset: times(grid.offset) };
 }
 
 const isLength = (v: unknown): v is number => isNumber(v) && v >= 0 && v <= MAX_LENGTH;

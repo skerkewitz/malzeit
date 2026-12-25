@@ -20,6 +20,7 @@
   import LinkLine from "./LinkLine.svelte";
   import MoreMenu, { type MoreItem } from "./MoreMenu.svelte";
   import type { StyleAction } from "./copiedStyle";
+  import ScalePopover from "./ScalePopover.svelte";
   import StyleControls from "./StyleControls.svelte";
   import { barStyle } from "./styleChoice";
   import { bands, overviewMap, searchPanel, takesPlace } from "./overBoard.svelte";
@@ -203,6 +204,7 @@
       );
     }
     items.push(
+      { label: "Scale\u2026", icon: "scale", keys: "", group: 2, run: openScale },
       { label: "Bring to front", icon: "front", keys: KEYS.front, group: 2, run: arrange("front") },
       { label: "Bring forward", icon: "forward", keys: KEYS.forward, group: 2, run: arrange("forward") },
       { label: "Send backward", icon: "backward", keys: KEYS.backward, group: 2, run: arrange("backward") },
@@ -257,12 +259,27 @@
   let popShown = $derived(details && !locked && shown && subject !== null && !popPinnedHere);
   let pop: Rect | null = $derived.by(() => {
     const size = { w: POPOVER_WIDTH, h: popH };
-    if (popAt) return { ...keepInside(popAt, size, area), ...size };
+    return popAt ? { ...keepInside(popAt, size, area), ...size } : beside(size);
+  });
+
+  /** The place of a popover as large as `size` beside the objects. */
+  function beside(size: Size): Rect | null {
     if (!box) return null;
     // Below the objects, or below the bar when that is below them.
     const under = !at && auto?.below ? auto.y + barH : box.y + box.h;
     return { ...popoverPlace(box, size, area, bands, under, overviewMap.at, searchPanel.at), ...size };
-  });
+  }
+
+  // --- the Scale popover ----------------------------------------------------------------------
+
+  let scaling = $state(false);
+  let scaleSize: Size = $state({ w: 0, h: 0 });
+  let scaleAt = $derived(scaling && !locked && shown ? beside(scaleSize) : null);
+
+  function openScale(): void {
+    closeDetails();
+    scaling = true;
+  }
 
   function closeDetails(): void {
     details = false;
@@ -285,6 +302,7 @@
     if (key === shownFor) return;
     shownFor = key;
     untrack(closeDetails);
+    scaling = false;
   });
 
   function pinPopover(): void {
@@ -411,6 +429,10 @@
     onpin={pinPopover}
     onclose={closeDetails}
   />
+{/if}
+
+{#if scaleAt}
+  <ScalePopover {engine} {ids} x={scaleAt.x} y={scaleAt.y} bind:size={scaleSize} onclose={() => (scaling = false)} />
 {/if}
 
 <style>
