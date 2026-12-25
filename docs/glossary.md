@@ -13,7 +13,7 @@ The pictures are screenshots labelled in malzeit. `web/e2e/glossary-pictures.spe
 
 With a shape selected:
 
-![The page with a selected shape. Labels name the main menu, the tool selection lock, the toolbar, the inspector and one of its sections, the quick bar, the selection border, a connect dot, a handle and the bottom bar.](pictures/page.png)
+![The page with a selected shape. Labels name the main menu, the tool selection lock, the toolbar, the inspector and one of its sections, the quick bar, the selection border, a connect dot, a handle, the bottom bar and the overview map.](pictures/page.png)
 
 While an arrow is drawn, just after a file could not be opened:
 
@@ -31,7 +31,8 @@ While an arrow is drawn, just after a file could not be opened:
 | connect dot | One of the four dots outside a selected shape or note. A click adds a connected copy, a drag draws an arrow | |
 | notice | A short message at the bottom that goes by itself | |
 | hint bar | The bar at the bottom centre with the keys that change what the user is doing right now. What it shows are key hints, as the switch in the main menu says | `KeyLine.svelte` |
-| bottom bar | Zen Mode, zoom, undo and redo, grid and snapping, at the bottom left | `BottomBar.svelte`, `ZenButton.svelte` |
+| bottom bar | Zen Mode, zoom, the whole board, the selection and the overview map, undo and redo, grid and snapping, at the bottom left | `BottomBar.svelte`, `ZenButton.svelte` |
+| overview map | The small picture of the whole board at the bottom right, with the view as a rectangle. Not a mind map, and never just "the map" where that could be meant | `OverviewMap.svelte`, `overview.ts` in the engine |
 
 More parts of the page:
 

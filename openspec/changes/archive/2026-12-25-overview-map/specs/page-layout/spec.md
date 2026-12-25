@@ -21,9 +21,8 @@ source and mind map editors, dialogs, notices and the message about a lost conne
 - **THEN** the quick bar is gone and the pen's tool option bar shows
 
 ### Requirement: The controls at the bottom left
-At the bottom left of the board the page SHALL show the button for Zen Mode, beside it a zoom out button, the zoom as a percentage
-and a zoom in button (see "Show and reset the zoom" in `canvas-navigation`), with them the buttons that show the whole board and the selection (see "Show the whole board" there)
-and the one for the overview map (see `overview-map`), and beside them an undo and a redo button (see "Undo and redo" in `undo-history`) and the switches for the grid and for
+At the bottom left of the board the page SHALL show the button for Zen Mode, beside it the zoom with its two buttons (see
+`canvas-navigation`), the buttons for the whole board, the selection and the overview map (see `overview-map`), and beside them an undo and a redo button (see "Undo and redo" in `undo-history`) and the switches for the grid and for
 snapping to objects (see `layout`). In a narrow board the
 buttons SHALL be narrower, so that all of them are on a board 360 pixels wide.
 
@@ -51,7 +50,7 @@ through it to the board.
 ### Requirement: Where a notice shows
 A notice SHALL show at the bottom centre of the board, above the controls at the bottom left. It SHALL NOT overlap a quick
 bar, a pinned one included, the hint bar, the overview map, or the message about a lost connection. When one of them would come to lie where the notice is, the notice SHALL move up or down
-to a free place in the same moment, and not be pushed along step by step. Otherwise it SHALL stay where it is, also when what it gave way to is gone. Popups the quick bar opens MAY lie over it.
+to a free place in the same moment, not step by step. Otherwise it SHALL stay, also when what it gave way to is gone. Popups of the quick bar MAY lie over it.
 
 #### Scenario: A notice while the selection is low
 - **WHEN** a selection's quick bar is at the bottom centre of the board and a notice shows
@@ -101,13 +100,24 @@ them undo and redo, pasting and dropped files SHALL change nothing. Ctrl+click o
 ## ADDED Requirements
 
 ### Requirement: Where the overview map is
-The overview map (see `overview-map`) SHALL be at the bottom right of the board, beside the inspector. It SHALL NOT overlap the controls at the bottom left, the toolbar, the tool option bar, the hint bar,
-a notice, the message about a lost connection, or a quick bar or popover that is placed at the selection. Where there is no room beside the controls at the bottom left, it SHALL be above them,
-and in a window too low for that it SHALL NOT show, and its button SHALL say so. What the user drags onto it, and what opens for a moment, MAY lie over it. The viewing page SHALL have no overview map.
+The overview map (see `overview-map`) SHALL be at the bottom right of the board, beside the inspector. Where there is no room beside the controls at the bottom left, it SHALL be above them,
+and in a window too low for that it SHALL NOT show, and its button SHALL say so. The viewing page SHALL have no overview map.
 
 #### Scenario: The overview map beside the inspector
 - **WHEN** the overview map shows and the user collapses the inspector, and then makes the window 800 pixels wide with the inspector open
 - **THEN** the map is in the bottom right corner of the board each time, first beside the controls at the bottom left and then above them
+
+#### Scenario: No room for the overview map
+- **WHEN** the overview map is on and the window gets only 200 pixels high
+- **THEN** it does not show, the tooltip of its button says that there is no room, and it is back in a higher window
+
+#### Scenario: No overview map on a phone
+- **WHEN** the overview map is on in a browser whose main input is a finger
+- **THEN** the viewing page shows without it
+
+### Requirement: What keeps clear of the overview map
+The overview map SHALL NOT overlap another control, a notice, the message about a lost connection, or a quick bar or popover that is placed at the selection. What the user drags onto
+it, and what opens for a moment or in a window of its own, MAY lie over it.
 
 #### Scenario: The quick bar beside the overview map
 - **WHEN** an object is selected so that its quick bar would lie over the overview map
@@ -116,11 +126,3 @@ and in a window too low for that it SHALL NOT show, and its button SHALL say so.
 #### Scenario: The hint bar and a notice beside the overview map
 - **WHEN** the board is 560 pixels wide, the overview map shows, a notice shows and the user drags a rectangle
 - **THEN** the hint bar and the notice overlap neither the map nor each other
-
-#### Scenario: No room for the overview map
-- **WHEN** the overview map is on and the window gets only 260 pixels high
-- **THEN** it does not show, the tooltip of its button says that there is no room, and it is back in a higher window
-
-#### Scenario: No overview map on a phone
-- **WHEN** the overview map is on in a browser whose main input becomes a finger
-- **THEN** the viewing page shows without it

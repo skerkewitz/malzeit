@@ -91,6 +91,7 @@ const SKETCH: BoardObject[] = [
 test("The page with a selected shape", { tag: "@internal" }, async ({ board, page }) => {
   await openFile(board, "Shop.malzeit", serializeBoard(SKETCH));
   await board.press("v");
+  await board.press("w");
   const edge = await onPage(board, 330, 360);
   await board.click(edge.x, edge.y);
   await expect(board.quickBar()).toBeVisible();
@@ -109,6 +110,7 @@ test("The page with a selected shape", { tag: "@internal" }, async ({ board, pag
     { text: "selection border", at: { x: -130, y: 330 }, to: { x: at.x1, y: at.y1 + 25 } },
     { text: "handle", at: { x: -130, y: 540 }, to: { x: at.x1, y: at.y2 } },
     { text: "bottom bar", at: { x: 150, y: 860 }, to: await on(page.locator(".corner"), 0.5, 1) },
+    { text: "overview map", at: { x: 840, y: 860 }, to: await on(board.overviewMap(), 0.5, 1) },
   ]);
 });
 
