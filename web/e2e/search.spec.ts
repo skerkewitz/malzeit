@@ -342,6 +342,38 @@ test.describe("The marks", () => {
     await board.press("Escape");
     expect(await mark(200)).toBe(0);
   });
+
+  test("Every text is searched: a text in an arc is found and marked, on a line, a pie piece and a ring segment", async ({ board }) => {
+    const arc = (id: string, x: number, more: object): BoardObject =>
+      ({ id, type: "shape", shape: "arc", x, y: 0, w: 200, h: 200, color: "#1e1e1e", width: 4, text: "the api", ...more }) as BoardObject;
+    const arcs = [arc("line", 0, {}), arc("pie", 300, { fill: "#ffffff", arcStart: 0, arcEnd: 90 }), arc("ring", 600, { fill: "#ffffff", arcStart: 180, arcEnd: 0, hole: 0.5 })];
+    await open(board, arcs);
+    await find(board, "api");
+    expect(await hits(board)).toEqual(["line", "pie", "ring"]);
+    for (const { id, x } of arcs as { id: string; x: number }[]) {
+      expect(await present(board)).toBe(id);
+      const { words } = (await found(board))!;
+      expect(words, id).toHaveLength(1);
+      const [word] = words;
+      expect(word.x, id).toBeGreaterThan(x);
+      expect(word.x + word.w, id).toBeLessThan(x + 200);
+      expect(word.y, id).toBeGreaterThan(0);
+      expect(word.y + word.h, id).toBeLessThan(200);
+      // The marks are on the topmost canvas, the words with a half clear orange.
+      const orange = await board.page.evaluate(
+        ([x, y]) => {
+          const c = [...document.querySelectorAll<HTMLCanvasElement>(".board canvas")].at(-1)!;
+          const dpr = c.width / c.clientWidth;
+          return [...c.getContext("2d")!.getImageData(Math.round(x * dpr), Math.round(y * dpr), 1, 1).data];
+        },
+        await onPage(board, word.x + word.w / 2, word.y + word.h / 2),
+      );
+      expect(orange[3], id).toBeGreaterThan(60);
+      expect(orange[0] - orange[2], id).toBeGreaterThan(150);
+      await board.page.keyboard.press("Enter");
+      await board.frame();
+    }
+  });
 });
 
 test.describe("Where the search panel is", () => {

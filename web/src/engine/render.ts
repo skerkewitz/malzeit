@@ -79,7 +79,7 @@ export class CanvasPainter implements Painter {
     }
     if (!line) return;
     ctx.lineWidth = line.width;
-    ctx.lineCap = "round";
+    ctx.lineCap = line.flat ? "butt" : "round";
     ctx.lineJoin = "round";
     ctx.strokeStyle = line.color;
     if (line.dash?.length) ctx.setLineDash(line.dash);

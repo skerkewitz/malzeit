@@ -166,3 +166,11 @@ Polygon chosen for the end of an arrow drawn from a connect dot SHALL add a pent
 #### Scenario: Pick the polygon at the end
 - **WHEN** the user drags an arrow from a rectangle's connect dot to an empty place and chooses Polygon
 - **THEN** a pentagon as large as the rectangle is there, and the arrow sticks to it
+
+### Requirement: Dots of an arc
+The dots of an arc SHALL be at the sides of its box, and an arrow drawn from one SHALL start at the nearest place of what is
+drawn of the arc.
+
+#### Scenario: An arrow from the open side
+- **WHEN** the user drags an arrow from the lower dot of an arc that is open at the bottom
+- **THEN** the arrow starts at an end of the arc

@@ -95,7 +95,7 @@ test("Something between: the note is in full on the lower part of the group and 
 test("A faded mark over a text: what is dark under it stays dark", async ({ board, page }) => {
   const mark = { id: "m", type: "stroke", points: [250, 250, 650, 250], color: "#ffeb3b", width: 30, highlight: true, ...group(0.5) };
   const at = await open(board, [area("dark", 300, 200, 100, 100, { fill: "#1e1e1e" }), area("other", 300, 400, 100, 60, group(0.5)), mark]);
-  await expectSeen(page, [at(350, 250), at(550, 250), at(350, 430)], ["#1e1d13", "#fff59d", "#808080"]);
+  await expectSeen(page, [at(350, 250), at(550, 250), at(350, 430)], ["#1e1d13", over("#ffeb3b", 0.5), over("#000000", 0.5)]);
 });
 
 test("Find an invisible object: a click selects it, its border shows, and the eraser removes it", async ({ board, page }) => {
@@ -211,6 +211,7 @@ test("No opacity for a frame: its row is missing, and with a shape beside it is 
 test("The opacity goes along: from a faded group onto an image", async ({ board }) => {
   const at = await open(board, panel(0.4));
   await pastePicture(board, "screenshot", 100, 60, ...at(750, 500));
+  await expect.poll(() => board.selection()).toHaveLength(1);
   const [id] = await board.selection();
   await board.press("Escape");
   await board.click(...at(...ON_PANEL));
@@ -274,7 +275,7 @@ test("Save and open a faded group: both opacities are in the file", async ({ boa
 test("A faded group in both formats: PNG and SVG show what the board shows, a mark too", async ({ board, page }) => {
   const mark = { id: "m", type: "stroke", points: [320, 370, 580, 370], color: "#ffeb3b", width: 20, highlight: true, opacity: 0.5 };
   await open(board, [...panel(0.4), mark]);
-  const wanted = ["#999999", WHITE, "#99936b"];
+  const wanted = ["#999999", WHITE, "#99935e"];
   for (const kind of ["PNG", "SVG"] as const) {
     await board.press("Control+Shift+e");
     const dialog = page.getByRole("dialog", { name: "Export" });

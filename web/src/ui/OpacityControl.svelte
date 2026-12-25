@@ -107,7 +107,8 @@
   $effect(() => () => end(pointer !== null));
 </script>
 
-<svelte:window onkeydowncapture={giveUp} />
+<!-- A press ends a burst before the board sees it, which takes no change during a drag. -->
+<svelte:window onkeydowncapture={giveUp} onpointerdowncapture={() => burst !== undefined && end()} />
 
 <div class="opacity">
   <span class="ui-key">Opacity</span>

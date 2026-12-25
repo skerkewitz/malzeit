@@ -121,3 +121,10 @@ A box without an outline SHALL have its fill in the source and no line, and no f
 #### Scenario: A box without an outline is converted
 - **WHEN** a light blue box without an outline and a box with a text alone are converted
 - **THEN** the diagram shows the first light blue without a line around it, and of the second only the text
+
+### Requirement: Arcs in a converted flowchart
+An arc SHALL become a rectangle with its text and colours, as a polygon does.
+
+#### Scenario: An arc becomes a box
+- **WHEN** an arc "Load" with an arrow to a diamond "Full?" is converted
+- **THEN** the diagram has a rectangle "Load" with an arrow to the diamond

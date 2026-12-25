@@ -2,17 +2,19 @@
 // connection points that ends of connectors snap to (connectors spec): where they are, and how they
 // are drawn. connecting.ts holds what the user does with the dots.
 import { connectorGeometry, headsOf, keepGeometry, routeOf } from "../connectorPath";
-import { isTarget, onEdge, outlinesIn, STICK_REACH, targetAt, type Target } from "../connectors";
+import { holeOf, isArcLine } from "../arc";
+import { isTarget, onEdge, onForm, outlinesIn, STICK_REACH, targetAt, type Target } from "../connectors";
 import { innerFrames, isFrame, uncovered } from "../frames";
 import { constrainLine } from "../geometry";
 import { Groups } from "../groups";
 import { newId } from "../ids";
+import { endsOf } from "../lineEnds";
 import { NOTE_SIZE } from "../note";
 import { onTitle } from "../objects/frame";
 import { PENTAGON } from "../polygon";
 import { drawObject } from "../render";
 import { guidesOfEnd, snapEnd, type Guide, type SnapTargets } from "../snap";
-import { newFormIn, newTextIn, newTextOn, reconnected, reshaped, type Style } from "../style";
+import { newEndsIn, newFormIn, newTextIn, newTextOn, reconnected, reshaped, type Style } from "../style";
 import type { Measure } from "../text";
 import { bounds, outlinePoints, ownBox, type Box } from "../transform";
 import { angleOf, middleOf, turnedPlace, upright } from "../turn";
@@ -29,8 +31,8 @@ export type ConnectChoice = "same" | "text" | "note" | ShapeEntry;
 
 const SIDES: readonly Side[] = ["right", "bottom", "left", "top"];
 const SPOTS: readonly Spot[] = [...SIDES, "centre"];
-/** The middle of a frame is no place on it. */
-const spotsOf = (o: Target): readonly Spot[] => (isFrame(o) ? SIDES : SPOTS);
+/** The middle of a frame is no place on it, nor is that of an arc that is a line or has a hole. */
+const spotsOf = (o: Target): readonly Spot[] => (isFrame(o) || (o.type === "shape" && o.shape === "arc" && (isArcLine(o) || holeOf(o) > 0)) ? SIDES : SPOTS);
 const OUT: Record<Side, Point> = { right: { x: 1, y: 0 }, bottom: { x: 0, y: 1 }, left: { x: -1, y: 0 }, top: { x: 0, y: -1 } };
 
 /** From the object's box to a dot, how near a press takes it, and the smallest side of an object
@@ -80,8 +82,9 @@ export function dotAt(o: Source, p: Point, zoom: number): Dot | null {
 }
 
 /** Where a connector meets the outline of `o` on `side`: the outermost point of the outline on the
- * way from the dot to the middle, so that it is on a cloud's bulge and not in the air beside it. The sides
- * are its own ones, which turn with it. */
+ * way from the dot to the middle, so that it is on a cloud's bulge and not in the air beside it. Of an arc, whose
+ * outline can be missing there, it is the nearest place of what is drawn. The sides are its own ones, which turn
+ * with it. */
 export function connectionPoint(turned: Target, side: Side, measure: Measure): Point {
   const o = upright(turned);
   return turnedPlace(sidePoint(o, side, measure), middleOf(ownBox(o, measure)), angleOf(turned));
@@ -91,6 +94,7 @@ function sidePoint(o: Target, side: Side, measure: Measure): Point {
   const b = bounds(o, measure);
   const [cx, cy] = [b.x + b.w / 2, b.y + b.h / 2];
   const across = OUT[side].x !== 0;
+  if (o.type === "shape" && o.shape === "arc") return onForm(o, cx + (OUT[side].x * b.w) / 2, cy + (OUT[side].y * b.h) / 2, measure);
   const loop = outlinePoints(o, measure);
   const found: number[] = [];
   for (let i = 0; i + 1 < loop.length; i += 2) {
@@ -187,7 +191,7 @@ export function stickAt(ctx: ToolContext, p: Point, freely: boolean, skip: Reado
     const inner = target ? null : innerFrames(objects);
     const frame = target ?? uncovered(objects, p.x, p.y).filter((o) => isFrame(o) && !without.has(o.id) && !inner!.has(o.id) && onTitle(o, p.x, p.y, ctx.measure, zoom)).at(-1);
     if (frame && isFrame(frame)) return { point: onEdge(frame, p.x, p.y), target: frame, near: frame, spot: null };
-    return { point: p, target, near: target ?? at(NEAR), spot: null };
+    return { point: target ? onForm(target, p.x, p.y, ctx.measure) : p, target, near: target ?? at(NEAR), spot: null };
   }
   if (!target || !isFrame(target)) return { point: p, target, near: null, spot: null };
   const point = from ? alongToEdge(target, from, p, (2 * STICK_REACH) / zoom) : onEdge(target, p.x, p.y);
@@ -246,7 +250,7 @@ export function connectorLike(look: ConnectorObject | null, style: Style, id: st
   };
   const heads = look && headsOf(look);
   const how = look && heads ? { startHead: heads.start, endHead: heads.end, dash: look.dash ?? ("solid" as const), route: routeOf(look) } : style.connector;
-  return reconnected(line, how) as ConnectorObject;
+  return { ...(reconnected(line, how) as ConnectorObject), ...newEndsIn({ ends: look ? endsOf(look) : style.ends }, line) };
 }
 
 /** An empty shape or note that looks like `o`, on its own and not faded, with its top left corner at (x, y). */
@@ -314,7 +318,8 @@ function madeFor(choice: ConnectChoice, source: Source, style: Style): Source | 
     return choice === "polygon" && source.shape !== "polygon" ? pentagon(made) : made;
   }
   const shape: ShapeObject = { id: newId(), type: "shape", shape: "rect", x: 0, y: 0, w: source.w, h: source.h, color: style.color, width: style.width, ...newTextOn("shape", style), ...newFormIn(style) };
-  return choice === "polygon" ? pentagon(shape) : (reshaped(shape, choice) as ShapeObject);
+  const made = choice === "polygon" ? pentagon(shape) : (reshaped(shape, choice) as ShapeObject);
+  return { ...made, ...newEndsIn(style, made) };
 }
 
 // --- drawing ----------------------------------------------------------------------------
