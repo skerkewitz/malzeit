@@ -20,6 +20,7 @@ import type { Grid } from "./grid";
 import { FONTS_WAIT, fontsReady, onFontsReady, whenFontsReady } from "./fontsReady";
 import { Groups } from "./groups";
 import { createKeyboard } from "./keyboard";
+import { LASER_RED, OwnTrails, type TrailPiece } from "./laser";
 import { legendFor } from "./legend";
 import { forgetLayouts } from "./layoutCache";
 import { createLayers } from "./layers";
@@ -51,6 +52,7 @@ import { EraserTool } from "./tools/eraser";
 import { FrameNamer } from "./tools/frameName";
 import { NoteTool } from "./tools/note";
 import { HighlighterTool } from "./tools/highlighter";
+import { LaserTool } from "./tools/laser";
 import { PenTool } from "./tools/pen";
 import { CLICK_DISTANCE, SelectTool } from "./tools/select";
 import { ShapeTool, stuckAsDrawn } from "./tools/shape";
@@ -428,6 +430,14 @@ export interface Engine {
   progress(): Progress;
   /** Draws the others in the room: their work in progress on the board, and their pointers. */
   setOthers(others: Other[]): void;
+  /** What was added to the user's trails of the laser pointer since the last call, for the others in the room. */
+  takeTrails(): TrailPiece[];
+  /** Shows what a message of the person `id` says of their trails, as `takeTrails` gave it there. */
+  receiveTrails(id: string, pieces: unknown): void;
+  /** Sets the colour of the user's own trails, that of their pointer in the room, or null for the one without a room. */
+  setLaserColor(color: string | null): void;
+  /** Goes from the laser pointer back to panning in Zen Mode; false when it is not on there. */
+  endLaser(): boolean;
   /** Where the pointer is on the board, or null while it is not over the board. */
   pointerPosition(): { x: number; y: number } | null;
   /** The part of the board the canvas shows. */
@@ -588,6 +598,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   let viewOnly = false;
   /** Whether Ctrl+click opens links while it is. */
   let linksOpen = false;
+  /** Whether the laser pointer is on in Zen Mode, where a drag then draws its trail in place of panning. `tool` is then
+   * the laser, while `toolName` stays the one that is active after leaving. */
+  const lasing = (): boolean => viewOnly && linksOpen && tool === tools.laser;
+  const trails = new OwnTrails();
+  let laserColor = LASER_RED;
   /** Whether the last press on the canvas was a finger's; a double click does not say what made it. */
   let byFinger = false;
   /** Where the pointer is over the canvas, in screen pixels, or null when it is elsewhere. */
@@ -610,6 +625,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     keepFirst: () => keepFirst,
     diagram: (o) => diagrams.look(o),
     picture: (o) => images.look(o),
+    trails,
+    laserColor: () => laserColor,
     marks: (ctx) => search.draw(ctx),
   });
   const { canvas, size, visibleArea, liveChanged } = layers;
@@ -786,6 +803,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     note: noteTool,
     frame: new ShapeTool(context, "frame"),
     eraser: new EraserTool(context),
+    laser: new LaserTool(context, trails, () => laserColor),
   };
   let toolName: ToolName = "pen";
   let tool: Tool = tools.pen;
@@ -883,7 +901,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     tellHints();
     if (gesture.kind === "pan") canvas.style.cursor = "grabbing";
     else if (gesture.kind === "none" && pointer && linkToOpen(pointer, held)) canvas.style.cursor = "pointer";
-    else if ((keyboard.space() || viewOnly) && gesture.kind === "none") canvas.style.cursor = "grab";
+    else if ((keyboard.space() || (viewOnly && !lasing())) && gesture.kind === "none") canvas.style.cursor = "grab";
     else canvas.style.cursor = tool.cursor;
   }
 
@@ -1713,7 +1731,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     }
     if (gesture.kind !== "none") return;
     context.targetHovered(null);
-    const pan = e.button === 1 || (e.button === 0 && (keyboard.space() || viewOnly));
+    const pan = e.button === 1 || (e.button === 0 && (keyboard.space() || (viewOnly && !lasing()) || linkToOpen(screenPoint(e), heldBy(e)) !== null));
     if (!pan && e.button !== 0) return;
     e.preventDefault();
     canvas.setPointerCapture(e.pointerId);
@@ -1838,11 +1856,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function setViewOnly(on: boolean, openLinks = false): void {
     linksOpen = openLinks;
     if (on === viewOnly) return;
-    if (on) {
-      if (gesture.kind === "tool") {
-        gesture = { kind: "none" };
-        tool.cancel();
-      }
+    if (gesture.kind === "tool") {
+      gesture = { kind: "none" };
+      tool.cancel();
+    }
+    if (!on) tool = tools[toolName];
+    else {
       endCrop();
       tool.finish?.();
       tool.leave?.();
@@ -1857,6 +1876,15 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     hoverAgain();
     liveChanged();
     if (gesture.kind === "none") arrivals.dragEnded();
+  }
+
+  /** Switches the laser pointer in Zen Mode; the tool that was active before is so again after leaving. */
+  function setLasing(on: boolean): boolean {
+    if (!viewOnly || !linksOpen || gesture.kind !== "none" || on === lasing()) return false;
+    // Select does nothing here: a press pans.
+    tool = on ? tools.laser : tools[toolName === "laser" ? "select" : toolName];
+    updateCursor();
+    return true;
   }
 
   const keyboard = createKeyboard({
@@ -1888,6 +1916,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       insertDiagram: () => void insertDiagram(),
       toggleGrid: () => setGrid({ on: !board.grid().on }),
       toggleKeepTool: () => setKeepTool(!keepTool),
+      toggleLaser: () => setLasing(!lasing()),
       openSelected,
       backToSelect() {
         if (toolName === "select") return false;
@@ -2215,6 +2244,14 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       };
     },
     setOthers: layers.setOthers,
+    takeTrails: () => trails.take(performance.now()),
+    receiveTrails: layers.receiveTrails,
+    setLaserColor(color) {
+      laserColor = color ?? LASER_RED;
+      liveChanged();
+      updateCursor();
+    },
+    endLaser: () => setLasing(false),
     pointerPosition() {
       if (!pointer) return null;
       const [x, y] = toCanvas(view, ...pointer);

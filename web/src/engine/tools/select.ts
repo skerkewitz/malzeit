@@ -19,7 +19,7 @@ import { cornerPoints, MIN_CORNERS, nearestOnOutline, polygonThrough, withCorner
 import { canRotate, pivotOf } from "../rotate";
 import { grown } from "../shapes";
 import { textWidthOf, withTextWidth } from "../textObject";
-import { drawGuides, guidesOf, SNAP_REACH, snapBox, snapCorner, withGridAround, type Guide, type SnapTargets } from "../snap";
+import { drawGuides, equalGaps, guidesOf, SNAP_REACH, snapBox, snapCorner, withGridAround, type Guide, type SnapTargets } from "../snap";
 import { degreesAt, onClock, rearced } from "../arc";
 import { boundsOf, insideBox, insideLoop, keptInPlace, ownBox, pointInLoop, scalingAbout, type Box } from "../transform";
 import { angleOf, boardPlace, isAskew, isSideways, middleOf, normalAngle, ownPlace, turnedAgain, turnedPlace, turnedPoints } from "../turn";
@@ -1209,7 +1209,7 @@ export class SelectTool implements Tool {
       }
     }
     this.put(movedBy(drag.originals, this.ctx.selection, dx, dy));
-    this.showGuides(picked, drag.around);
+    this.showGuides(picked, drag.around, true);
     this.showEntered(drag.originals);
   }
 
@@ -1286,10 +1286,11 @@ export class SelectTool implements Tool {
     return frames.length ? withGridAround(targets, box, Math.max(...frames.map((f) => f.w * f.h)) * scale) : targets;
   }
 
-  private showGuides(originals: readonly BoardObject[], targets: SnapTargets): void {
+  /** `gaps`: also the equal gaps, which only a move snaps to. */
+  private showGuides(originals: readonly BoardObject[], targets: SnapTargets, gaps = false): void {
     const ids = new Set(originals.map((o) => o.id));
     const box = !this.freely && boundsOf(selectedObjects(this.ctx.board.objects, ids), this.ctx.measure);
-    this.guides = box ? guidesOf(box, targets) : [];
+    this.guides = box ? [...guidesOf(box, targets), ...(gaps ? equalGaps(box, targets) : [])] : [];
   }
 
   private resizeTo(): void {

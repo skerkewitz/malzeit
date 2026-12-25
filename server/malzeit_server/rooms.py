@@ -101,6 +101,12 @@ MAX_LOOK_BYTES = 2 * 1024 * 1024
 MAX_LOOK_SIDE = 1568
 """The longest side of a picture of the board, in pixels (PICTURE_SIDE in web/src/engine/export.ts)."""
 
+MAX_TRAILS = 8
+"""The most pieces of laser trails in one message (room-server spec, "Limits on the trail of the laser
+pointer"); laser.ts has the same numbers."""
+MAX_TRAIL_POINTS = 500
+"""The most points of laser trails in one message, over all its pieces."""
+
 MAX_VERSION = 2**31 - 1
 """The highest malzeit version a browser may send (room-server spec, "A page that sends no
 version")."""
@@ -378,6 +384,35 @@ def _check_drawn(picture: Any) -> None:
         raise MessageError("a picture of the board has at most %d bytes and %d pixels a side" % (MAX_LOOK_BYTES, MAX_LOOK_SIDE), 413)
 
 
+def _check_laser(pieces: Any) -> None:
+    """Checks the pieces of trails of the laser pointer in a presence: x, y and age of each point
+    after the other."""
+    if not isinstance(pieces, list):
+        raise MessageError("laser is a list of pieces of trails")
+    points = 0
+    for piece in pieces:
+        if not isinstance(piece, dict) or not _is_number(piece.get("id")) or not isinstance(piece.get("points"), list):
+            raise MessageError("a piece of a trail needs a number as its id, and points")
+        if len(piece["points"]) % 3 or not all(_is_number(n) for n in piece["points"]):
+            raise MessageError("the points of a trail are numbers, x, y and age of each")
+        if any(age < 0 for age in piece["points"][2::3]):
+            raise MessageError("a point of a trail has no age below 0")
+        if not all(isinstance(piece.get(k, True), bool) for k in ("ended", "dropped")):
+            raise MessageError("ended and dropped are true or false")
+        points += len(piece["points"]) // 3
+    if len(pieces) > MAX_TRAILS or points > MAX_TRAIL_POINTS:
+        raise MessageError("a message holds at most %d pieces of trails with %d points" % (MAX_TRAILS, MAX_TRAIL_POINTS), 413)
+
+
+def _presence(client: str, msg: Dict[str, Any]) -> Dict[str, Any]:
+    """The presence `msg` of `client` for the others. The room keeps none, so whoever comes later sees
+    no trail that was drawn before."""
+    event = {"type": "presence", "from": client, "pointer": msg.get("pointer"), "view": msg.get("view"), "editing": msg.get("editing")}
+    if msg.get("laser"):
+        event["laser"] = [{k: piece[k] for k in ("id", "points", "ended", "dropped") if k in piece} for piece in msg["laser"]]
+    return event
+
+
 def check_message(msg: Any, max_patches: int = MAX_PATCHES) -> Dict[str, Any]:
     """Checks the shape of one message from a browser, a change against `max_patches`; raises
     MessageError."""
@@ -407,6 +442,8 @@ def check_message(msg: Any, max_patches: int = MAX_PATCHES) -> Dict[str, Any]:
         editing = msg.get("editing")
         if editing is not None and not _is_id(editing):
             raise MessageError("editing is the id of an object")
+        if msg.get("laser") is not None:
+            _check_laser(msg["laser"])
     elif kind == "look":
         frame, area = msg.get("frame"), msg.get("area")
         if not _is_id(msg.get("id")):
@@ -943,10 +980,7 @@ class Room:
                 elif kind == "progress":
                     self._broadcast({"type": "progress", "from": client, "objects": msg["objects"], "hidden": msg["hidden"]}, skip=client)
                 elif kind == "presence":
-                    self._broadcast(
-                        {"type": "presence", "from": client, "pointer": msg.get("pointer"), "view": msg.get("view"), "editing": msg.get("editing")},
-                        skip=client,
-                    )
+                    self._broadcast(_presence(client, msg), skip=client)
                 elif kind == "look":
                     self._look(person, msg)
                 elif kind == "drawn":

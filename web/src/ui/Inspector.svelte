@@ -121,6 +121,7 @@
     note: "Note",
     frame: "Frame",
     eraser: "Eraser",
+    laser: "Laser pointer",
   };
 
   // The selection's colours and widths come from the selected objects; with nothing selected,
