@@ -24,7 +24,7 @@ export function normalAngle(angle: number): number {
 export const isAskew = (angle: number): boolean => angle % 90 !== 0;
 
 /** Whether its width and height have changed places on the board. */
-const isSideways = (angle: number): boolean => Math.abs(angle % 180) === 90;
+export const isSideways = (angle: number): boolean => Math.abs(angle % 180) === 90;
 
 /** The cosine and sine of `angle`, exact for quarter turns, so that four of them are none. */
 function direction(angle: number): [number, number] {
@@ -72,15 +72,32 @@ export function withAngle<T extends object>(o: T, angle: number): T {
 /** `o` as it is before it turns. */
 export const upright = <T extends object>(o: T): T => (angleOf(o) ? withAngle(o, 0) : o);
 
-/** `o`, changed in its own terms, back at the angle it had: these are turned by `angle` about `about`, where its
- * middle was before the change. */
-export function turnedAgain<T extends Box>(o: T, about: Place, angle: number): T {
-  return withAngle(movedAbout(o, about, angle), angle);
+/** Where `p`, a place on the board, is on `o` before that turns. */
+export const ownPlace = (p: Place, o: Box): Place => turnedPlace(p, middleOf(o), -angleOf(o));
+
+/** Where `p`, a place on `o` before that turns, is on the board. */
+export const boardPlace = (p: Place, o: Box): Place => turnedPlace(p, middleOf(o), angleOf(o));
+
+/** What `box`, a part of `o` before that turns, is on the board: a box at the angle of `o`, which turns about its own middle. */
+export function turnedPart(box: Box, o: Box): Box & Turned {
+  const middle = middleOf(box);
+  const { x, y } = boardPlace(middle, o);
+  return withAngle({ ...box, x: box.x + (x - middle.x), y: box.y + (y - middle.y) }, angleOf(o));
 }
 
-/** `o` with its middle where a turn by `by` about `about` takes it, exactly where it was when that is its middle. */
-export function movedAbout<T extends Box>(o: T, about: Place, by: number): T {
-  const middle = middleOf(o);
+/** `o`, changed in its own terms, back at the angle it had: these are turned by `angle` about `about`, where its
+ * middle was before the change. So what the change left in place, such as its upper left corner, stays where it was
+ * on the board. `box` is its own box, for a type that does not hold all of it. */
+export function turnedAgain<T extends Box>(o: T, about: Place, angle: number): T;
+export function turnedAgain<T extends Place>(o: T, about: Place, angle: number, box: Box): T;
+export function turnedAgain<T extends Place>(o: T, about: Place, angle: number, box = o as unknown as Box): T {
+  return withAngle(movedAbout(o, about, angle, box), angle);
+}
+
+/** `o`, whose own box is `box`, with its middle where a turn by `by` about `about` takes it, exactly where it was when
+ * that is its middle. */
+export function movedAbout<T extends Place>(o: T, about: Place, by: number, box: Box): T {
+  const middle = middleOf(box);
   const to = turnedPlace(middle, about, by);
   return { ...o, x: o.x + (to.x - middle.x), y: o.y + (to.y - middle.y) };
 }

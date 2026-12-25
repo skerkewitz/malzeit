@@ -34,6 +34,8 @@ While an arrow is drawn, just after a file could not be opened:
 | hint bar | The bar at the bottom centre with the keys that change what the user is doing right now. What it shows are key hints, as the switch in the main menu says | `KeyLine.svelte` |
 | bottom bar | Zen Mode, zoom, the whole board, the selection and the overview map, undo and redo, grid and snapping, at the bottom left | `BottomBar.svelte`, `ZenButton.svelte` |
 | overview map | The small picture of the whole board at the bottom right, with the view as a rectangle. Not a mind map, and never just "the map" where that could be meant | `OverviewMap.svelte`, `overview.ts` in the engine |
+| search panel | The small panel below the main menu that finds text on the board, opened with Find on the board | `SearchPanel.svelte`, `boardSearch.ts` in the engine |
+| hit | A text on the board that has what is searched for. The present hit is the one the search is at, with the stronger line around it | `Hit` in `search.ts` |
 
 More parts of the page:
 
@@ -48,7 +50,7 @@ More parts of the page:
 | inspector section | A part of the inspector with a heading, such as Fill, Text or Align. Not a group, which is several objects | `inspectorGroups.svelte.ts` holds those for style |
 | position fields | X and Y at the top of the inspector: the top left corner of the selection, relative to the frame it is in or from the board's origin | `PlaceFields.svelte` |
 | size fields | W and H below them: the width and height of the selection | `PlaceFields.svelte` |
-| angle | The field below them for a single image: how far it is turned clockwise, in degrees | `angle`, `PlaceFields.svelte` |
+| angle | The field below them for a single image, shape or text: how far it is turned clockwise, in degrees | `angle`, `PlaceFields.svelte` |
 | proportions lock | The button beside the size fields that keeps the ratio of width and height. Its tooltip says "Keep proportions". Not the lock that protects objects, nor the tool selection lock | `keepRatio` |
 | viewing page | What phones and tablets show: the board, to look at only | |
 | keyboard shortcuts | The dialog with all keys and what they do, which `?` opens. Not the key hints, which are the keys of the present action | `ShortcutsDialog.svelte`, with the table in `keys.ts` of the engine |
@@ -119,6 +121,9 @@ jumps the last few pixels to a line or a point. Snapping is over after the relea
 | outline | The line around a shape. Part of the shape, unlike the selection border. A shape with a fill or a text can have none: the outline style None | |
 | corner radius | How round a rectangle's corners are. "Corners" as a label | `radius` |
 | corner | Of a polygon: a point that was clicked | `PolygonCorner` |
+| arc | A part of an ellipse: a line without a fill, a pie piece with one, and with a hole a ring segment | `arc.ts` |
+| hole | The empty middle of a filled arc, as a share of the radius | |
+| ends | How a line looks where it has no head: Round or Flat | `LineEnds` |
 | text fit | What happens when a shape's text is too long: shrink, grow or overflow | `TextFit` |
 | style | Colours, widths, fonts and the like, as taken along by Copy style | |
 | look | How a whole Mermaid diagram is coloured: Board, Mermaid or Plain | |

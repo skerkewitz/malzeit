@@ -41,7 +41,12 @@ async function shows(board: Board, [x, y]: [number, number], color: string): Pro
 async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
   for (const o of objects) {
     const n = o as BoardObject & Record<string, number>;
-    const at = async (x: number, y: number) => onPage(board, x, y);
+    // From format 20 it can lie at an angle about the middle of its box, which for a text follows from its lines.
+    const angle = (Number(o.angle ?? 0) * Math.PI) / 180;
+    const { w, h } = angle && o.type === "text" ? (await board.textSize(o.id))! : n;
+    const [cx, cy] = [n.x + w / 2, n.y + h / 2];
+    const at = async (x: number, y: number) =>
+      angle ? onPage(board, cx + (x - cx) * Math.cos(angle) - (y - cy) * Math.sin(angle), cy + (x - cx) * Math.sin(angle) + (y - cy) * Math.cos(angle)) : onPage(board, x, y);
     switch (o.type) {
       case "stroke": {
         const points = o.points as number[];
@@ -90,6 +95,12 @@ async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
           expect(await shows(board, await at(n.x + fx * n.w, n.y + fy * n.h), String(o.color)), `${o.shape} ${o.id}`).toBe(true);
           break;
         }
+        // From format 20 an arc, a line that is open at the bottom of its box.
+        if (o.shape === "arc") {
+          expect(await shows(board, await at(n.x, n.y + n.h / 2), String(o.color)), `${o.shape} ${o.id}`).toBe(true);
+          expect(await shows(board, await at(n.x + n.w / 2, n.y + n.h), String(o.color)), `the gap of ${o.id}`).toBe(false);
+          break;
+        }
         // From format 20 it can have no outline: then its fill begins at its edge, with nothing outside it.
         if (o.outline === "none") {
           expect(await shows(board, await at(n.x + 3, n.y + n.h / 2), String(o.fill)), `${o.shape} ${o.id}`).toBe(true);
@@ -125,12 +136,7 @@ async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
         // is where its crop puts it, from format 12; that point is inside the box on the fixtures.
         const crop = o.crop as { x: number; y: number; w: number; h: number } | undefined;
         const p = crop ? { x: n.x + crop.x, y: n.y + crop.y, w: crop.w, h: crop.h } : n;
-        // From format 20 it can lie at an angle about the middle of its box.
-        const angle = (Number(o.angle ?? 0) * Math.PI) / 180;
-        const [cx, cy] = [n.x + n.w / 2, n.y + n.h / 2];
-        const [dx, dy] = [p.x + 0.75 * p.w - cx, p.y + 0.75 * p.h - cy];
-        const [x, y] = [cx + dx * Math.cos(angle) - dy * Math.sin(angle), cy + dx * Math.sin(angle) + dy * Math.cos(angle)];
-        await expect.poll(async () => board.colorAt(...(await at(x, y)), 0), `image ${o.id}`).toBe("#2f9e44");
+        await expect.poll(async () => board.colorAt(...(await at(p.x + 0.75 * p.w, p.y + 0.75 * p.h)), 0), `image ${o.id}`).toBe("#2f9e44");
         break;
       }
       case "frame":

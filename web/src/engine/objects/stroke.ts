@@ -39,4 +39,5 @@ export const stroke: ObjectDefinition<Stroke> = {
   opens: false,
   name: (o) => kindName(o.highlight ? "highlighter stroke" : "pen stroke"),
   words: () => "",
+  reads: () => [],
 };

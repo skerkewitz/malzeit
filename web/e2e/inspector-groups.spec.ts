@@ -53,13 +53,13 @@ test("A shape's settings in sections: every row under its heading, and in the in
 
 test("An arrow's settings in sections: Line, and Text that has the line's colour", async ({ board }) => {
   await open(board, ARROW);
-  expect(await groups(board)).toEqual([["Line", "Colour", "Width", "Style", "Route", "Start", "End"], ["Text", "Colour", "Size", "Font", "Format"]]);
+  expect(await groups(board)).toEqual([["Line", "Colour", "Width", "Style", "Ends", "Route", "Start", "End"], ["Text", "Colour", "Size", "Font", "Format"]]);
   await expect(board.inspector().getByText("As the line", { exact: true })).toBeVisible();
 });
 
 test("A shape and an arrow together: one colour for outline and line, a style for each", async ({ board }) => {
   await open(board, shape("a", 100), ARROW);
-  expect(await groups(board)).toEqual([[...SHAPE, "Corners"], ["Fill"], ["Outline and line", "Colour", "Width", "Outline", "Line", "Route", "Start", "End"], ["Text", "Colour", "Size", "Font", "Align", "Fit", "Format"]]);
+  expect(await groups(board)).toEqual([[...SHAPE, "Corners"], ["Fill"], ["Outline and line", "Colour", "Width", "Outline", "Line", "Ends", "Route", "Start", "End"], ["Text", "Colour", "Size", "Font", "Align", "Fit", "Format"]]);
   await board.style("Red").click();
   expect((await board.objects()).map((o) => o.color)).toEqual([RED, RED]);
   await board.inspector().getByRole("group", { name: "Line style", exact: true }).getByRole("button", { name: "Dashed", exact: true }).click();
