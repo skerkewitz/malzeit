@@ -35,6 +35,7 @@ certain.
 | Mermaid | Through apps or AI | Through plugins | Five types become shapes (flowchart, sequence, class, state, entity relationship), the others an image | **Live block, source stays editable** |
 | Sticky notes | Yes | Yes | Yes | Yes, with Markdown: bold, italic, strikethrough, code, code blocks, tables, headings, lists and checklists, and keys for bold, italic and the next list item while writing |
 | Pasted pictures | Yes | Yes | Yes | Yes: Fill, Fit and Crop, cropped on the board |
+| Rotate | Yes | Yes | Yes | Images only: by 90°, by a handle to any angle, or by a typed angle, with strokes and connectors selected along (ADR-6J3VPXSA) |
 | Embeds (video, web pages, PDF) | Yes | Some | Some | No |
 
 ### Organising the board
@@ -146,6 +147,7 @@ Nothing is left: everything planned for the second version is built.
 |---|---|
 | Libraries | Shape libraries with wireframe pieces (window, button, input), BPMN and architecture shapes. Could be a killer feature. One mechanism covers all of them, so BPMN does not go into the core. It needs the shapes and grouping of the second version, which are built. |
 | Formatted text | Markdown in sticky notes, shapes, texts and on connectors is built, with a switch per object between Markdown and plain text, on a text layout of its own (ADR-6HVXRQRS), with code blocks whose long lines wrap or are cut off (ADR-6HZZ24D6), in colours for Gosu, Java, SQL, JSON, JavaScript and TypeScript (ADR-6J02G2WY), with tables as on GitHub (ADR-6J02JGMT), with Ctrl+B, Ctrl+I and Enter in lists to help while writing (ADR-6HVZZK1N). Links open on Ctrl+click, for `http`, `https` and `mailto` addresses only (ADR-6HWPPGJK). A shape's text is centred or aligned left (ADR-6HWXVPPZ). Ctrl+click also ticks a box of a checklist, in notes, shapes, texts (ADR-6HXAY505) and the texts of connectors (ADR-6J37YK5G) alike, and two people can tick different boxes at once (ADR-6HX080GS). Embedding videos, web pages or PDFs is not wanted: a link keeps the file small. |
+| Rotating texts and shapes | Issue #279. The engine can turn any object with a box (ADR-6J3VPXSA); how a turned text is edited is to be settled. Notes, diagrams and frames stay upright. |
 | Search | Planned for 0.14.0 (issue #83). Proposal: search all text on the board (notes, texts, text in shapes, Mermaid sources, image names) and step through the hits, the view moving to each one. |
 | Comments | Would be nice. People in a call can talk, and a sticky note does much of the job, so it is not urgent. How it should work is open. |
 | Voting, timer, stamps | Nice to have. |

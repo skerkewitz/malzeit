@@ -331,5 +331,25 @@
    "from a document": {"way":[648,819.671,648,843.743,500,843.743,500,676,320,676,320,718],"labels":{}},
    "text": {"way":[51.014,1000,51.014,880,200,880,200,762.5],"labels":{}},
    "frame": {"way":[400,0,400,-24,1206,-24,1206,-1],"labels":{}}
+  }},
+ {"name": "Connectors of turned images", "objects": [
+   {"id":"quarter","type":"image","x":0,"y":0,"w":200,"h":100,"picture":"sha256-abababababababababababababababababababababababababababababababab","angle":90},
+   {"id":"half","type":"image","x":600,"y":0,"w":200,"h":100,"picture":"sha256-abababababababababababababababababababababababababababababababab","angle":180},
+   {"id":"askew","type":"image","x":0,"y":400,"w":200,"h":100,"picture":"sha256-abababababababababababababababababababababababababababababababab","angle":30},
+   {"id":"across","type":"image","x":600,"y":400,"w":160,"h":120,"picture":"sha256-abababababababababababababababababababababababababababababababab","angle":45},
+   {"id":"steep","type":"image","x":1200,"y":400,"w":160,"h":120,"picture":"sha256-abababababababababababababababababababababababababababababababab","angle":300.5},
+   {"id":"straight","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"endHead":"arrow","start":{"id":"quarter","fx":1,"fy":0.5},"end":{"id":"askew","fx":0.5,"fy":0}},
+   {"id":"elbow of a quarter","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"endHead":"arrow","start":{"id":"quarter","fx":0.5,"fy":0},"end":{"id":"half","fx":1,"fy":0.5},"route":"elbow"},
+   {"id":"elbow of an angle","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"endHead":"arrow","start":{"id":"askew","fx":1,"fy":0.5},"end":{"id":"across","fx":0,"fy":0.5},"route":"elbow"},
+   {"id":"top of an angle","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"endHead":"arrow","start":{"id":"askew","fx":0.5,"fy":0},"end":{"id":"steep","fx":0.5,"fy":1},"route":"elbow"},
+   {"id":"just between","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"endHead":"arrow","start":{"id":"across","fx":0.5,"fy":0},"end":{"id":"half","fx":0.5,"fy":0},"route":"elbow"},
+   {"id":"from the middle","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"endHead":"arrow","start":{"id":"across","fx":0.5,"fy":0.5},"end":{"id":"steep","fx":0.2,"fy":0.9},"route":"elbow","text":"yes"}
+  ], "expected": {
+   "straight": {"way":[100,150,124.881,405.475],"labels":{}},
+   "elbow of a quarter": {"way":[150,50,599,50],"labels":{}},
+   "elbow of an angle": {"way":[186.603,500,405.017,500,405.017,403.431,622.017,403.431],"labels":{}},
+   "top of an angle": {"way":[125,406.699,125,332.699,1396.301,332.699,1396.301,490.452,1332.858,490.452],"labels":{}},
+   "just between": {"way":[722.426,417.574,802.995,417.574,802.995,230.503,700,230.503,700,101],"labels":{}},
+   "from the middle": {"way":[764.853,460,1061.888,460,1061.888,525.72,1231.977,525.72],"labels":{"text":[1017.891,450,26.768,20]}}
   }}
 ]

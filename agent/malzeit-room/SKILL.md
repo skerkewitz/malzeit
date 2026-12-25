@@ -176,7 +176,7 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
 | `note` | `x y`, `text` | `w h` (200), `font`, `markdown`, `cutCode`, `color` |
 | `mermaid` | `x y w h`, `source` | `look` (`board`, `mermaid`, `plain`) |
 | `frame` | `x y w h`, `name` | `grids`, `layer` |
-| `image` | only copies of images on the board | |
+| `image` | only copies of images on the board | `angle`: degrees clockwise about its middle, below 360. `x`, `y`, `w` and `h` stay its box before it turns |
 | `stroke` | `points` (`[x0, y0, x1, y1, ...]`) | `color`, `width` |
 
 - Shapes: `rect`, `ellipse`, `diamond`, `cylinder`, `cloud`, `person`, `document`, and for flowcharts `hexagon`,
@@ -230,4 +230,5 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
 - Icons: put a simple one together from small shapes, polygons and lines, and group them.
 - Swimlanes, and tables with other objects in their cells: large rectangles added first, as a background. Offer
   to lock it. A table of words is Markdown, see above.
-- Turned text, text aligned right, shapes without an outline, polygons with curved sides, and elbows with round corners.
+- Turned texts, shapes, notes and diagrams; only images turn.
+- Text aligned right, shapes without an outline, polygons with curved sides, and elbows with round corners.

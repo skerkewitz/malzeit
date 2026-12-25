@@ -493,3 +493,16 @@ where they are drawn".
 #### Scenario: A point behind a frame
 - **WHEN** a frame covers the right side of a rectangle, and the user draws an arrow to a place in the frame 8 pixels from where the rectangle's right connection point is
 - **THEN** the arrow ends where it was drawn and does not stick to the rectangle
+
+### Requirement: Ends at something rotated
+When an object is rotated, every end stuck to it SHALL keep its place on it. Its connection points SHALL turn with it. The side an elbow leaves
+by SHALL be found on the object before it turns, and the elbow SHALL leave in the direction left, right, up or down that this side points to
+most; halfway between two, left or right.
+
+#### Scenario: Rotate a connected image
+- **WHEN** an arrow ends at the middle of an image's right side and the user rotates the image by 90° to the right
+- **THEN** the arrow ends at the middle of its lower side on the board, which was the right one
+
+#### Scenario: An elbow from a rotated image
+- **WHEN** an elbow starts at the right connection point of an image and the image is turned by 60°
+- **THEN** it leaves the image downwards

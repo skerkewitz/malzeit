@@ -27,7 +27,7 @@ function typed(objects: BoardObject[], ids: string[], field: PlaceField, value: 
 
 describe("placeOf", () => {
   it("gives the box around the selection, from the board's origin", () => {
-    expect(at([box("a", -30, 20, 200, 100)], "a")).toEqual({ x: -30, y: 20, w: 200, h: 100, frame: null, fixed: null });
+    expect(at([box("a", -30, 20, 200, 100)], "a")).toEqual({ x: -30, y: 20, w: 200, h: 100, angle: null, frame: null, fixed: null });
     expect(at([box("a", 0, 0), box("b", 200, 50)], "a", "b")).toMatchObject({ x: 0, y: 0, w: 300, h: 150 });
     expect(at([], "a")).toBeNull();
   });

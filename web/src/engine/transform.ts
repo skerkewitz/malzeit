@@ -4,6 +4,7 @@
 import { boxOf, corners, pointInLoop, type Box, type Transform } from "./box";
 import { definitionOf } from "./objects";
 import type { Measure } from "./text";
+import { angleOf, upright } from "./turn";
 import type { BoardObject } from "./types";
 
 export { pointInLoop, type Box, type Transform } from "./box";
@@ -27,6 +28,11 @@ export function bounds(o: BoardObject, measure: Measure): Box {
   return definitionOf(o).bounds(o, measure);
 }
 
+/** The box of `o` before it turns, which the ends of connectors keep their place in. */
+export function ownBox(o: BoardObject, measure: Measure): Box {
+  return bounds(upright(o), measure);
+}
+
 /** The box around several objects, or null for none. */
 export function boundsOf(objects: BoardObject[], measure: Measure): Box | null {
   if (objects.length === 0) return null;
@@ -44,10 +50,11 @@ export function insideBox(o: BoardObject, box: Box, measure: Measure): boolean {
   return true;
 }
 
-/** Whether every point of `o`'s outline lies inside the lasso `loop`. */
+/** Whether every point of `o`'s outline lies inside the lasso `loop`; of a turned object the corners of the
+ * upright box around it. */
 export function insideLoop(o: BoardObject, loop: number[], measure: Measure): boolean {
   if (loop.length < 6) return false;
-  const points = outlinePoints(o, measure);
+  const points = angleOf(o) ? corners(bounds(o, measure)) : outlinePoints(o, measure);
   for (let i = 0; i + 1 < points.length; i += 2) {
     if (!pointInLoop(points[i], points[i + 1], loop)) return false;
   }

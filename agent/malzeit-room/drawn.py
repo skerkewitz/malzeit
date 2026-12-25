@@ -11,6 +11,7 @@ from functools import lru_cache
 from typing import Any, NamedTuple
 
 from measure import Laid, lay_out, text_size
+from objects import box_around, corners_of, turned_loop
 
 Object = dict[str, Any]
 Box = tuple[float, float, float, float]
@@ -116,6 +117,12 @@ def _aspect(w: float, h: float) -> float:
 
 def outline(obj: Object) -> Loop | None:
     """The outline of an object that connectors can stick to, or None when it is not known."""
+    loop = _upright(obj)
+    return turned_loop(loop, obj) if loop else loop
+
+
+def _upright(obj: Object) -> Loop | None:
+    """The same before the object turns."""
     if obj["type"] == "text":
         w, h = text_size(obj)
         return corners_of((obj["x"], obj["y"], w, h))
@@ -241,16 +248,6 @@ def text_in(obj: Object, narrow: float = 0) -> Placed | None:
 # --- geometry ----------------------------------------------------------------------------------
 
 
-def corners_of(box: Box) -> Loop:
-    x, y, w, h = box
-    return [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
-
-
-def box_around(points: Loop) -> Box:
-    xs, ys = [p[0] for p in points], [p[1] for p in points]
-    return min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)
-
-
 def _inside(p: Point, loop: Loop) -> bool:
     result = False
     for (ax, ay), (bx, by) in zip(loop, loop[-1:] + loop[:-1]):
@@ -329,7 +326,8 @@ class _End(NamedTuple):
     loop: Loop | None
     """The outline of that object, None when it is not there or not known."""
     size: tuple[float, float]
-    """The width and height of its box; of a square when that is not known."""
+    """The width and height of its box before it turns; of a square when that is not known."""
+    angle: float
     frame: bool
     exact: bool
     gap: float
@@ -363,7 +361,7 @@ def _end(line: Object, which: str, at: Point, held: dict[str, Object]) -> _End:
     painted = target["width"] if loop and target["type"] == "shape" else 0
     size = (1, 1) if not target or not loop else box_around(loop)[2:] if target["type"] == "text" else (target["w"], target["h"])
     head = line.get(which + "Head", "none")
-    return _End(at, bound, loop, size, frame, exact, 0 if head == "none" or exact else (line["width"] + painted) / 2)
+    return _End(at, bound, loop, size, target.get("angle", 0) if target else 0, frame, exact, 0 if head == "none" or exact else (line["width"] + painted) / 2)
 
 
 def _exit_distance(p: Point, d: Point, loop: Loop | None) -> float:
@@ -385,13 +383,17 @@ def _is_middle(share: float) -> bool:
     return abs(share - 0.5) < 1e-6
 
 
-def _side(fx: float, fy: float, size: tuple[float, float]) -> Point:
-    """The side of a box nearest to a place in it, on the board; of two as near the first in the order below. Halfway
-    between two opposite sides, where the connection points are, the shares say it."""
+def _side(fx: float, fy: float, size: tuple[float, float], angle: float) -> Point:
+    """The side of a box, turned by `angle`, nearest to a place in it, on the board; of two as near the first in the order below. Halfway
+    between two opposite sides, where the connection points are, the shares say it. A turned side counts as the one of an upright box it is
+    closest to, and just between two as the one across."""
     w, h = (1, 1) if _is_middle(fx) or _is_middle(fy) else size
     far = [fx * w, (1 - fx) * w, fy * h, (1 - fy) * h]
     least = min(far)
-    return next(side for side, d in zip(((-1, 0), (1, 0), (0, -1), (0, 1)), far) if d <= least + 1e-6)
+    degrees = next(turn for turn, d in zip((0, 180, 90, 270), far) if d <= least + 1e-6) + angle
+    level = degrees % 180
+    nearest = 0 if level <= 45 + 1e-6 else 1 if level < 135 - 1e-6 else 2
+    return ((-1, 0), (0, -1), (1, 0), (0, 1))[(2 * int(degrees // 180) + nearest) % 4]
 
 
 def _leaving(end: _End, other: Point) -> Point | None:
@@ -400,7 +402,7 @@ def _leaving(end: _End, other: Point) -> Point | None:
         return None
     dx, dy = other[0] - end.at[0], other[1] - end.at[1]
     fx, fy = end.bound.get("fx", 0.5), end.bound.get("fy", 0.5)
-    side = _side(fx, fy, end.size)
+    side = _side(fx, fy, end.size, end.angle)
     if end.frame and end.loop:
         return (-side[0], -side[1]) if _within(other, end.loop) else side
     if end.exact and end.loop and _within(other, end.loop):

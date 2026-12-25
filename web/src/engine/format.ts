@@ -31,8 +31,10 @@ import type { Arranged, BoardEntry, BoardObject } from "./types";
  * - texts with a width (ADR-6J0Y5C5V),
  * - polygons (ADR-6J0Z795P),
  * - frames in frames, and frames that are a layer in the drawing order (ADR-6J0YKWCT).
+ * Version 20, of malzeit 0.14.0, adds:
+ * - images that are turned (ADR-6J3VPXSA).
  * Files with a higher one come from a newer malzeit. */
-export const FORMAT_VERSION = 19;
+export const FORMAT_VERSION = 20;
 /** The version whose strokes hold their points as compact text (ADR-6HRH9JCS). */
 const COMPACT_VERSION = 4;
 /** The version malzeit 0.2.0 wrote, the first with the `images` table. */

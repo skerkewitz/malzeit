@@ -24,6 +24,7 @@ import { legendFor } from "./legend";
 import { forgetLayouts } from "./layoutCache";
 import { createLayers } from "./layers";
 import { keyOnTop } from "./order";
+import { canRotate, rotate, type RotateCommand } from "./rotate";
 import { place, placeOf, type Place, type PlaceField } from "./place";
 import { clampZoom, panBy, type ScreenPoint, toCanvas, toScreen, viewUnderFingers, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
 import { TITLE_HEIGHT } from "./objects/frame";
@@ -114,11 +115,11 @@ export interface EngineState {
    * shape (inspector spec). */
   /** `locked`: the selection is locked; `groupable`: it is more than one object or group;
    * `grouped`: it holds a group (arranging spec). `alignable`: how many objects and groups in
-   * it align and distribute can move (layout spec). */
+   * it align and distribute can move (layout spec). `rotatable`: all of it can turn (move-and-resize spec). */
   /** `onlyFrames`: it is nothing but frames, which Ungroup removes. `contents`: deleting it also
    * deletes objects in its frames that are not selected. `partOfGroup`: locking it locks more than it, the
    * rest of a group. */
-  selection: { count: number; onlyNotes: boolean; onlyFrames: boolean; contents: boolean; partOfGroup: boolean; strokes: boolean; locked: boolean; groupable: boolean; grouped: boolean; alignable: number };
+  selection: { count: number; onlyNotes: boolean; onlyFrames: boolean; contents: boolean; partOfGroup: boolean; strokes: boolean; locked: boolean; groupable: boolean; grouped: boolean; alignable: number; rotatable: boolean };
   /** The diagram when it is the only selected object: its source, and Mermaid's error while
    * the source cannot be drawn (inspector spec). */
   diagram: { id: string; source: string; look: Look; error: string | null } | null;
@@ -280,6 +281,9 @@ export interface Engine {
   /** Aligns or distributes the objects `ids` as one change, or the selection without them
    * (layout spec). */
   align(command: AlignCommand, ids?: string[]): void;
+  /** Rotates the objects `ids`, or the selection without them, as a whole by a quarter turn, as one change
+   * (move-and-resize spec, "Rotate by 90 degrees"); ends cropping first. */
+  rotate(command: RotateCommand, ids?: string[]): void;
   /** Adds copies of the objects `ids` to the right of them as one change and selects only the
    * copies, with Select, as Ctrl+D does for the selection (clipboard spec, "Duplicate"). */
   duplicate(ids: string[]): void;
@@ -891,6 +895,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
         groupable: units.length > 1,
         grouped: units.some((u) => u.size > 1),
         alignable: alignable(board.objects, groups, ids).length,
+        rotatable: canRotate(board.objects, ids),
       },
       diagram: only?.type === "mermaid" ? diagrams.info(only) : null,
       diagramLook: otherLooks.length ? "mixed" : look,
@@ -1122,6 +1127,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     // Other objects than the selection, of a pinned bar, were not picked one by one.
     const selected = wanted.size === selection.size && [...wanted].every((id) => selection.has(id));
     run(align(command, board.objects, wanted, measure, keepFirst && selected ? selection.first : null));
+  }
+
+  function rotateObjects(command: RotateCommand, ids?: string[]): void {
+    if (gesture.kind !== "none") return;
+    endCrop();
+    run(rotate(command, board.objects, ids ? new Set(ids) : selection, measure));
   }
 
   function setSnapToObjects(on: boolean): void {
@@ -1743,6 +1754,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       duplicate: () => clipboard.duplicate([...selection]),
       arrange: arrangeObjects,
       align: alignObjects,
+      rotate: rotateObjects,
       insertDiagram: () => void insertDiagram(),
       toggleGrid: () => setGrid({ on: !board.grid().on }),
       toggleKeepTool: () => setKeepTool(!keepTool),
@@ -1938,6 +1950,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     arrange: arrangeObjects,
     align: alignObjects,
+    rotate: rotateObjects,
     duplicate: clipboard.duplicate,
     copyObjects: clipboard.copyObjects,
     writeText(id, place) {

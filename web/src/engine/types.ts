@@ -15,6 +15,12 @@ export interface Arranged {
   frame?: string;
 }
 
+/** What an object that can turn has besides (ADR-6J3VPXSA): x, y, w and h are its box before it turns. */
+export interface Turned {
+  /** How far it is turned clockwise about the middle of its box, in degrees below 360; left out at 0. */
+  angle?: number;
+}
+
 export interface Stroke extends Arranged {
   id: string;
   type: "stroke";
@@ -227,7 +233,7 @@ export interface MermaidObject extends Arranged {
 
 /** An image (images spec): the box on the board its picture is drawn into, and the name of the
  * picture, which is stored once apart from the objects (picture.ts). */
-export interface ImageObject extends Arranged {
+export interface ImageObject extends Arranged, Turned {
   id: string;
   type: "image";
   x: number;

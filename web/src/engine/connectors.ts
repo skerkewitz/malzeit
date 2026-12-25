@@ -1,13 +1,14 @@
 // Ends of connectors that stick to shapes, notes, texts, Mermaid diagrams, images and frames
-// (connectors spec). An end keeps its place as fractions of its target's box, so it
-// follows the target when that is moved or scaled, also unevenly.
+// (connectors spec). An end keeps its place as fractions of its target's box before it turns, so it
+// follows the target when that is moved, turned or scaled, also unevenly.
 import type { Change } from "./board";
 import { deriveGeometry, type Outlines } from "./connectorPath";
 import { isFrame, uncovered } from "./frames";
 import { hits } from "./hit";
 import { definitionOf } from "./objects";
 import type { Measure } from "./text";
-import { bounds, outlinePoints, pointInLoop } from "./transform";
+import { outlinePoints, ownBox, pointInLoop } from "./transform";
+import { angleOf, middleOf, turnedPlace } from "./turn";
 import type { Binding, BoardObject, FrameObject, ImageObject, ConnectorObject, MermaidObject, NoteObject, ShapeObject, TextObject } from "./types";
 
 /** How close to a target's outline an end still sticks, in screen pixels. */
@@ -66,17 +67,18 @@ export function withEndOn(line: ConnectorObject, which: "start" | "end", target:
   return withBinding(placed, which, bindTo(target, x, y, measure, exact));
 }
 
-/** The binding of an end at (x, y) to `target`, which ends at that place if `exact` and else at the
+/** The binding of an end at (atX, atY) to `target`, which ends at that place if `exact` and else at the
  * outline. At a frame the two are the same. */
-export function bindTo(target: Target, x: number, y: number, measure: Measure, exact = false): Binding {
-  const b = bounds(target, measure);
+export function bindTo(target: Target, atX: number, atY: number, measure: Measure, exact = false): Binding {
+  const b = ownBox(target, measure);
+  const { x, y } = turnedPlace({ x: atX, y: atY }, middleOf(b), -angleOf(target));
   return { id: target.id, fx: b.w ? (x - b.x) / b.w : 0.5, fy: b.h ? (y - b.y) / b.h : 0.5, ...(exact && !isFrame(target) && { exact: true as const }) };
 }
 
 /** Where an end bound by `binding` to `target` belongs. */
 export function boundPoint(target: Target, binding: Binding, measure: Measure): { x: number; y: number } {
-  const b = bounds(target, measure);
-  return { x: b.x + binding.fx * b.w, y: b.y + binding.fy * b.h };
+  const b = ownBox(target, measure);
+  return turnedPlace({ x: b.x + binding.fx * b.w, y: b.y + binding.fy * b.h }, middleOf(b), angleOf(target));
 }
 
 /** `line` with the binding of one end set, or dropped for null. */
@@ -169,12 +171,12 @@ export { touchedIds } from "./board";
 export function outlinesOf(o: ConnectorObject, byId: ReadonlyMap<string, BoardObject>, measure: Measure): Outlines {
   const outline = (binding: Binding | undefined) => {
     const target = binding && byId.get(binding.id);
-    if (!target || !isTarget(target)) return { points: null, size: null, width: 0, open: false };
+    if (!target || !isTarget(target)) return { points: null, size: null, angle: 0, width: 0, open: false };
     // Only shapes have a line around them; the others end at the edge of their box.
-    return { points: outlinePoints(target, measure), size: bounds(target, measure), width: target.type === "shape" ? target.width : 0, open: isFrame(target) };
+    return { points: outlinePoints(target, measure), size: ownBox(target, measure), angle: angleOf(target), width: target.type === "shape" ? target.width : 0, open: isFrame(target) };
   };
   const [start, end] = [outline(o.start), outline(o.end)];
-  return { start: start.points, end: end.points, widths: { start: start.width, end: end.width }, sizes: { start: start.size, end: end.size }, open: { start: start.open, end: end.open } };
+  return { start: start.points, end: end.points, widths: { start: start.width, end: end.width }, sizes: { start: start.size, end: end.size }, angles: { start: start.angle, end: end.angle }, open: { start: start.open, end: end.open } };
 }
 
 /** Derives how every connector of `objects` is drawn, cut at the outlines of the objects its

@@ -195,6 +195,12 @@
     if (info.selection.groupable) items.push({ label: "Group", icon: "group", keys: KEYS.group, group: 2, run: arrange("group") });
     if (info.selection.grouped) items.push({ label: "Ungroup", icon: "ungroup", keys: KEYS.ungroup, group: 2, run: arrange("ungroup") });
     if (info.selection.onlyFrames) items.push({ label: objects.length > 1 ? "Remove frames" : "Remove frame", icon: "ungroup", keys: KEYS.ungroup, group: 2, run: arrange("ungroup") });
+    if (info.selection.rotatable) {
+      items.push(
+        { label: "Rotate right", icon: "rotateRight", keys: KEYS.rotateRight, group: 2, run: () => engine.rotate("right", ids) },
+        { label: "Rotate left", icon: "rotateLeft", keys: KEYS.rotateLeft, group: 2, run: () => engine.rotate("left", ids) },
+      );
+    }
     items.push(
       { label: "Bring to front", icon: "front", keys: KEYS.front, group: 2, run: arrange("front") },
       { label: "Bring forward", icon: "forward", keys: KEYS.forward, group: 2, run: arrange("forward") },
@@ -229,7 +235,9 @@
   let barH = $state(0);
   let shown = $derived(!hidden && objects.length > 0 && (pinned ? !dragged : box !== null && onScreen(box, area) && !busy && !es.connecting));
   let dotted = $derived(live && !locked && objects.length === 1 && (objects[0].type === "shape" || objects[0].type === "note"));
-  let auto = $derived(box ? barPlace(box, { w: barW, h: barH }, area, bands, dotted ? DOTS_GAP : undefined) : null);
+  /** The rotate handle is above the selection too. */
+  let handled = $derived(live && info.selection.rotatable);
+  let auto = $derived(box ? barPlace(box, { w: barW, h: barH }, area, bands, dotted || handled ? DOTS_GAP : undefined) : null);
   let bar: Rect | null = $derived.by(() => {
     if (at) return { ...keepInside(at, { w: barW, h: barH }, area), w: barW, h: barH };
     return auto ? { x: auto.x, y: auto.y, w: barW, h: barH } : null;

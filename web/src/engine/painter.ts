@@ -69,6 +69,8 @@ export interface Painter {
    * lines, heads and texts lie over each other, they look no darker (drawing-style spec,
    * "See-through lines"). With an opacity of 1 it is only drawn. */
   faded(opacity: number, box: Box, draw: (painter: Painter) => void): void;
+  /** What `draw` draws, turned clockwise by `angle` degrees about `about`. */
+  turned(angle: number, about: { x: number; y: number }, draw: (painter: Painter) => void): void;
   /** A sheet of paper with a soft shadow, which does not show through see-through paper. */
   paper(box: Box, color: string): void;
   text(block: TextBlock): void;

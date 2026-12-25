@@ -405,6 +405,20 @@ test("make the fixtures of this version", async ({ page }) => {
     await page.keyboard.press("Enter");
   }
   await page.keyboard.press("v");
+  // From format 20: the image at an angle. Only a version that has the field shows it for a selected image.
+  const picture = (await objects(page)).find((o) => o.type === "image") as { x: number; y: number; w: number; h: number } | undefined;
+  if (picture) {
+    await page.keyboard.press("Escape");
+    await page.mouse.click(picture.x + picture.w / 2, picture.y + picture.h / 2);
+    await frame(page);
+    const angle = inspector.getByRole("spinbutton", { name: "Angle", exact: true });
+    if (await angle.isVisible()) {
+      await angle.fill("30");
+      await page.keyboard.press("Enter");
+    }
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+  }
   await frame(page);
 
   const held = await objects(page);

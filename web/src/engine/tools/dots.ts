@@ -14,7 +14,8 @@ import { drawObject } from "../render";
 import { guidesOfEnd, snapEnd, type Guide, type SnapTargets } from "../snap";
 import { newTextIn, newTextOn, reconnected, reshaped, type Style } from "../style";
 import type { Measure } from "../text";
-import { bounds, outlinePoints, type Box } from "../transform";
+import { bounds, outlinePoints, ownBox, type Box } from "../transform";
+import { angleOf, middleOf, turnedPlace, upright } from "../turn";
 import type { BoardObject, ConnectorObject, FrameObject, NoteObject, ShapeEntry, ShapeObject, TextObject } from "../types";
 import { SELECTION_COLOR } from "./handles";
 import { snapHints, type KeyHint } from "./keyHints";
@@ -79,8 +80,14 @@ export function dotAt(o: Source, p: Point, zoom: number): Dot | null {
 }
 
 /** Where a connector meets the outline of `o` on `side`: the outermost point of the outline on the
- * way from the dot to the middle, so that it is on a cloud's bulge and not in the air beside it. */
-export function connectionPoint(o: Target, side: Side, measure: Measure): Point {
+ * way from the dot to the middle, so that it is on a cloud's bulge and not in the air beside it. The sides
+ * are its own ones, which turn with it. */
+export function connectionPoint(turned: Target, side: Side, measure: Measure): Point {
+  const o = upright(turned);
+  return turnedPlace(sidePoint(o, side, measure), middleOf(ownBox(o, measure)), angleOf(turned));
+}
+
+function sidePoint(o: Target, side: Side, measure: Measure): Point {
   const b = bounds(o, measure);
   const [cx, cy] = [b.x + b.w / 2, b.y + b.h / 2];
   const across = OUT[side].x !== 0;
@@ -103,8 +110,7 @@ export function connectionPoint(o: Target, side: Side, measure: Measure): Point 
 
 function spotPoint(o: Target, spot: Spot, measure: Measure): Point {
   if (spot !== "centre") return connectionPoint(o, spot, measure);
-  const b = bounds(o, measure);
-  return { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+  return middleOf(ownBox(o, measure));
 }
 
 /** What an end at `p` sticks to and where: the connection point or the centre it is close to, else

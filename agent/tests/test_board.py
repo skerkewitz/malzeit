@@ -120,6 +120,19 @@ class PrepareTest(unittest.TestCase):
         self.assertIn("corners is missing", self.refused([], [{"add": {**box("t"), "shape": "polygon"}}]))
         self.assertIn("corners has to be a list of 3 to 100", self.refused([], [{"add": {**triangle, "corners": [[0, 0], [1, 1]]}}]))
 
+    def test_the_angle_of_an_image_and_what_sticks_to_it(self):
+        image = {"id": "i", "type": "image", "x": 0, "y": 0, "w": 200, "h": 100, "picture": "sha256-" + "ab" * 32}
+        line = {"id": "l", "type": "connector", "x1": 200, "y1": 50, "x2": 500, "y2": 50, "start": {"id": "i", "fx": 1, "fy": 0.5}, "color": "#1e1e1e", "width": 2}
+        board, names = changed([image, line, box("b", y=400)], [
+            {"set": "i", "props": {"angle": 90}}, {"set": "l", "props": {"y2": 60}}, {"add": {"type": "connector", "start": "i", "end": "b"}},
+        ])
+        self.assertEqual(find(board, "i"), {**image, "angle": 90})
+        self.assertEqual((find(board, "l")["x1"], find(board, "l")["y1"]), (100, 150))
+        # Its lower side on the board is its right one.
+        self.assertEqual(find(board, names["#2"])["start"], {"id": "i", "fx": 1, "fy": 0.5})
+        self.assertIn("angle has to be a number from 0 to below 360", self.refused([image], [{"set": "i", "props": {"angle": 360}}]))
+        self.assertIn('a shape has no "angle"', self.refused([box("a")], [{"set": "a", "props": {"angle": 90}}]))
+
     def test_every_mistake_is_told_with_its_place(self):
         text = self.refused([], [{"add": box("a", shape="star")}, {"remove": "nobody"}, {"move": "a"}, 5, {"add": box("a")}])
         for at, part in enumerate(["shape has to be one of rect", "no object", "a patch is", "a patch is", "taken"]):

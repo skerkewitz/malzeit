@@ -326,3 +326,10 @@ line from there to the outside crosses an odd number of sides, and a click there
 #### Scenario: A star that crosses itself
 - **WHEN** the user draws a five-pointed star in one line with a fill and exports it as SVG
 - **THEN** its points are filled and its middle is empty, on the board and in the SVG
+
+### Requirement: Rotated images in an export
+A PNG and an SVG SHALL show a rotated image as the board does. The exported area SHALL go around all that shows of it.
+
+#### Scenario: Export a rotated image
+- **WHEN** an image 400 wide and 300 high is turned by 90° and exported as SVG
+- **THEN** the SVG shows it on its side, higher than wide

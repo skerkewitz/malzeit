@@ -1,5 +1,5 @@
 {
-  "version": 19,
+  "version": 20,
   "colours": {
     "line": {"black": "#1e1e1e", "red": "#e03131", "blue": "#1971c2", "green": "#2f9e44", "orange": "#f08c00", "grey": "#868e96"},
     "note": {"yellow": "#ffec99", "orange": "#ffd8a8", "pink": "#fcc2d7", "purple": "#d0bfff", "blue": "#a5d8ff", "green": "#b2f2bb"}
@@ -51,7 +51,7 @@
     },
     "image": {
       "needs": {"x": "number", "y": "number", "w": "above 0", "h": "above 0", "picture": "picture"},
-      "can": {"name": "text image-name", "description": "text description", "fit": "word image-fit", "crop": "crop", "keepRatio": "on"}
+      "can": {"name": "text image-name", "description": "text description", "fit": "word image-fit", "crop": "crop", "keepRatio": "on", "angle": "angle"}
     },
     "stroke": {
       "needs": {"points": "points", "color": "colour line", "width": "above 0"},
