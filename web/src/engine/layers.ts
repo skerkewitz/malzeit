@@ -16,6 +16,7 @@ import type { DiagramLook } from "./painter";
 import { drawPointer, drawWriting, POINTER_GLIDE, progressChanged } from "./presence";
 import { drawObject, type PictureLook } from "./render";
 import type { Selection } from "./selection";
+import { ShadowPictures } from "./shadowPictures";
 import { drawGrid, gridStep, SNAP_REACH, type BandLine, type GridLines, type GridsAt, type SnapTargets } from "./snap";
 import type { Measure } from "./text";
 import { drawSelection } from "./tools/handles";
@@ -47,6 +48,9 @@ export interface LayersContext {
 
 /** How much of an object shows that a press would remove. */
 const FADED = 0.3;
+
+/** How long the zoom has to rest before shadows are made anew for it, in milliseconds. */
+const ZOOM_RESTS = 150;
 
 /** Where the canvas is in the window, in CSS pixels, and how many pixels of the screen one has. */
 export interface CanvasSize {
@@ -111,6 +115,11 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
   let frame = 0;
   /** The look a control shows before it is a change, such as a width while it is dragged, and on what. */
   let shownAs: { look: (o: BoardObject) => BoardObject; ids: Set<string> } | null = null;
+
+  const shadows = new ShadowPictures();
+  /** The zoom of the last frame, and what waits for it to rest. */
+  let lastZoom = 0;
+  let zoomRests: ReturnType<typeof setTimeout> | undefined;
 
   const shownNow = (o: BoardObject): BoardObject => (shownAs?.ids.has(o.id) ? shownAs.look(o) : o);
 
@@ -217,10 +226,11 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
         measure,
       );
       const fading = context.tool().fading?.();
+      shadows.begin(isZooming(view.zoom));
       const drawIt = (shown: BoardObject, withoutText: boolean | Writing = false) => {
         const o = shownNow(shown);
         sceneCtx.globalAlpha = fading?.has(o.id) ? FADED : 1;
-        drawObject(sceneCtx, o, measure, withoutText || inner.has(o.id), context.diagram, context.picture, view.zoom);
+        drawObject(sceneCtx, o, measure, withoutText || inner.has(o.id), context.diagram, context.picture, view.zoom, shadows);
         sceneCtx.globalAlpha = 1;
         if (isFrame(o)) drawFrameGrid(o);
       };
@@ -230,6 +240,7 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
         if (!editing.has(o.id)) drawIt(o);
         else if (o.type !== "text") drawIt(o, context.writing(o.id) ?? true);
       }
+      if (shadows.end()) sceneChanged();
     }
     if (liveDirty) {
       liveDirty = false;
@@ -240,6 +251,19 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
       drawTrails();
       drawPointers();
     }
+  }
+
+  /** Whether the zoom has changed a moment ago; once it rests, the scene is drawn again. */
+  function isZooming(zoom: number): boolean {
+    if (zoom !== lastZoom && lastZoom) {
+      clearTimeout(zoomRests);
+      zoomRests = setTimeout(() => {
+        zoomRests = undefined;
+        sceneChanged();
+      }, ZOOM_RESTS);
+    }
+    lastZoom = zoom;
+    return zoomRests !== undefined;
   }
 
   /** Draws everyone's trails of the laser pointer, as wide at every zoom, and asks for another frame while one can

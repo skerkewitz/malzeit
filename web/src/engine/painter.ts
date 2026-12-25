@@ -3,8 +3,9 @@
 import type { Box } from "./box";
 import type { DiagramState } from "./mermaid";
 import type { Seg } from "./path";
+import type { Caster } from "./shadow";
 import { LINE_HEIGHT, type FontStyle } from "./text";
-import type { ImageObject, MermaidObject, TextFont } from "./types";
+import type { ImageObject, MermaidObject, Shadow, TextFont } from "./types";
 
 /** Where the glyphs of a line start below the top of its line box, as in a textarea. */
 export const HALF_LEADING = (LINE_HEIGHT - 1) / 2;
@@ -76,6 +77,8 @@ export interface Painter {
   turned(angle: number, about: { x: number; y: number }, draw: (painter: Painter) => void): void;
   /** A sheet of paper with a soft shadow, which does not show through see-through paper. */
   paper(box: Box, color: string): void;
+  /** The shadows that `of` throws, all outside its outline or all inside it, the first on top; at least one. */
+  shadows(of: Caster, shadows: readonly Shadow[]): void;
   text(block: TextBlock): void;
   /** Pieces of text, each in its own font, in `color` or its own colour; what sticks out of `within`, if given, is
    * cut off. */

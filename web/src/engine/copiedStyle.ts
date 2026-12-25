@@ -11,11 +11,12 @@ import { lookOf, withLook, type Look } from "./diagramLooks";
 import { definitionOf } from "./objects";
 import { canLackOutline, cornersOf, grown, meaningOf, outlineOf, textSizeOf } from "./shapes";
 import { reconnected, recoloured, refilled, refonted, reoutlined, repapered, reradiused, retextSizedTo, retextWidened, rewidened, rewritten } from "./style";
+import { shadowLookOf, withShadow } from "./shadow";
 import type { Measure } from "./text";
 import { keptInPlace } from "./transform";
-import type { BoardObject, HeadShape, LineEnds, MermaidObject, OutlineStyle, Route, ShapeObject, TextFont } from "./types";
+import type { BoardObject, HeadShape, LineEnds, MermaidObject, OutlineStyle, Route, ShadowLook, ShapeObject, TextFont } from "./types";
 
-/** What a style can hold; the values as the objects keep them, with "no fill", a text in the
+/** What a style can hold; the values as the objects keep them, with "no fill", no shadow, a text in the
  * colour of the outline and the system's font as null. */
 export interface CopiedStyle {
   color?: string;
@@ -29,6 +30,8 @@ export interface CopiedStyle {
   ends?: LineEnds;
   fill?: string | null;
   corners?: readonly number[];
+  /** The shadow of a shape or an image; null for none. */
+  shadow?: ShadowLook | null;
   textSize?: number;
   /** The width of a text that has one. */
   textWidth?: number;
@@ -42,7 +45,7 @@ export interface CopiedStyle {
 }
 export type StyleAttribute = keyof CopiedStyle;
 
-type Value<K extends StyleAttribute> = NonNullable<CopiedStyle[K]> | (K extends "fill" | "textColor" | "font" ? null : never);
+type Value<K extends StyleAttribute> = NonNullable<CopiedStyle[K]> | (K extends "fill" | "shadow" | "textColor" | "font" ? null : never);
 interface Attribute<K extends StyleAttribute> {
   /** The value `o` has, or undefined when it has no such attribute. */
   of(o: BoardObject): Value<K> | undefined;
@@ -92,6 +95,12 @@ const ATTRIBUTES: { [K in StyleAttribute]-?: Attribute<K> } = {
     // meaning away (shape-meanings spec).
     keeps: (o) => o.type === "shape" && meaningOf(o) !== null,
   },
+  shadow: {
+    of: shadowLookOf,
+    on: withShadow,
+    // An image without one has no style of its own to copy.
+    shows: (o) => o.type !== "image" || o.shadow !== undefined,
+  },
   textSize: {
     of: (o) => (o.type === "text" ? o.size : o.type === "shape" ? textSizeOf(o) : o.type === "connector" ? connectorTextSize(o) : undefined),
     on: retextSizedTo,
@@ -106,15 +115,16 @@ const NAMES = Object.keys(ATTRIBUTES) as StyleAttribute[];
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const valueOf = (o: BoardObject, name: StyleAttribute) => ATTRIBUTES[name].of(o);
+const shownValue = (o: BoardObject, name: StyleAttribute) => (ATTRIBUTES[name].shows?.(o) === false ? undefined : valueOf(o, name));
 
-/** Whether `o` has a style to copy or change: images and frames have none. */
-export const hasStyle = (o: BoardObject): boolean => NAMES.some((name) => valueOf(o, name) !== undefined);
+/** Whether `o` has a style to copy: frames have none, and images only when they have a shadow. */
+export const hasStyle = (o: BoardObject): boolean => NAMES.some((name) => shownValue(o, name) !== undefined);
 
 /** The style of `objects`: each attribute that all of them that have it share; null for none. */
 export function styleOf(objects: readonly BoardObject[]): CopiedStyle | null {
   const out: Record<string, unknown> = {};
   for (const name of NAMES) {
-    const values = objects.map((o) => (ATTRIBUTES[name].shows?.(o) === false ? undefined : valueOf(o, name))).filter((v) => v !== undefined);
+    const values = objects.map((o) => shownValue(o, name)).filter((v) => v !== undefined);
     if (values.length && values.every((v) => same(v, values[0]))) out[name] = values[0];
   }
   return Object.keys(out).length ? (out as CopiedStyle) : null;

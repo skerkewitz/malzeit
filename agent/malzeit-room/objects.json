@@ -18,14 +18,15 @@
     "text-align": ["center", "left"],
     "image-fit": ["fit", "crop"],
     "grid-align": ["stretch", "start", "center", "end"],
+    "shadow": ["raised", "sunken"],
     "look": ["board", "mermaid", "plain"]
   },
-  "limits": {"source": 50000, "frame-name": 200, "image-name": 200, "description": 5000, "groups": 100, "via": 200, "legs": 200, "grids": 20, "bands": 100, "length": 10000, "radius": 9999, "polygon": 100, "step": 10000},
+  "limits": {"source": 50000, "frame-name": 200, "image-name": 200, "description": 5000, "groups": 100, "via": 200, "legs": 200, "grids": 20, "bands": 100, "length": 10000, "radius": 9999, "polygon": 100, "shadow-offset": 200, "shadow-blur": 100, "step": 10000},
   "every": {"locked": "switch", "order": "order", "frame": "id", "groups": "groups"},
   "types": {
     "shape": {
       "needs": {"shape": "word shape", "x": "number", "y": "number", "w": "from 0", "h": "from 0", "color": "colour line", "width": "above 0"},
-      "can": {"text": "text", "textColor": "colour line", "textSize": "above 0", "textAlign": "word text-align", "fit": "word text-fit", "font": "word font", "markdown": "switch", "cutCode": "switch", "fill": "colour fill", "outline": "word outline", "radius": "corners", "corners": "polygon", "arcStart": "clock", "arcEnd": "clock", "hole": "hole", "ends": "word ends", "meaning": "word meaning", "keepRatio": "on", "angle": "angle"},
+      "can": {"text": "text", "textColor": "colour line", "textSize": "above 0", "textAlign": "word text-align", "fit": "word text-fit", "font": "word font", "markdown": "switch", "cutCode": "switch", "fill": "colour fill", "outline": "word outline", "shadow": "shadow", "radius": "corners", "corners": "polygon", "arcStart": "clock", "arcEnd": "clock", "hole": "hole", "ends": "word ends", "meaning": "word meaning", "keepRatio": "on", "angle": "angle"},
       "defaults": {"color": "black", "width": 2, "font": "sans"}
     },
     "connector": {
@@ -54,7 +55,7 @@
     },
     "image": {
       "needs": {"x": "number", "y": "number", "w": "above 0", "h": "above 0", "picture": "picture"},
-      "can": {"name": "text image-name", "description": "text description", "fit": "word image-fit", "crop": "crop", "keepRatio": "on", "angle": "angle"}
+      "can": {"name": "text image-name", "description": "text description", "fit": "word image-fit", "crop": "crop", "shadow": "shadow", "keepRatio": "on", "angle": "angle"}
     },
     "stroke": {
       "needs": {"points": "points", "color": "colour line", "width": "above 0"},

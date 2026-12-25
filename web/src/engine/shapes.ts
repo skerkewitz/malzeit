@@ -4,6 +4,7 @@
 // (ADR-6HVT8MTV).
 import { holeOf, isArcLine, isOpenArc, startOf, sweepOf, toRadians } from "./arc";
 import { boxOf, type Box } from "./box";
+import { opacityOf } from "./color";
 import { fontsReady } from "./fontsReady";
 import { kindName, type KindName } from "./kindNames";
 import { layoutCache } from "./layoutCache";
@@ -258,6 +259,11 @@ export function alignOf(o: ShapeObject): TextAlign {
 /** Whether a shape is hit and erased anywhere inside it, as a note is. */
 export function isFilled(o: ShapeObject): boolean {
   return o.fill !== undefined;
+}
+
+/** Whether a filled shape lets something through what it is filled with. */
+export function isSeeThrough(o: ShapeObject): boolean {
+  return o.fill !== undefined && opacityOf(o.fill) < 1;
 }
 
 /** Whether a shape can do without an outline: something else of it is seen. An arc without a fill is nothing but

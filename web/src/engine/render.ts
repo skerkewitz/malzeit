@@ -7,8 +7,10 @@ import { definitionOf } from "./objects";
 import { pictureBox } from "./objects/image";
 import { DIAGRAM_ERROR, DIAGRAM_ERROR_TEXT, glyphTop, HALF_LEADING, PLACEHOLDER, SHADOW, type DiagramLook, type Paint, type Painter, type TextBlock, type TextRun } from "./painter";
 import { tracePath, type Seg } from "./path";
+import type { Caster } from "./shadow";
+import { drawShadows, type ShadowPictures } from "./shadowPictures";
 import { fontFor, type Measure } from "./text";
-import type { BoardObject, ImageObject, MermaidObject } from "./types";
+import type { BoardObject, ImageObject, MermaidObject, Shadow } from "./types";
 
 /** What an image shows: its decoded picture, or null while there is none (images spec, "Images
  * in a room": a grey box marks its place). */
@@ -44,7 +46,8 @@ function sheetOf(w: number, h: number): CanvasRenderingContext2D {
 }
 
 /** Draws `o`. `withoutText` leaves out the text that is being written in the field; `look` says what each diagram shows and `picture` what each image shows, a grey box
- * without them. At `zoom`, a frame's title and line are as large on screen as at 100%. */
+ * without them. At `zoom`, a frame's title and line are as large on screen as at 100%. `shadowPictures` keeps the shadows for
+ * the next frame. */
 export function drawObject(
   ctx: CanvasRenderingContext2D,
   o: BoardObject,
@@ -53,8 +56,9 @@ export function drawObject(
   look?: DiagramLook,
   picture?: PictureLook,
   zoom = 1,
+  shadowPictures?: ShadowPictures,
 ): void {
-  definitionOf(o).draw(new CanvasPainter(ctx, 1 / zoom, look, picture), o, measure, withoutText);
+  definitionOf(o).draw(new CanvasPainter(ctx, 1 / zoom, look, picture, shadowPictures), o, measure, withoutText);
 }
 
 /** Draws on a canvas; the overview map draws with one of its own that is made from it (overview.ts). */
@@ -64,6 +68,7 @@ export class CanvasPainter implements Painter {
     readonly pixel: number,
     private readonly look?: DiagramLook,
     private readonly picture?: PictureLook,
+    private readonly shadowPictures?: ShadowPictures,
   ) {}
 
   path(segs: readonly Seg[], { fill, line, evenOdd }: Paint): void {
@@ -109,7 +114,7 @@ export class CanvasPainter implements Painter {
     if (w <= 0 || h <= 0) return;
     const sheet = sheetOf(w, h);
     sheet.setTransform(a, b, c, d, e - left, f - top);
-    draw(new CanvasPainter(sheet, this.pixel, this.look, this.picture));
+    draw(new CanvasPainter(sheet, this.pixel, this.look, this.picture, this.shadowPictures));
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha *= opacity;
@@ -157,6 +162,11 @@ export class CanvasPainter implements Painter {
     if (!through) return;
     ctx.fillStyle = color;
     ctx.fillRect(x, y, w, h);
+  }
+
+  shadows(of: Caster, shadows: readonly Shadow[]): void {
+    if (this.shadowPictures) this.shadowPictures.draw(this.ctx, of, shadows);
+    else drawShadows(this.ctx, of, shadows);
   }
 
   text(block: TextBlock): void {

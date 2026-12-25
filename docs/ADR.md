@@ -143,3 +143,4 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6J41HDEM | [A text at an angle is written upright, and what grows at an angle keeps its own upper left corner](adr/6J41HDEM-a-text-at-an-angle-is-written-upright-and-what.md) | Accepted; amends ADR-6J3VPXSA | 2026-12-25 |
 | ADR-6J41JTXY | [The laser pointer's trail is presence, and never on the board](adr/6J41JTXY-the-laser-pointer-s-trail-is-presence-and-never-on.md) | Accepted | 2026-12-25 |
 | ADR-6J43QH7Q | [The search goes through every text on the board with each letter, without an index](adr/6J43QH7Q-the-search-goes-through-every-text-on-the-board.md) | Accepted | 2026-12-25 |
+| ADR-6J4ZC45P | [A shadow is one of two looks or one of your own, and is drawn from a finished picture per object](adr/6J4ZC45P-a-shadow-is-one-of-two-looks-or-one-of-your-own.md) | Accepted | 2026-12-25 |

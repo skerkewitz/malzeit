@@ -80,6 +80,12 @@ class HelpersTest(unittest.TestCase):
         self.assertEqual(with_colours({"x": 1, "text": "red"}, "shape"), {"x": 1, "text": "red"})
         self.assertEqual(with_colours({"color": "red"}, None), {"color": "red"})
 
+    def test_the_colour_of_a_shadow_is_a_strong_one(self):
+        own = {"x": 0, "y": 4, "blur": 6, "color": "blue"}
+        self.assertEqual(with_colours({"shadow": own}, "shape"), {"shadow": {**own, "color": COLOURS["line"]["blue"]}})
+        self.assertEqual(own["color"], "blue")
+        self.assertEqual(with_colours({"shadow": "raised"}, "image"), {"shadow": "raised"})
+
     def test_a_highlighter_has_its_own_colours_and_width(self):
         marks = COLOURS["highlight"]
         self.assertEqual(with_colours({"color": "yellow"}, "stroke", True), {"color": marks["yellow"]})

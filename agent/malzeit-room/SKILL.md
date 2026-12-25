@@ -170,13 +170,13 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
 
 | Type | Needs | Can have |
 |---|---|---|
-| `shape` | `shape`, `x y w h` | `text`, `textColor`, `textSize` (24), `font`, `textAlign` (`left`), `fit` (`shrink`, `grow`, `overflow`), `markdown`, `cutCode`, `fill`, `outline` (`dashed`, `dotted`, `none`), `radius` (only `rect`), `corners` (only `polygon`), `arcStart`, `arcEnd`, `hole` and `ends` (`flat`) (only `arc`), `angle`, `color`, `width` |
+| `shape` | `shape`, `x y w h` | `text`, `textColor`, `textSize` (24), `font`, `textAlign` (`left`), `fit` (`shrink`, `grow`, `overflow`), `markdown`, `cutCode`, `fill`, `outline` (`dashed`, `dotted`, `none`), `radius` (only `rect`), `corners` (only `polygon`), `arcStart`, `arcEnd`, `hole` and `ends` (`flat`) (only `arc`), `shadow` (`raised`, `sunken`, or an object), `angle`, `color`, `width` |
 | `connector` | `start` and `end`, or `x1 y1 x2 y2` | `startHead`, `endHead`, `route` (`elbow`, `curve`), `dash` (`dashed`, `dotted`), `ends` (`flat`), `text`, `startText`, `endText`, `textSize` (16), `font`, `markdown`, `cutCode`, `color`, `width` |
 | `text` | `x y`, `text` | `w`, `size` (24), `font`, `markdown`, `cutCode`, `angle`, `color` |
 | `note` | `x y`, `text` | `w h` (200), `font`, `markdown`, `cutCode`, `color` |
 | `mermaid` | `x y w h`, `source` | `look` (`board`, `mermaid`, `plain`) |
 | `frame` | `x y w h`, `name` | `grids`, `layer` |
-| `image` | only copies of images on the board | `angle` |
+| `image` | only copies of images on the board | `shadow` (`raised`, `sunken`, or an object), `angle` |
 | `stroke` | `points` (`[x0, y0, x1, y1, ...]`) | `highlight`, `color`, `width` |
 
 - Shapes: `rect`, `ellipse`, `diamond`, `cylinder`, `cloud`, `person`, `document`, and for flowcharts `hexagon`,
@@ -193,6 +193,10 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
 - `"ends": "flat"` cuts off the ends of an `arc` without a fill, and of a connector where it has no head, instead of rounding them.
 - `"outline": "none"` suits a coloured area behind other things, a header cell or a bar. It counts only with a `fill` or a
   `text`, on an `arc` only with a `fill`: without them the shape is drawn with a solid line. `color` stays the colour of the text.
+- `"shadow": "raised"` makes a shape or an image look as if it lay above the board, as a button does, and `"sunken"` as if it lay
+  below, as a display or a text field does. One of your own is `{"x": 0, "y": 6, "blur": 7, "color": "#0000003d"}`: how far it lies to
+  the right and down (-200 to 200), its blur (0 to 100) and its colour, best with an opacity; with `"inside": true` it lies on the
+  shape. A shape shows it only with a `fill`. The light comes from above, however the shape is turned.
 - `angle` turns a shape, a text or an image clockwise about its middle, in degrees from 0 to below 360; `x`, `y`, `w` and
   `h` stay its box before the turn. A label at 270 runs upwards, as for the rows of a table or for swimlanes. When you change
   the words or the size of a text at an angle, it keeps the corner where it begins, unless you give it a new place. `arcStart` and `arcEnd` count before the turn, from the arc's own top.

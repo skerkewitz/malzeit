@@ -418,6 +418,17 @@ test("make the fixtures of this version", async ({ page }) => {
     await press(page, "Flat ends");
     await drag(page, [[640, 560], [680, 600]]);
   }
+  // And a raised rectangle and one with a shadow of its own, both without an outline.
+  await page.keyboard.press("r");
+  await page.getByRole("button", { name: "Rectangle", exact: true }).first().click();
+  await press(page, "Light blue");
+  if (await press(page, "Raised shadow")) {
+    await drag(page, [[320, 640], [360, 680]]);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("r");
+    await press(page, "Custom shadow");
+    await drag(page, [[400, 640], [440, 680]]);
+  }
   await page.keyboard.press("v");
   // From format 20: the image at an angle, and later the polygon and the text that wraps. Only a version that has the
   // field for one of them shows it when that is selected.

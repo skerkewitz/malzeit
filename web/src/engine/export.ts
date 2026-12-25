@@ -12,9 +12,10 @@ import { DIAGRAM_ERROR, DIAGRAM_ERROR_TEXT, glyphTop, HALF_LEADING, PLACEHOLDER,
 import { svgPath, type Seg } from "./path";
 import { dataUrl, type Picture } from "./picture";
 import { drawObject, type PictureLook } from "./render";
+import { shadowFilter, type Caster } from "./shadow";
 import { embeddedFonts, UsedCharacters } from "./fonts";
 import { familyOf, FONT_FAMILY, type FontStyle, type Measure } from "./text";
-import type { BoardObject, ImageObject, MermaidObject } from "./types";
+import type { BoardObject, ImageObject, MermaidObject, Shadow } from "./types";
 
 /** The room around what is drawn of the objects, in board units. */
 export const EXPORT_MARGIN = 24;
@@ -142,6 +143,9 @@ class SvgPainter implements Painter {
   /** The ids of the clip paths so far. */
   private readonly clips = new Set<string>();
   private throughs = 0;
+  private shadowed = 0;
+  /** The angle of what is being drawn. */
+  private angle = 0;
 
   constructor(
     private readonly ascent: Ascent,
@@ -182,7 +186,9 @@ class SvgPainter implements Painter {
 
   turned(angle: number, { x, y }: { x: number; y: number }, draw: (painter: Painter) => void): void {
     this.body.push(`<g transform="rotate(${n(angle)} ${n(x)} ${n(y)})">`);
+    this.angle = angle;
     draw(this);
+    this.angle = 0;
     this.body.push("</g>");
   }
 
@@ -205,6 +211,12 @@ class SvgPainter implements Painter {
       );
     }
     this.body.push(`<rect ${boxAttributes(box)} fill="${opaque(color)}" filter="url(#note-shadow-around)"/>`, `<rect ${boxAttributes(box)} ${colored("fill", color)}/>`);
+  }
+
+  shadows(of: Caster, shadows: readonly Shadow[]): void {
+    const id = `shadow-${++this.shadowed}`;
+    this.defs.push(shadowFilter(id, of, shadows, this.angle, n));
+    this.body.push(`<path d="${svgPath(of.segs, n)}"${of.evenOdd ? ' fill-rule="evenodd"' : ""} filter="url(#${id})"/>`);
   }
 
   text(block: TextBlock): void {

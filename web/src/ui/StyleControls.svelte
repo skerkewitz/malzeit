@@ -9,7 +9,7 @@
   // shares the bar layout, shows them side by side (quick-bar spec, "The line colour in the
   // quick bar").
   import type { Snippet } from "svelte";
-  import { HIGHLIGHT_COLORS, MAX_HOLE, MAX_RADIUS, type ShapeEntry, type StyleChanges } from "../engine";
+  import { HIGHLIGHT_COLORS, MAX_HOLE, MAX_RADIUS, MAX_SHADOW_BLUR, MAX_SHADOW_OFFSET, type ShapeEntry, type ShadowKind, type StyleChanges } from "../engine";
   import Button from "./Button.svelte";
   import type { Choice, ChoiceGroup } from "./choice";
   import ChoiceMenu from "./ChoiceMenu.svelte";
@@ -22,13 +22,13 @@
   import NumberField from "./NumberField.svelte";
   import type { StyleChoice } from "./styleChoice";
   import StyleGroups from "./StyleGroups.svelte";
-  import type { GroupId, StyleRow } from "./inspectorGroups.svelte";
+  import { setCollapsed, type GroupId, type StyleRow } from "./inspectorGroups.svelte";
   import TextSizeControl from "./TextSizeControl.svelte";
   import TextSizeMenu from "./TextSizeMenu.svelte";
   import TextWidthControl from "./TextWidthControl.svelte";
   import { tooltip } from "./tooltip.svelte";
   import { numberField } from "./typedField";
-  import { ALIGNS, AS_OUTLINE, colorName, CORNERS, DASHES, ENDS, fills, FITS, FONTS, headIcon, highlightColors, KIND_GROUPS, kindIcon, KINDS, LINE_END_CHOICES, lineColors, nameOf, NO_FILL, noteFills, OUTLINES, ROUTE_CHOICES, routeIcon, shownSize, STARTS, SYSTEM_FONT, swatchLook, swatchOf, textColors } from "./styleLists";
+  import { ALIGNS, AS_OUTLINE, colorName, CORNERS, DASHES, ENDS, fills, FITS, FONTS, headIcon, highlightColors, KIND_GROUPS, kindIcon, KINDS, LINE_END_CHOICES, lineColors, nameOf, NO_FILL, noteFills, OUTLINES, ROUTE_CHOICES, routeIcon, SHADOW_CHOICES, SHADOW_SIDES, shadowColors, shownSize, STARTS, SYSTEM_FONT, swatchLook, swatchOf, textColors } from "./styleLists";
   import WidthControl from "./WidthControl.svelte";
   import WidthMenu from "./WidthMenu.svelte";
 
@@ -66,6 +66,7 @@
   const colorChange = (color: string): StyleChanges => (onNotes ? { noteColor: color } : { color });
   const fillChange = (fill: string): StyleChanges => ({ fill: fill === NO_FILL.value ? null : fill });
   const textChange = (color: string): StyleChanges => ({ textColor: color === AS_OUTLINE.value ? null : color });
+  const shadowChange = (color: string): StyleChanges => ({ shadow: { color } });
   const preview = (change: (value: string) => StyleChanges) => (value: string | null) => onpreview(value === null ? null : change(value));
   const previewWidth = (width: number | null) => onpreview(width === null ? null : { width });
 
@@ -142,6 +143,16 @@
       { group: strokes, label: "End", control: ends, ...apart(endBrief), says: `end ${nameOf(ENDS, c.endHead)}` },
       ...when(c.endExact, (e): StyleRow[] => [{ group: strokes, label: "", control: endPlaces, ...(e.on && { says: "end at its place" }) }]),
     ]),
+    ...when(choice.shadow, (s): StyleRow[] => [
+      { group: "shadow", label: "Look", control: shadowKinds, brief: shadowBrief, says: nameOf(SHADOW_CHOICES, s.kind) },
+      ...when(s.custom, (c): StyleRow[] => [
+        { group: "shadow", label: "Offset", control: shadowOffset, says: `${c.x ?? "mixed"} right, ${c.y ?? "mixed"} down` },
+        { group: "shadow", label: "Blur", control: shadowBlur, says: `blur ${c.blur ?? "mixed"}` },
+        { group: "shadow", label: "Colour", control: shadowColor, says: colorName(c.color) },
+        { group: "shadow", label: "Side", control: shadowSide, says: nameOf(SHADOW_SIDES, c.side).toLowerCase() },
+      ]),
+      ...when(s.unseen, (): StyleRow[] => [{ group: "shadow", label: "", control: shadowUnseen }]),
+    ]),
     ...when(shape?.textColor, (t): StyleRow[] => [{ group: "text", label: "Colour", control: textColorsOfShapes, brief: textColorBrief, says: colorName(t.value) }]),
     ...when(choice.kind === "line" && choice.texts && !ofTexts, (): StyleRow[] => [{ group: "text", label: shape?.textColor ? "" : "Colour", control: follows, brief: followsBrief, says: followingToo }]),
     ...when(shape ?? choice.texts, (): StyleRow[] => [{ group: "text", label: "Size", control: textSizes, brief: sizeBrief, says: `size ${shownSize(size) || "mixed"}` }]),
@@ -154,6 +165,12 @@
     ...when(choice.markdown, (): StyleRow[] => [{ group: "text", label: "Format", control: formats, ...(onNotes && { brief: formatBrief }), says: nameOf(TEXT_MARKDOWN, format) }]),
     ...when(choice.wrapCode, (): StyleRow[] => [{ group: "text", label: "Code", control: codeLines, says: `code ${nameOf(CODE_LINES, code).toLowerCase()}` }]),
   ]);
+
+  /** Its settings show at once, also when the group was collapsed while it was a single row. */
+  function pickShadow(kind: ShadowKind): void {
+    if (kind === "custom") setCollapsed(false, { keeps: ["shadow"] });
+    onchange({ shadow: kind });
+  }
 
   const degrees = (angle: number | null) => (angle === null ? "mixed" : `${angle}°`);
   const inPercent = (share: number | null) => (share === null ? null : Math.round(share * 1e4) / 100);
@@ -215,6 +232,23 @@
 {#snippet plain()}{@render kinds(KIND_GROUPS[2])}{/snippet}
 {#snippet further()}{@render kinds(KIND_GROUPS[3])}{/snippet}
 {#snippet kindBrief()}<Icon name={kindIcon(shape!.kind)} size={15} />{/snippet}
+
+{#snippet shadowKinds()}<ChoiceRow label="Shadow" items={SHADOW_CHOICES} selected={choice.shadow!.kind} onpick={pickShadow} />{/snippet}
+{#snippet shadowBrief()}{const icon = $derived(SHADOW_CHOICES.find((c) => c.value === choice.shadow!.kind)?.icon)}{#if icon}<Icon name={icon} size={15} />{/if}{/snippet}
+{#snippet shadowOffset()}
+  <div class="pair">
+    <NumberField label="Shadow to the right" detail="How far it lies to the right, or with a minus to the left" value={choice.shadow!.custom!.x} min={-MAX_SHADOW_OFFSET} max={MAX_SHADOW_OFFSET} ontake={(x) => onchange({ shadow: { x } })} />
+    <NumberField label="Shadow down" detail="How far it lies down, or with a minus up" value={choice.shadow!.custom!.y} min={-MAX_SHADOW_OFFSET} max={MAX_SHADOW_OFFSET} ontake={(y) => onchange({ shadow: { y } })} />
+  </div>
+{/snippet}
+{#snippet shadowBlur()}
+  <NumberField label="Shadow blur" detail="0 for a sharp edge" value={choice.shadow!.custom!.blur} max={MAX_SHADOW_BLUR} ontake={(blur) => onchange({ shadow: { blur } })} />
+{/snippet}
+{#snippet shadowColor()}
+  <ColorChoice label="Shadow colour" more="More shadow colours" items={shadowColors()} value={choice.shadow!.custom!.color} onpick={(color) => onchange(shadowChange(color))} onpreview={preview(shadowChange)} />
+{/snippet}
+{#snippet shadowSide()}<ChoiceRow label="Side of the shadow" items={SHADOW_SIDES} selected={choice.shadow!.custom!.side} onpick={(side) => onchange({ shadow: { inside: side === "inside" } })} />{/snippet}
+{#snippet shadowUnseen()}<span class="follows">Shows once the shape has a fill</span>{/snippet}
 
 {#snippet arcAngles()}
   <div class="angles">
@@ -371,6 +405,12 @@
     display: flex;
     align-items: center;
     gap: 4px;
+    min-width: 0;
+  }
+
+  .pair {
+    display: flex;
+    gap: 6px;
     min-width: 0;
   }
 

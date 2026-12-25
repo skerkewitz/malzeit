@@ -69,7 +69,7 @@ import type { PlacedText } from "./richText";
 import type { ConnectChoice } from "./tools/dots";
 import { givingUp, shownHints, type KeyHint, type ShownHint } from "./tools/keyHints";
 import { heldBy, NONE_HELD, type Held, type Point, type Recognition, type TextTarget, type Tool, type ToolContext, type ToolName } from "./tools/tool";
-import type { BoardEntry, BoardObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, LineEnds, OutlineStyle, PaletteEntry, ShapeEntry, TextFont, TextPlace, View } from "./types";
+import type { BoardEntry, BoardObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, LineEnds, OutlineStyle, PaletteEntry, ShadowLook, ShapeEntry, ShapeObject, TextFont, TextPlace, View } from "./types";
 
 /** What the tools make that keep some of their style apart: those of objects with text, and the highlighter. */
 const MAKES: Partial<Record<ToolName, StyledKind>> = { highlighter: "highlight", text: "text", note: "note", shape: "shape", line: "connector", arrow: "connector" };
@@ -101,6 +101,8 @@ export interface EngineState {
   /** The fill of new shapes, null for none; their outline style; the kind the shape tool draws. */
   fill: string | null;
   outline: OutlineStyle;
+  /** The shadow of new shapes, null for none. */
+  shadow: ShadowLook | null;
   /** The ends of new arcs and connectors. */
   ends: LineEnds;
   shapeKind: ShapeEntry;
@@ -902,7 +904,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   function state(): EngineState {
-    const { color, width, highlightColor, highlightWidth, noteColor, noteMarkdown, textMarkdown, fill, outline, ends, shapeKind, connector, connectorKind, textSize, shapeTextSize, connectorTextSize, font } = style;
+    const { color, width, highlightColor, highlightWidth, noteColor, noteMarkdown, textMarkdown, fill, outline, shadow, ends, shapeKind, connector, connectorKind, textSize, shapeTextSize, connectorTextSize, font } = style;
     return {
       font,
       textSize,
@@ -920,6 +922,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       textMarkdown,
       fill,
       outline,
+      shadow,
       ends,
       shapeKind,
       snapToObjects,
@@ -1143,7 +1146,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     // What the pick is for: the objects that take it, or without any what the tool makes.
     const of = new Set<StyledKind>(wanted.size ? board.objects.filter((o) => free.has(o.id)).map(styledKind) : made ? [made] : []);
     run(restyle(board.objects, wanted, changes, measure));
-    const next = styleAfter(style, changes, of);
+    const next = styleAfter(style, changes, of, board.objects.find((o): o is ShapeObject => o.type === "shape" && free.has(o.id)));
     // The colour, the Markdown switch and the font reach the open note also when new notes have them
     // already: the note may be another one.
     if (next === style && !(of.has("note") && (changes.noteColor !== undefined || changes.markdown !== undefined || changes.font !== undefined))) return;

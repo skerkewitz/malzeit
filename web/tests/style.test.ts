@@ -21,7 +21,7 @@ describe("style", () => {
   });
 
   it("starts with black, medium and a yellow note that reads Markdown", () => {
-    expect(DEFAULT_STYLE).toEqual({ textSize: 24, shapeTextSize: 24, connectorTextSize: 16, font: "sans", color: "#1e1e1e", width: 3, highlightColor: "#ffeb3b", highlightWidth: 24, noteColor: "#ffec99", noteMarkdown: true, textMarkdown: true, fill: null, outline: "solid", ends: "round", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" });
+    expect(DEFAULT_STYLE).toEqual({ textSize: 24, shapeTextSize: 24, connectorTextSize: 16, font: "sans", color: "#1e1e1e", width: 3, highlightColor: "#ffeb3b", highlightWidth: 24, noteColor: "#ffec99", noteMarkdown: true, textMarkdown: true, fill: null, outline: "solid", shadow: null, ends: "round", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" });
   });
 
 });

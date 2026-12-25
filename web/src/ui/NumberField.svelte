@@ -7,6 +7,7 @@
     label,
     detail,
     value,
+    min = 0,
     max,
     ontake,
   }: {
@@ -15,7 +16,8 @@
     detail: string;
     /** null when the objects differ. */
     value: number | null;
-    /** The largest value the arrow keys reach, from 0. */
+    /** The smallest and the largest value the arrow keys reach. */
+    min?: number;
     max: number;
     ontake: (value: number) => void;
   } = $props();
@@ -29,7 +31,7 @@
   inputmode="decimal"
   step="any"
   aria-label={label}
-  min="0"
+  {min}
   {max}
   value={shown}
   placeholder={value === null ? "Mixed" : ""}

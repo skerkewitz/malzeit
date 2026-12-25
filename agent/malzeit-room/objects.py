@@ -169,6 +169,15 @@ def _is_colour(v: Any) -> bool:
     return isinstance(v, str) and COLOUR.fullmatch(v) is not None
 
 
+def _is_shadow(v: Any) -> bool:
+    if isinstance(v, str):
+        return v in WORDS["shadow"]
+    if not has_numbers(v, "x y blur") or not set(v) <= {"x", "y", "blur", "color", "inside"} or v.get("inside", True) is not True:
+        return False
+    most = LIMITS["shadow-offset"]
+    return _is_colour(v.get("color")) and all(between(v[k], -most, most) for k in "xy") and between(v["blur"], 0, LIMITS["shadow-blur"])
+
+
 def _is_grid(v: Any) -> bool:
     if not isinstance(v, dict) or not between(v.get("opacity"), 0, 1):
         return False
@@ -209,6 +218,11 @@ KINDS: dict[str, tuple[Check, str]] = {
     "legs": (_are_legs, "a list of at most %d {axis, t, d} whose axes x and y take turns" % LIMITS["legs"]),
     "corners": (_are_corners, "a number from 0 to %d, or four of them" % LIMITS["radius"]),
     "polygon": (_is_polygon, "a list of 3 to %d corners [x, y], as shares of the box from 0 to 1" % LIMITS["polygon"]),
+    "shadow": (
+        _is_shadow,
+        '"raised", "sunken" or {"x", "y", "blur", "color"}, x and y from -%d to %d, blur from 0 to %d, color one of %s, #rrggbb or #rrggbbaa,'
+        ' and with "inside": true on the shape instead of around it' % (LIMITS["shadow-offset"], LIMITS["shadow-offset"], LIMITS["shadow-blur"], ", ".join(NAMED["line"])),
+    ),
     "points": (_are_points, "a flat list x0, y0, x1, y1, ..."),
     "groups": (_are_groups, "a list of different names, the innermost group first"),
     "order": (_is_order, "an order key; leave it out to lie on top"),
@@ -279,6 +293,8 @@ def with_colours(props: dict[str, Any], kind: Any, highlight: bool = False) -> d
         family, _, which = known.get(key, "").partition(" ")
         if family == "colour" and isinstance(value, str):
             out[key] = NAMED["highlight" if highlight and kind == "stroke" else which].get(value, value)
+        elif family == "shadow" and isinstance(value, dict) and isinstance(value.get("color"), str):
+            out[key] = {**value, "color": NAMED["line"].get(value["color"], value["color"])}
         elif family == "grids" and isinstance(value, list):
             out[key] = [{**g, "color": NAMED["line"].get(g["color"], g["color"])} if isinstance(g, dict) and isinstance(g.get("color"), str) else g for g in value]
     return out

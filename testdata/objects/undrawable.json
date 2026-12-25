@@ -81,5 +81,13 @@
   {"name": "An arc that is all hole", "object": {"id": "o", "type": "shape", "shape": "arc", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "fill": "#a5d8ff", "hole": 1}},
   {"name": "An arc with a hole below nothing", "object": {"id": "o", "type": "shape", "shape": "arc", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "fill": "#a5d8ff", "hole": -0.1}},
   {"name": "A line with square ends", "object": {"id": "o", "type": "connector", "x1": 0, "y1": 0, "x2": 200, "y2": 100, "color": "#1971c2", "width": 3, "ends": "square"}},
-  {"name": "An arc with square ends", "object": {"id": "o", "type": "shape", "shape": "arc", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "ends": "square"}}
+  {"name": "An arc with square ends", "object": {"id": "o", "type": "shape", "shape": "arc", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "ends": "square"}},
+  {"name": "A shadow of an unknown look", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "fill": "#a5d8ff", "shadow": "floating"}},
+  {"name": "An image with a shadow of an unknown look", "object": {"id": "o", "type": "image", "x": 0, "y": 0, "w": 48, "h": 32, "picture": "sha256-abababababababababababababababababababababababababababababababab", "shadow": "floating"}},
+  {"name": "A shadow without a colour", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "fill": "#a5d8ff", "shadow": {"x": 0, "y": 2, "blur": 4}}},
+  {"name": "A shadow with a colour by its name", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "fill": "#a5d8ff", "shadow": {"x": 0, "y": 2, "blur": 4, "color": "black"}}},
+  {"name": "A shadow too far away", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "fill": "#a5d8ff", "shadow": {"x": 0, "y": -200.5, "blur": 4, "color": "#000000"}}},
+  {"name": "A shadow with less than no blur", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "fill": "#a5d8ff", "shadow": {"x": 0, "y": 2, "blur": -1, "color": "#000000"}}},
+  {"name": "A shadow with too much blur", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "fill": "#a5d8ff", "shadow": {"x": 0, "y": 2, "blur": 100.5, "color": "#000000"}}},
+  {"name": "A shadow neither inside nor outside", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "fill": "#a5d8ff", "shadow": {"x": 0, "y": 2, "blur": 4, "color": "#000000", "inside": "no"}}}
 ]

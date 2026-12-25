@@ -7,9 +7,10 @@ import { definitionOf } from "./objects";
 import { LINE_HEIGHT, type Measure } from "./text";
 import { SHADOW, type Paint, type Painter, type TextBlock, type TextRun } from "./painter";
 import { sample, type Seg } from "./path";
+import { shadowBoxes, type Caster } from "./shadow";
 import { bounds } from "./transform";
 import { turnedPoints } from "./turn";
-import type { BoardObject, ImageObject, MermaidObject } from "./types";
+import type { BoardObject, ImageObject, MermaidObject, Shadow } from "./types";
 
 /** The part of `box` inside `within`, or null for none. */
 function cutTo(box: Box, within: Box): Box | null {
@@ -79,6 +80,16 @@ class MeasuringPainter implements Painter {
     this.add(box);
     const shadow = around(box, SHADOW.reach);
     this.add({ ...shadow, y: shadow.y + SHADOW.down });
+  }
+
+  /** The shape is turned, but the light is not. */
+  shadows({ segs }: Caster, shadows: readonly Shadow[]): void {
+    const { turn } = this;
+    const points = sample(segs);
+    const boxes = shadowBoxes(turn ? turn(points) : points, shadows);
+    this.turn = null;
+    for (const box of boxes) this.add(box);
+    this.turn = turn;
   }
 
   text({ lines, x, top, size, family, centred, within }: TextBlock): void {

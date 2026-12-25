@@ -101,6 +101,11 @@ async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
           expect(await shows(board, await at(n.x + n.w / 2, n.y + n.h), String(o.color)), `the gap of ${o.id}`).toBe(false);
           break;
         }
+        // From format 20 it can have a shadow: here one that is seen below it.
+        if (o.shadow) {
+          const shade = await board.ink(...(await at(n.x + n.w / 2, n.y + n.h + 5)), 0);
+          expect(shade > 10 && shade < 100, `shadow of ${o.id}: ${shade}`).toBe(true);
+        }
         // From format 20 it can have no outline: then its fill begins at its edge, with nothing outside it.
         if (o.outline === "none") {
           expect(await shows(board, await at(n.x + 3, n.y + n.h / 2), String(o.fill)), `${o.shape} ${o.id}`).toBe(true);
