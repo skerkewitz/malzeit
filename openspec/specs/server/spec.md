@@ -86,7 +86,7 @@ When the built app is missing, the server SHALL exit with a message that says ho
 
 ### Requirement: No requests to the outside
 Neither the server nor the app it serves SHALL make requests to any host other than the
-server itself (ADR-6HK9Y204). The one exception is the server's request for a room's short link,
+server itself (ADR-6J5CE00M). The one exception is the server's request for a room's short link,
 on a server started with the options for it (see "The options for short links"); the app
 SHALL NOT make requests to another host even then.
 
@@ -142,7 +142,7 @@ middle of a request. An event stream SHALL stay open while its browser reads it.
 The server SHALL send a Content Security Policy with every answer that lets the page load
 scripts, styles, fonts and workers and connect only to its own origin, show pictures from
 there and from `data:` URLs, and run no inline script, no inline style and no `eval`
-(ADR-6HK9Y204, ADR-6HR8ZMTT). Everything the app does SHALL work without breaching it.
+(ADR-6J5CE00M, ADR-6HR8ZMTT). Everything the app does SHALL work without breaching it.
 
 #### Scenario: Open the app
 - **WHEN** a browser opens the app's page or a room link

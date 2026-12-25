@@ -13,15 +13,15 @@ Each has a record that says why. Do not work around one; if it is in the way, sa
 
 - Running malzeit needs nothing but Python 3. The server uses the standard library only, and
   the release is a zip with the built app and a start script (ADR-6HK9Y1XX).
-- No requests to external services at run time: no CDN, no analytics, every library bundled
-  (ADR-6HK9Y204). The one exception is the server's request to is.gd for a room's short link,
-  off unless it is started with `--allow-short-links --unsafe` (ADR-6HTEJJTC); tests never
-  contact is.gd.
+- No requests to external services at run time: no CDN, no analytics, every library bundled. The
+  one exception is the server's request to is.gd for a room's short link, off unless it is
+  started with `--allow-short-links --unsafe` (ADR-6J5CE00M); tests never contact is.gd.
 - Rooms are joined by a UUID link and a screen name, never accounts (ADR-6HK9Y3J5).
 - Everyone in a room draws at the same time; the server orders the changes, the last value of
   a property wins, deletion wins, and each person undoes only their own changes (ADR-6HM0645P).
-- Board content is vector objects, saved as versioned JSON in `.malzeit` files (ADR-6HK9Y5RS).
-  Images are the one bitmap object; their pictures are stored once by hash (ADR-6HNT3ZTP).
+- Board content is objects that stay editable, vector ones except for images, saved as versioned
+  JSON in `.malzeit` files (ADR-6J5CE0DS). The pictures of images are stored once by hash
+  (ADR-6J5CE0H3).
 - Browser app: Vite build, Svelte for the controls, plain TypeScript for the canvas engine,
   with no Svelte inside the engine (ADR-6HK9Y68F).
 - Live updates use Server-Sent Events and POST on the Python server, and stay there until they

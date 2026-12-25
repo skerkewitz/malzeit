@@ -626,7 +626,7 @@ What keeps the server's memory within bounds:
   waiting for someone to join them. The second passes within a minute. It comes at the limit, when
   one of the rooms was made in the last minute and nobody has joined it, and on a server with free
   places too, at the 10 rooms of the next point
-  ([ADR-6HRNAGTC](docs/adr/6HRNAGTC-a-room-nobody-has-joined-yet-is-kept-for-a-minute.md)).
+  ([ADR-6J5CE07S](docs/adr/6J5CE07S-a-room-s-board-lives-in-the-server-s-memory-on-a.md)).
   A room holds at most 20 MB of board and 100 MB of pictures, so 100 rooms at their limits are
   12 GB.
 - At most 10 rooms nobody has joined yet are held at a time; a new room beyond them takes the
@@ -689,7 +689,7 @@ default. Do not use them on a server at work:
 `--unsafe` says that you accept this: without it, the server does not start with
 `--allow-short-links` and says why. Alone it changes nothing. Without the two options malzeit never
 contacts is.gd, and no page can switch short links on
-([ADR-6HTEJJTC](docs/adr/6HTEJJTC-short-links-from-is-gd-are-the-one-request-to-an.md)).
+([ADR-6J5CE00M](docs/adr/6J5CE00M-malzeit-makes-no-requests-to-outside-services.md)).
 
 The short link leads to the address the page was opened at, so open malzeit at the address your
 visitors use; a page at `localhost` gets none. When is.gd does not answer, only the room's link

@@ -1,4 +1,4 @@
-// The objects on the board, in canvas units (ADR-6HK9Y5RS). The .malzeit file format and live
+// The objects on the board, in canvas units (ADR-6J5CE0DS). The .malzeit file format and live
 // collaboration build on these shapes later.
 import type { LayoutGrid } from "./layoutGrid";
 
@@ -67,7 +67,7 @@ export interface ViaPoint {
 }
 
 /** An inner segment of an elbow: it runs across `axis`, on which it lies at the share `t` of the
- * way between the connector's ends plus `d` canvas units (ADR-6HS6GHSY). */
+ * way between the connector's ends plus `d` canvas units (ADR-6J5CE00R). */
 export interface ElbowLeg {
   axis: "x" | "y";
   t: number;
@@ -79,7 +79,7 @@ export interface ElbowLeg {
 export type TextPlace = "text" | "startText" | "endText";
 
 /** A connector: a line from (x1, y1) to (x2, y2), with or without heads, through its control
- * points (ADR-6HRP3AY2, ADR-6HRZN130). Properties at their default are left out: no heads,
+ * points (ADR-6J5CE00R). Properties at their default are left out: no heads,
  * solid, straight, no control points, no legs, no bend. A head set to
  * "none" means none as well; it is written where a head was removed (design of add-connectors). */
 export interface ConnectorObject extends Arranged {
@@ -121,15 +121,15 @@ export interface ConnectorObject extends Arranged {
   /** Its texts are read as Markdown; left out when off. */
   markdown?: true;
   font?: TextFont;
-  /** Long lines in its code blocks are cut off at the edge; left out when they wrap (ADR-6HZZ24D6). */
+  /** Long lines in its code blocks are cut off at the edge; left out when they wrap (ADR-6J5CE1D6). */
   cutCode?: true;
 }
 
 /** The further shapes of a flowchart, each with brackets of its own in Mermaid (ADR-6HYD84K8): in
  * their order there `{{ }}`, `[/ /]`, `[\ \]`, `[/ \]`, `[\ /]`, `[[ ]]`, `((( )))` and `> ]`. */
 export type FlowKind = "hexagon" | "parallelogram-right" | "parallelogram-left" | "trapezoid" | "trapezoid-down" | "double-box" | "double-circle" | "flag";
-/** The kinds a shape holds (ADR-6HPC35GD, amended by ADR-6HVT8MTV, ADR-6HXYHFKM, ADR-6HYD84K8 and
- * ADR-6J0Z795P). */
+/** The kinds a shape holds (ADR-6J5CE0X0; the flowchart shapes ADR-6HYD84K8, polygons ADR-6J5CE14V,
+ * arcs ADR-6J3Y3344). */
 export type ShapeKind = "rect" | "ellipse" | "diamond" | "cylinder" | "cloud" | "person" | "document" | "polygon" | "arc" | FlowKind;
 /** The meanings that draw a form a plain shape has too, so that the shape holds them beside its
  * form (shape-meanings spec). A person and a document have forms of their own, which say it. */
@@ -142,7 +142,7 @@ export type ShapeEntry = ShapeKind | "roundrect" | "square" | "circle" | FormMea
 /** A rectangle's corner radius in canvas units: one for all four corners, or one per corner,
  * top left, top right, bottom right, bottom left (shape-tools spec, "Corner radius"). */
 export type Corners = number | [number, number, number, number];
-/** A corner of a polygon as shares of its box, from [0, 0] at the top left to [1, 1] (ADR-6J0Z795P). */
+/** A corner of a polygon as shares of its box, from [0, 0] at the top left to [1, 1] (ADR-6J5CE14V). */
 export type PolygonCorner = [number, number];
 export type OutlineStyle = DashStyle | "none";
 /** How a shape's text fits (shape-text spec, "How the text fits"). */
@@ -166,7 +166,7 @@ export interface Gradient {
 /** A shape of any kind, stored normalised: (x, y) is the top left corner of the box it fills,
  * w and h >= 0. Properties at their default are left out: no fill, a solid outline, no text,
  * text size 24, text that shrinks, centred and shown as typed (design of add-shapes,
- * ADR-6HPC35GD, ADR-6HWXVPPZ). */
+ * ADR-6J5CE0X0, ADR-6HWXVPPZ). */
 /** One shadow, in canvas units: how far it lies to the right and down, whatever the angle of the object, how blurred it is as
  * a standard deviation, and its colour with its opacity. */
 export interface Shadow {
@@ -214,7 +214,7 @@ export interface ShapeObject extends Arranged, Turned, Lettered, Shadowed {
   /** Its text is read as Markdown; left out when off. */
   markdown?: true;
   font?: TextFont;
-  /** Long lines in its code blocks are cut off at the edge; left out when they wrap (ADR-6HZZ24D6). */
+  /** Long lines in its code blocks are cut off at the edge; left out when they wrap (ADR-6J5CE1D6). */
   cutCode?: true;
   /** Drawn on rectangles only; none for sharp corners. A number when the four corners are equal. */
   radius?: Corners;
@@ -261,13 +261,13 @@ export interface TextObject extends Arranged, Turned, Lettered {
   color: string;
   markdown?: true;
   font?: TextFont;
-  /** Long lines in its code blocks are cut off at the edge; only with a width (ADR-6HZZ24D6). */
+  /** Long lines in its code blocks are cut off at the edge; only with a width (ADR-6J5CE1D6). */
   cutCode?: true;
 }
 
 /** A sticky note: (x, y) is its top left corner. Its font size follows from text and size. With
  * `markdown` its text is read as Markdown and aligned left; without it, the text shows as typed,
- * centred (sticky-notes spec, ADR-6HVXRQRS). */
+ * centred (sticky-notes spec, ADR-6J5CE0D7). */
 export interface NoteObject extends Arranged {
   id: string;
   type: "note";
@@ -279,7 +279,7 @@ export interface NoteObject extends Arranged {
   color: string;
   markdown?: true;
   font?: TextFont;
-  /** Long lines in its code blocks are cut off at the edge; left out when they wrap (ADR-6HZZ24D6). */
+  /** Long lines in its code blocks are cut off at the edge; left out when they wrap (ADR-6J5CE1D6). */
   cutCode?: true;
   /** Keep proportions, as on shapes. */
   keepRatio?: true;

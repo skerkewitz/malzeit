@@ -1,6 +1,6 @@
 // The texts of a connector (connector-text spec): one on the line, in a gap of it, and one at each
 // end beside it. Where they are is not stored but follows from how the connector is drawn, so
-// they go along when it moves, bends or is rerouted, the same on every board (ADR-6HXBF8E1).
+// they go along when it moves, bends or is rerouted, the same on every board (ADR-6J5CE18T).
 import { corners, pointInLoop, type Box } from "./box";
 import { along, geometryOf, headLength, lengthOf, nearestOn, type ConnectorGeometry } from "./connectorPath";
 import { layoutCache } from "./layoutCache";
@@ -373,7 +373,7 @@ export function withConnectorText(o: ConnectorObject, place: TextPlace, text: st
 }
 
 /** Whether words are offered for `o` once it is drawn: an arrow between two objects. A line without
- * a head only says that two things belong together (ADR-6HXDHHVG). */
+ * a head only says that two things belong together (ADR-6J5CE17W). */
 export function takesWords(o: ConnectorObject): boolean {
   return Boolean((o.startHead || o.endHead) && o.start && o.end);
 }

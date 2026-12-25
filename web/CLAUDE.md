@@ -18,7 +18,7 @@ finds out again each time.
   no pictures; they read pixels only to ask whether something is drawn at a point
   (`Board.ink`). A test that needs more from the app adds it to the hook.
 - Each test ends by checking that the page logged no error and asked no other host (the
-  fixture in `e2e/fixtures.ts`). That is the test of ADR-6HK9Y204. The fixture also logs every
+  fixture in `e2e/fixtures.ts`). That is the test of ADR-6J5CE00M. The fixture also logs every
   breach of the Content Security Policy the server sends (ADR-6HR8ZMTT) as an error, so any
   test fails on one; `e2e/policy.spec.ts` checks the policy itself. Code a test runs in the
   page goes to `page.evaluate` as a function or a string, never through `eval` in the page,
@@ -55,7 +55,7 @@ finds out again each time.
   `MALZEIT_E2E_PORT`, 8765 by default, so a second checkout running the tests at the same
   time needs another one. `python3 dev/verify.py` builds first and picks a free port.
 - A test that needs a server with other options starts one with `withServer`
-  (`e2e/ownServer.ts`). No test asks is.gd (ADR-6HTEJJTC): `e2e/short_link_server.py` runs the
+  (`e2e/ownServer.ts`). No test asks is.gd (ADR-6J5CE00M): `e2e/short_link_server.py` runs the
   server with a stand-in for it, and `short-links.spec.ts` opens it as `board.test`, a name the
   browser maps to this machine, since a page at 127.0.0.1 asks for no short link.
 - `npm run dev` has no proxy to the Python server (`vite.config.ts`). Drawing works there;

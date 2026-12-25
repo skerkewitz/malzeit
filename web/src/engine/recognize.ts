@@ -82,7 +82,7 @@ export interface Segment {
   y1: number;
   x2: number;
   y2: number;
-  /** The control points of a line with corners, as connectors keep them (ADR-6HRZN130). */
+  /** The control points of a line with corners, as connectors keep them (ADR-6J5CE00R). */
   via?: readonly { t: number; dx: number; dy: number }[];
 }
 

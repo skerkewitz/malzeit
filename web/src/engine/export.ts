@@ -1,4 +1,4 @@
-// Images of the board, drawn from its objects (board-export spec, ADR-6HK9Y5RS): a PNG through
+// Images of the board, drawn from its objects (board-export spec, ADR-6J5CE0DS): a PNG through
 // the board's own drawing code, and an SVG written from the same geometry, with each Mermaid
 // diagram as the SVG Mermaid drew.
 import { innerFrames } from "./frames";

@@ -1,5 +1,7 @@
 # ADR-6HP8KHFY: The controls sit around the board by how often they are used, with a quick bar at the selection
 
+**Supersedes.** ADR-6HKVVH0Q
+
 **Context.** Until 0.2.0 one bar along the top held the tools, colours, widths, files, the room
 and undo, and the inspector on the right showed little but a diagram's source, an image's
 fields and the board's name. In use the top bar felt crowded, the inspector looked empty for

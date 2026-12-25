@@ -40,7 +40,7 @@ export function noteLayout(note: NoteObject, measure: Measure): NoteLayout {
 
 const richCache = layoutCache<NoteObject, RichLayout>();
 
-/** The formatted layout of a Markdown note (ADR-6HVXRQRS): as large as fits inside the padding,
+/** The formatted layout of a Markdown note (ADR-6J5CE0D7): as large as fits inside the padding,
  * up to NOTE_MAX_FONT for body text, kept per object like noteLayout. */
 function noteRichLayout(note: NoteObject, measure: Measure): RichLayout {
   let layout = richCache.get(note);

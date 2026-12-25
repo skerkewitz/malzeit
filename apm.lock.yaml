@@ -6,9 +6,9 @@ dependencies:
 - repo_url: skerkewitz/agent-packages
   name: sker-project
   host: github.com
-  resolved_commit: 38646bfbe98ac69e594d4d616a014b83fcc67740
-  resolved_ref: 38646bfbe98ac69e594d4d616a014b83fcc67740
-  version: 2.0.0
+  resolved_commit: 09bbf58458c260f786c23eca07577c85eb3b9d2e
+  resolved_ref: 09bbf58458c260f786c23eca07577c85eb3b9d2e
+  version: 2.0.1
   virtual_path: packages/sker-project
   is_virtual: true
   package_type: apm_package
@@ -36,7 +36,7 @@ dependencies:
     .claude/skills/sker-adr/SKILL.md: sha256:c99f422e29c447f8a102cc57c4e7d42eb0f9a4437a38851cecddb39e07d9d5a8
     .claude/skills/sker-adr/references/migrate.md: sha256:8be3429d36a37569d3181aebeeacc61559ccc7cdbd2dc68e1ced339696c8282b
     .claude/skills/sker-adr/references/setup.md: sha256:a48cc8768398d7154923bd0f518be632184aff5611075c4b29d933063e275c5a
-    .claude/skills/sker-adr/scripts/check_adr.py: sha256:05b63b3e6be7ed27fa55cf775a08a849ffaeb0e129fbffbc278bda1dcdad27af
+    .claude/skills/sker-adr/scripts/check_adr.py: sha256:95ed3806f4c1a707ab7bd6dba64e676139b5d4db26b5199b8c1f7b211d73c745
     .claude/skills/sker-adr/scripts/new_adr.py: sha256:efbe02a431a9104c0062d1b811cb1857245bd343569781d58802c65d42f6b5a8
     .claude/skills/sker-adr/templates/ADR.md: sha256:7d69dea7a231fc8bbc57d83418b32c3d63b7acb852ff4d1fa40c81c01b5989ca
     .claude/skills/sker-pr-sweep/LICENSE: sha256:2d7586105f326da842e895c269203db8edcb8ab97c89adf94705599c05ff8438
@@ -47,7 +47,7 @@ dependencies:
     .claude/skills/sker-pr/references/release.md: sha256:dfb2595e97aeff8c81e86b2b13719b5db0f45269649b59bc2b5dfe29ddeed3b3
     .claude/skills/sker-pr/scripts/leak_check.sh: sha256:18b317af5d286cff002c80e30b2bc94eb93dea297d3afcc47154cd738f940356
     .claude/skills/sker-pr/scripts/pr_merge.py: sha256:01af092c9e03110f7b386e06037baf92da00e2080315bdc2a5b1d9eb93ecfb81
-  content_hash: sha256:cc82a6365fc1e4479d7786a17a08652ee613834908f58531ee0554ad01261dd8
+  content_hash: sha256:3171e97902daf57de962c17a1471bbf44305964d9c2e8f344b8f4c2ae10502ea
   package_targets:
   - claude
   - copilot
@@ -119,7 +119,7 @@ deployments:
   owners:
   - skerkewitz/agent-packages/packages/sker-project
   active_owner: skerkewitz/agent-packages/packages/sker-project
-  content_hash: sha256:05b63b3e6be7ed27fa55cf775a08a849ffaeb0e129fbffbc278bda1dcdad27af
+  content_hash: sha256:95ed3806f4c1a707ab7bd6dba64e676139b5d4db26b5199b8c1f7b211d73c745
 - kind: project-relative
   target: claude
   value: .claude/skills/sker-adr/scripts/new_adr.py

@@ -186,7 +186,7 @@ describe("connector style (drawing-style spec, 'Connector style')", () => {
     expect(reconnected(arrow, { dash: "solid", endHead: "arrow" })).toBe(arrow);
   });
 
-  it("writes none where a head was, and leaves it out where there was none (ADR-6HRP3AY2)", () => {
+  it("writes none where a head was, and leaves it out where there was none (ADR-6J5CE00R)", () => {
     expect(reconnected(arrow, { endHead: "none" })).toEqual({ ...arrow, endHead: "none" });
     expect(reconnected(arrow, { startHead: "none" })).toBe(arrow);
   });

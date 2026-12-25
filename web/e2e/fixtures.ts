@@ -20,8 +20,8 @@ export interface ConnectorLabel {
   inLine: boolean;
 }
 
-/** What an object is: its type, for a shape its kind, such as "rect" (ADR-6HPC35GD), and for a
- * connector "arrow" with an open arrow at its end or "line" without heads (ADR-6HRP3AY2). */
+/** What an object is: its type, for a shape its kind, such as "rect" (ADR-6J5CE0X0), and for a
+ * connector "arrow" with an open arrow at its end or "line" without heads (ADR-6J5CE00R). */
 export function kindOf(o: BoardObject): string {
   if (o.type === "connector") {
     const start = o.startHead ?? "none";

@@ -54,7 +54,7 @@ export function headsFor(kind: "line" | "arrow"): Pick<ConnectorStyle, "startHea
 }
 
 /** `connector` with the head `head` at `which`: left out for none, or "none" where it had a head,
- * because a missing end head on an old arrow in a room means an open arrow (ADR-6HRP3AY2). */
+ * because a missing end head on an old arrow in a room means an open arrow (ADR-6J5CE00R). */
 function withHead(connector: ConnectorObject, which: "startHead" | "endHead", head: HeadShape): ConnectorObject {
   const next = { ...connector };
   if (head !== "none") next[which] = head;

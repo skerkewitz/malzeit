@@ -149,7 +149,7 @@ describe("serializeBoard and parseBoard", () => {
   });
 });
 
-describe("shapes in files (board-files spec, ADR-6HPC35GD)", () => {
+describe("shapes in files (board-files spec, ADR-6J5CE0X0)", () => {
   const diamond: ShapeObject = { id: "d", type: "shape", shape: "diamond", x: 0, y: 0, w: 100, h: 60, ...c };
   const full: ShapeObject = {
     id: "f",
@@ -255,7 +255,7 @@ describe("strokes in files (board-files spec, ADR-6HRH9JCS)", () => {
   });
 });
 
-describe("connectors in files (board-files spec, ADR-6HRP3AY2)", () => {
+describe("connectors in files (board-files spec, ADR-6J5CE00R)", () => {
   const full = { id: "k", type: "connector", x1: 0, y1: 0, x2: 100, y2: 50, ...c, startHead: "hollow-diamond", endHead: "triangle", dash: "dotted", route: "curve", via: [{ t: 0.25, dx: 0, dy: -20 }, { t: 0.75, dx: 5, dy: 20 }], bend: -30 };
 
   it("round-trip a connector with every property", () => {
@@ -274,7 +274,7 @@ describe("connectors in files (board-files spec, ADR-6HRP3AY2)", () => {
     }
   });
 
-  it("keep an elbow's legs, and refuse ones that do not take turns or lie outside its ends (ADR-6HS6GHSY)", () => {
+  it("keep an elbow's legs, and refuse ones that do not take turns or lie outside its ends (ADR-6J5CE00R)", () => {
     const elbow = { id: "k", type: "connector", x1: 0, y1: 0, x2: 100, y2: 50, ...c, route: "elbow", legs: [{ axis: "x", t: 0, d: 24 }, { axis: "y", t: 0.25, d: -40 }, { axis: "x", t: 1, d: -24 }] };
     expect(parseBoard(serializeBoard([elbow as BoardObject]))).toEqual({ objects: [elbow], pictures: [] });
     expect(checkedObject({ ...elbow, legs: [] })).not.toHaveProperty("legs");

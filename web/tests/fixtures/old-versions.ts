@@ -29,13 +29,13 @@ export interface Kept {
 export function expectedObjects(version: string): Record<string, unknown>[] {
   const held: Record<string, unknown>[] = JSON.parse(fixture(`${version}.objects.json`));
   return held.map((o) => {
-    // Up to 0.2.0 rectangles and ellipses were objects of their own (ADR-6HPC35GD).
+    // Up to 0.2.0 rectangles and ellipses were objects of their own (ADR-6J5CE0X0).
     if (o.type === "rect" || o.type === "ellipse") return { ...o, type: "shape", shape: o.type };
     // Before format 4 the points of strokes had every digit; now they are on the tenth
     // (ADR-6HRH9JCS).
     if (o.type === "stroke") return { ...o, points: (o.points as number[]).map((v) => Math.round(v * 10) / 10 || 0) };
     // Before format 5 lines and arrows were objects of their own; now both are connectors, an
-    // arrow with an open arrow at its end (ADR-6HRP3AY2).
+    // arrow with an open arrow at its end (ADR-6J5CE00R).
     if (o.type === "line") return { ...o, type: "connector" };
     if (o.type === "arrow") return { ...o, type: "connector", endHead: "arrow" };
     // Before format 11 a frame had one grid of squares; now it has a list of layout grids, and

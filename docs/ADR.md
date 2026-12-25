@@ -14,10 +14,6 @@ replaces it as a whole: the new record names it in its line **Supersedes.** and 
 that holds now, and the old file moves to `adr/superseded/`. A decision that only adds something
 is an ordinary new record.
 
-Until 2026-12-25 records could be amended by later ones. Those are gone through once
-([issue #445](https://github.com/skerkewitz/malzeit/issues/445)); until that is done, an active record can be wrong in a part
-that a later one says "This amends" about.
-
 A record's ID is 8 characters of Crockford's Base32, the digits and the capital letters without
 I, L, O and U: 6 for the moment it was made, in seconds since 2020-01-01 00:00 UTC, and 2 for a
 hash of its title. Records are cited by ID, as `ADR-<ID>`. The IDs sort by time, and so do the

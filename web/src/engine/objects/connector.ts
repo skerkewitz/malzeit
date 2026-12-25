@@ -27,7 +27,7 @@ function binding(v: unknown): Binding | undefined | null {
 }
 
 /** The control points of `v`: undefined when there are none, null when it is not a list of
- * points ordered by `t` with 0 < t < 1 (ADR-6HRZN130). */
+ * points ordered by `t` with 0 < t < 1 (ADR-6J5CE00R). */
 function via(v: unknown): ViaPoint[] | undefined | null {
   if (v === undefined) return undefined;
   if (!Array.isArray(v) || v.length > MAX_VIA) return null;
@@ -42,7 +42,7 @@ function via(v: unknown): ViaPoint[] | undefined | null {
 }
 
 /** The legs of `v`: undefined when there are none, null when it is not a list of them whose axes
- * take turns (ADR-6HS6GHSY). */
+ * take turns (ADR-6J5CE00R). */
 function legs(v: unknown): ElbowLeg[] | undefined | null {
   if (v === undefined) return undefined;
   if (!Array.isArray(v) || v.length > MAX_VIA) return null;
@@ -65,7 +65,7 @@ function head(v: unknown): HeadShape | undefined | null {
 const PLACES: readonly TextPlace[] = ["startText", "text", "endText"];
 
 /** The texts of `raw` and how they are set, each left out at its default, or null for a value one
- * cannot have (ADR-6HXBF8E1). */
+ * cannot have (ADR-6J5CE18T). */
 function textsIn(raw: Raw): Pick<ConnectorObject, TextPlace | "textAt" | "textSize" | "markdown" | "cutCode" | "font"> | null {
   const marked = markdownIn(raw);
   const cut = cutCodeIn(raw);
@@ -93,7 +93,7 @@ function textsIn(raw: Raw): Pick<ConnectorObject, TextPlace | "textAt" | "textSi
 export const connector: ObjectDefinition<ConnectorObject> = {
   /** Lines and arrows of format 4 and older, in files and in rooms an older malzeit began,
    * become connectors: a line without heads, an arrow with an open arrow at its end unless it
-   * holds an end head of its own (ADR-6HRP3AY2). A head of "none" is left out. */
+   * holds an end head of its own (ADR-6J5CE00R). A head of "none" is left out. */
   check(raw) {
     const line = lineOf(raw);
     if (!line || !numbers(raw, ["x1", "y1", "x2", "y2"])) return null;
@@ -142,7 +142,7 @@ export const connector: ObjectDefinition<ConnectorObject> = {
     const x = (v: number) => v * t.sx + t.tx;
     const y = (v: number) => v * t.sy + t.ty;
     const next = { ...o, x1: x(o.x1), y1: y(o.y1), x2: x(o.x2), y2: y(o.y2) };
-    // Control points keep their share of the way and scale their offsets (ADR-6HRZN130).
+    // Control points keep their share of the way and scale their offsets (ADR-6J5CE00R).
     if (o.via) next.via = o.via.map((v) => ({ t: v.t, dx: v.dx * t.sx, dy: v.dy * t.sy }));
     if (o.legs) next.legs = o.legs.map((l) => ({ ...l, d: l.d * (l.axis === "x" ? t.sx : t.sy) }));
     if (o.bend !== undefined) next.bend = (o.bend * (t.sx + t.sy)) / 2;
