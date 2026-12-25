@@ -17,6 +17,9 @@ export interface ObjectDefinition<T extends BoardObject> {
   bounds(o: T, measure: Measure): Box;
   /** Points along its drawn shape, as a flat list x0, y0, x1, y1, ... */
   outline(o: T, measure: Measure): number[];
+  /** The same for the whole form it is only a part of, which has to lie in a selection box or a lasso; left out
+   * where that is its outline. */
+  whole?(o: T): number[];
   /** How far (px, py) is from its drawn centre line; 0 inside what is filled. */
   distance(o: T, px: number, py: number, measure: Measure): number;
   /** Half the width of its line, which counts as touching it too. */

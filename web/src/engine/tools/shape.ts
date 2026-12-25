@@ -7,7 +7,7 @@ import { STICK_REACH, targetAt, withEndOn, type Target } from "../connectors";
 import { adopted, frameAround, nextFrameName } from "../frames";
 import { constrainBox, normaliseBox } from "../geometry";
 import { isEven } from "../shapes";
-import { newFormIn, newTextOn, reconnected, reshaped } from "../style";
+import { newEndsIn, newFormIn, newTextOn, reconnected, reshaped } from "../style";
 import { newId } from "../ids";
 import { MIN_CORNERS } from "../polygon";
 import { smallestSquares, squaresGrid } from "../layoutGrid";
@@ -366,7 +366,7 @@ export class ShapeTool implements Tool {
     let dy = end.y - start.y;
     if (ending) {
       const line: ConnectorObject = { id, type: "connector", x1: start.x, y1: start.y, x2: start.x + dx, y2: start.y + dy, color, width, ...newTextOn("connector", style) };
-      return stuck(this.ctx, reconnected(line, style.connector) as ConnectorObject, startTarget, ending.target, { start: startExact, end: ending.exact });
+      return stuck(this.ctx, { ...(reconnected(line, style.connector) as ConnectorObject), ...newEndsIn(style, line) }, startTarget, ending.target, { start: startExact, end: ending.exact });
     }
     if (shift || this.evenAlways(style)) [dx, dy] = constrainBox(dx, dy);
     const box = normaliseBox(start.x, start.y, dx, dy);
@@ -386,6 +386,6 @@ export class ShapeTool implements Tool {
     const { color, width } = style;
     // The rounded box is a rectangle with round corners (ADR-6HVT8MTV).
     const shape = reshaped({ id, type: "shape", shape: box.corners ? "polygon" : "rect", ...box, color, width, ...newTextOn("shape", style) }, style.shapeKind) as ShapeObject;
-    return { ...shape, ...newFormIn(style) };
+    return { ...shape, ...newFormIn(style), ...newEndsIn(style, shape) };
   }
 }

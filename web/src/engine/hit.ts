@@ -2,13 +2,13 @@
 // text's box, a note, a Mermaid diagram or an image. How far it is, each type says (objects/).
 import { pointInLoop } from "./box";
 import { definitionOf } from "./objects";
-import { shapePolygon } from "./shapes";
+import { wholePolygon } from "./shapes";
 import type { Measure } from "./text";
 import type { BoardObject, ShapeObject } from "./types";
 
-/** Whether (px, py) lies inside the outline of `o`, filled or not. */
+/** Whether (px, py) lies inside the outline of `o`, filled or not; inside the whole ellipse of an arc, where its text is. */
 export function insideShape(o: ShapeObject, px: number, py: number): boolean {
-  return pointInLoop(px, py, shapePolygon(o).outline);
+  return pointInLoop(px, py, wholePolygon(o));
 }
 
 /** Whether (px, py) touches `o` with `reach` canvas units of tolerance beyond its line. */

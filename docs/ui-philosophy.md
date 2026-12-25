@@ -75,11 +75,11 @@ pen's tool option bar.
 
 **Shapes by what they mean, then the plain ones.** Wherever a shape is chosen, the seven with a meaning
 come first, under "What happens" and "What exists", then the plain shapes, and last, under "More shapes", the further
-ones of a flowchart and the polygon. The headings teach the
+ones of a flowchart, the polygon and the arc. The headings teach the
 difference while people pick. The tool option bar and the quick bar's menu write the names out; the inspector and
 the menu at an arrow's end have icons with tooltips, because they have less room. The tooltip of a shape with a meaning says in a sentence
 what it stands for, the same sentence as in the help and in a legend. That of a further shape says what it often
-means in a flowchart, which the board does not hold it to, and that of the polygon how it is drawn.
+means in a flowchart, which the board does not hold it to, that of the polygon how it is drawn, and that of the arc what a fill makes of it.
 
 The words in the tool option bar of the connector tool are the one part that is about an object already drawn: a click
 puts a word on the arrow drawn last. They are there only while the tool selection lock is on; without it the new arrow is

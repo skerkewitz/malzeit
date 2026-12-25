@@ -83,7 +83,7 @@ test("The tool option bar of the shape tool: four groups with their headings, th
   await board.press("r");
   const row = board.toolRow("Shapes");
   const groups = await row.getByRole("group").evaluateAll((els) => els.map((el) => [el.getAttribute("aria-label"), el.querySelectorAll("button").length]));
-  expect(groups).toEqual([["What happens", 3], ["What exists", 4], ["Plain shapes", 8], ["More shapes", 9]]);
+  expect(groups).toEqual([["What happens", 3], ["What exists", 4], ["Plain shapes", 8], ["More shapes", 10]]);
   for (const name of ["What happens", "What exists", "Plain shapes", "More shapes", "Start / end", "Data store"]) await expect(row.getByText(name, { exact: true })).toBeVisible();
   await expect(row.locator("[aria-pressed=true]")).toHaveCount(1);
   await expect(row.getByRole("group", { name: "Plain shapes" }).getByRole("button", { name: "Rectangle" })).toHaveAttribute("aria-pressed", "true");

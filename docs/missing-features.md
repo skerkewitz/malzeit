@@ -19,8 +19,8 @@ certain.
 |---|---|---|---|---|
 | Pen ready at once, smoothed | Pen, behind a tool | Marker | Yes | **Yes, pen ready on load** |
 | Highlighter | Yes | Yes | Not known | Yes: marks mix with what is below as ink on paper does, so dark text stays readable; colours and width of its own, straight with Shift (ADR-6J3XA533) |
-| Shapes | Hundreds | Many | Rectangle, diamond, ellipse, line, arrow, plus libraries | Rectangle, ellipse, diamond, rounded box, cylinder, cloud, line, arrow, and Square and Circle as presets; eight further flowchart shapes (hexagon, parallelograms, trapezoids, double-sided box, double circle, notched flag); polygons with corners set by clicks and moved by handles; seven shapes with a meaning, person and document among them, with a help dialog and a legend to insert; rectangles take any corner radius, for all corners or each; shapes, images and notes can keep their proportions |
-| Fill, dashed lines, opacity | Yes | Yes | Yes, plus a hand-drawn look | Any colour with any opacity for lines, fills, notes and the text in shapes, from the board's own palette, a picker or the board itself with a loupe; dashed and dotted outlines and connectors, shapes without an outline, widths from 0.5 to 50 with ten stops. |
+| Shapes | Hundreds | Many | Rectangle, diamond, ellipse, line, arrow, plus libraries | Rectangle, ellipse, diamond, rounded box, cylinder, cloud, line, arrow, and Square and Circle as presets; eight further flowchart shapes (hexagon, parallelograms, trapezoids, double-sided box, double circle, notched flag); polygons with corners set by clicks and moved by handles; arcs, rings and pie pieces; seven shapes with a meaning, person and document among them, with a help dialog and a legend to insert; rectangles take any corner radius, for all corners or each; shapes, images and notes can keep their proportions |
+| Fill, dashed lines, opacity | Yes | Yes | Yes, plus a hand-drawn look | Any colour with any opacity for lines, fills, notes and the text in shapes, from the board's own palette, a picker or the board itself with a loupe; dashed and dotted outlines and connectors, shapes without an outline, round or flat line ends, widths from 0.5 to 50 with ten stops. |
 | Text inside shapes | Yes | Yes | Yes | Yes: shrinks to fit, grows the shape or runs out |
 | Arrows that stick to shapes | Yes | Yes | Yes | Yes, anywhere on them, and snapping to the middles of their sides and their centre, the nearest of all objects, also for lines recognised from the pen; the line stops at the outline, or with Ctrl at the exact place inside, such as a button in a screenshot; to frames at their edge |
 | Next shape from the selected one | Yes, dots around it | Yes | Yes, with Ctrl and an arrow key | Yes: connect dots around a shape or note, a click for a connected copy, a drag to another object or a menu of what to add, also while writing; no key for it |
@@ -151,8 +151,6 @@ a finished product (ADR-6J3TZBBB).
 
 | Feature | Notes |
 |---|---|
-| Arcs, rings and pie pieces | One more kind of shape, for the value ring around a knob, gauges, progress rings and pie charts (issue #413). |
-| Flat line ends | A choice between round and flat ends, for arcs and for connectors without a head at that end (issue #414). |
 | Scaling as a picture | Making a selection larger or smaller together with its line widths, text sizes and corners (issue #415). |
 | Opacity for a whole object or group | It fades as one picture, for a part of a user interface that is switched off (issue #416). |
 | Gradients | A linear or radial gradient as a shape's fill (issue #417). |

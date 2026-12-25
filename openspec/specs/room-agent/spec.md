@@ -522,3 +522,15 @@ pink and orange for the highlighter's colours. Without a colour and a width such
 #### Scenario: The agent marks a text
 - **WHEN** the agent adds a stroke with `highlight` and no colour or width
 - **THEN** the people see a yellow mark 24 units wide that mixes with what is below it
+
+### Requirement: Arcs and flat ends from the tool
+The tool SHALL take a shape `arc` with `arcStart`, `arcEnd` and `hole`, and flat ends for arcs and connectors, and refuse angles outside 0 to below
+360 and holes outside 0 to below 1. It SHALL know where a connector ends at an arc.
+
+#### Scenario: The agent draws a gauge
+- **WHEN** the agent adds an arc that ends at 45 with flat ends and the text "75 %"
+- **THEN** the people see it with these
+
+#### Scenario: An arc to 360
+- **WHEN** the agent adds an arc that ends at 360
+- **THEN** nothing changes, and the answer says which angles there are

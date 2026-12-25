@@ -6,6 +6,7 @@
 import { boxOf, type Box } from "./box";
 import { runsThrough, wayRound, type ElbowEnd } from "./elbowWay";
 import { ARROW_HEAD_ANGLE, arrowHeadLength } from "./geometry";
+import { isFlat } from "./lineEnds";
 import { normalAngle, turnedPlace } from "./turn";
 import type { Binding, ConnectorObject, ElbowLeg, HeadShape, Route, ViaPoint } from "./types";
 
@@ -132,11 +133,31 @@ function isWithin(x: number, y: number, loop: readonly number[]): boolean {
   return x > Math.min(...xs) + e && x < Math.max(...xs) - e && y > Math.min(...ys) + e && y < Math.max(...ys) - e;
 }
 
+/** Nearer to the outline than this, an end is on it. */
+const ON_OUTLINE = 1e-3;
+
+/** The parameter t at which the segment from a to b, which starts inside `loop`, first comes out of it, or null. Where
+ * a full ring goes in to its hole and out again, the segment crosses the loop and is still inside. */
+function wayOut(ax: number, ay: number, bx: number, by: number, loop: number[]): number | null {
+  const [dx, dy] = [bx - ax, by - ay];
+  const step = ON_OUTLINE / (Math.hypot(dx, dy) || 1);
+  let from = 0;
+  while (from < 1) {
+    const t = crossing(ax + dx * from, ay + dy * from, bx, by, loop);
+    if (t === null) return null;
+    const at = from + t * (1 - from);
+    from = at + step;
+    // One that starts on the outline comes out there, also where it goes on through the object.
+    if (at < step || !inside(ax + dx * from, ay + dy * from, loop)) return at;
+  }
+  return null;
+}
+
 /** How far from (x, y), inside `loop`, a ray along d leaves it; 0 when it starts outside. */
 function exitDistance(x: number, y: number, d: Vec, loop: number[] | null): number {
   if (!loop || loop.length < 6 || !inside(x, y, loop)) return 0;
   const far = 1e6;
-  const t = crossing(x, y, x + d.x * far, y + d.y * far, loop);
+  const t = wayOut(x, y, x + d.x * far, y + d.y * far, loop);
   return t === null ? 0 : t * far;
 }
 
@@ -315,9 +336,6 @@ function outlineAt(o: ConnectorObject, which: Which, outlines: Outlines): number
   const loop = o[which] ? solid(o, outlines, which) : null;
   return loop && loop.length >= 6 ? loop : null;
 }
-
-/** Nearer to the outline than this, an end is on it. */
-const ON_OUTLINE = 1e-3;
 
 /** Whether the elbow along `points`, which leaves its ends along `d1` and `d2`, runs through an object it
  * connects. What is not drawn, from the place an end sticks to up to the outline, does not count. */
@@ -514,7 +532,7 @@ const cutEnd = (o: ConnectorObject, points: number[], outlines: Outlines) => rev
 function leavingAt(points: number[], loop: number[]): number[] {
   if (!inside(points[0], points[1], loop)) return points;
   for (let i = 0; i + 3 < points.length; i += 2) {
-    const t = crossing(points[i], points[i + 1], points[i + 2], points[i + 3], loop);
+    const t = wayOut(points[i], points[i + 1], points[i + 2], points[i + 3], loop);
     if (t === null) continue;
     const x = points[i] + (points[i + 2] - points[i]) * t;
     const y = points[i + 1] + (points[i + 3] - points[i + 1]) * t;
@@ -543,6 +561,26 @@ function shortenStart(points: number[], distance: number): number[] {
   const n = points.length;
   return [points[n - 2], points[n - 1], points[n - 2], points[n - 1]];
 }
+
+/** `line`, which begins at the end `which` of `o`, with a flat end there run on into the outline it sticks to, until
+ * both its corners are in the painted outline, so that no gap shows where that is slanted or round (connectors
+ * spec, "Flat ends at an outline"). A round end covers it by itself. */
+function runIn(o: ConnectorObject, which: Which, line: number[], outlines: Outlines): number[] {
+  const loop = outlines[which];
+  if (!isFlat(o) || !o[which] || !loop || headsOf(o)[which] !== "none" || isExact(o, which, outlines)) return line;
+  const [ux, uy] = outward(line);
+  const most = 2 * o.width;
+  const reach = [-o.width / 2, o.width / 2].map((side) => {
+    const [x, y] = [line[0] - uy * side, line[1] + ux * side];
+    const on = crossing(x, y, x + ux * most, y + uy * most, loop);
+    const back = crossing(x, y, x - ux * most, y - uy * most, loop);
+    return on !== null && (back === null || on <= back) ? on * most : 0;
+  });
+  // A little over the edge, where there is no outline to hide the seam.
+  const further = Math.max(0, Math.max(...reach) + SEAM - (outlines.widths?.[which] ?? 0) / 2);
+  return [line[0] + ux * further, line[1] + uy * further, ...line.slice(2)];
+}
+const SEAM = 0.5;
 
 /** A head: the polygon or polyline that draws it, whether it is closed and whether filled. */
 export interface Head {
@@ -656,6 +694,7 @@ export function connectorGeometry(o: ConnectorObject, outlines: Outlines = NO_OU
   const endDepth = headDepth(shapes.end, o.width);
   if (startDepth) line = shortenStart(line, startDepth);
   if (endDepth) line = reversed(shortenStart(reversed(line), endDepth));
+  line = reversed(runIn(o, "end", reversed(runIn(o, "start", line, outlines)), outlines));
   const open = { start: outlines.open?.start || isExact(o, "start", outlines), end: outlines.open?.end || isExact(o, "end", outlines) };
   return { line, heads, path, outline: [...path, ...heads.flatMap((h) => h.points)], outlines: { ...outlines, open } };
 }

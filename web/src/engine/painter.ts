@@ -19,12 +19,12 @@ export const DIAGRAM_ERROR = "Mermaid error";
 export const PLACEHOLDER = "#f1f3f5";
 export const DIAGRAM_ERROR_TEXT = "#868e96";
 
-/** How a path is drawn; its line has round ends and corners. */
+/** How a path is drawn; its line has round corners, and round ends unless they are `flat`, and its dashes with them. */
 export interface Paint {
   fill?: string;
   /** Fills by the even-odd rule; else everything the path goes around. */
   evenOdd?: boolean;
-  line?: { color: string; width: number; dash?: number[] };
+  line?: { color: string; width: number; dash?: number[]; flat?: boolean };
   /** The box the path is a rectangle or ellipse of, for files other programs edit it in. */
   as?: { kind: "rect" | "ellipse"; box: Box };
 }

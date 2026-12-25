@@ -210,3 +210,10 @@ than a tenth of the box, or too narrow for a few letters, the text SHALL have th
 #### Scenario: A polygon without room
 - **WHEN** the user writes in a polygon that is a thin slanted strip
 - **THEN** the text is in the middle of its box
+
+### Requirement: Text in an arc
+The text of an arc SHALL be laid out as in the ellipse that fills its box, whatever its angles, its fill and its hole are.
+
+#### Scenario: The value of a gauge
+- **WHEN** the user double-clicks in the middle of a selected arc without a fill, types "78 %" and turns the arc's end
+- **THEN** the text stands in the middle of the ellipse before and after
