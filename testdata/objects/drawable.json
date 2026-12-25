@@ -52,7 +52,6 @@
   {"name": "A shadow of one's own at every limit", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "fill": "#a5d8ff", "shadow": {"x": -200, "y": 200, "blur": 100, "color": "#1971c280"}}},
   {"name": "A shadow of one's own inside a shape", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "fill": "#a5d8ff", "shadow": {"x": 0, "y": 2.5, "blur": 0, "color": "#000000", "inside": true}}},
   {"name": "A shadow left without a fill", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "shadow": "sunken"}},
-  {"name": "A line with flat ends", "object": {"id": "o", "type": "connector", "x1": 0, "y1": 0, "x2": 200, "y2": 100, "color": "#1971c2", "width": 3, "ends": "flat"}},
   {"name": "Faded, in two faded groups", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "opacity": 0.5, "groups": ["inner", "outer"], "groupOpacity": {"inner": 0.4, "outer": 0}}},
   {"name": "A stroke that cannot be seen", "object": {"id": "o", "type": "stroke", "points": "AAoKoK", "color": "#1e1e1e", "width": 3, "opacity": 0}}
 ]

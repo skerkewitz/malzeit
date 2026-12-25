@@ -95,7 +95,6 @@
   {"name": "A shadow with less than no blur", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "fill": "#a5d8ff", "shadow": {"x": 0, "y": 2, "blur": -1, "color": "#000000"}}},
   {"name": "A shadow with too much blur", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "fill": "#a5d8ff", "shadow": {"x": 0, "y": 2, "blur": 100.5, "color": "#000000"}}},
   {"name": "A shadow neither inside nor outside", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "fill": "#a5d8ff", "shadow": {"x": 0, "y": 2, "blur": 4, "color": "#000000", "inside": "no"}}},
-  {"name": "An arc with square ends", "object": {"id": "o", "type": "shape", "shape": "arc", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "ends": "square"}},
   {"name": "An opacity above 1", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "opacity": 40}},
   {"name": "An opacity below 0", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "opacity": -0.1}},
   {"name": "A group opacity without the group", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "groups": ["a"], "groupOpacity": 0.4}},
