@@ -40,7 +40,7 @@ import type { Arranged, BoardEntry, BoardObject } from "./types";
  * - texts and shapes with a weight and a letter spacing (ADR-6J451XDN);
  * - the opacity of objects and groups as a whole (ADR-6J4VT1RN);
  * - smooth corners of polygons (ADR-6J4ZK2WZ);
- * - shadows of shapes and images (ADR-6J4ZC45P).
+ * - shadows of shapes and images (ADR-6J5JK3YK).
  * Files with a higher one come from a newer malzeit. */
 export const FORMAT_VERSION = 20;
 /** The version whose strokes hold their points as compact text (ADR-6HRH9JCS). */
@@ -192,7 +192,7 @@ export function readBoard(data: unknown, options: { picturesElsewhere?: boolean 
   // - arcs, and `ends` of connectors: a line without them has the round ends it had (ADR-6J3Y33PA).
   // - `weight` and `letterSpacing` on texts and shapes: without them a text is regular and not spaced (ADR-6J451XDN).
   // - `opacity` and `groupOpacity`: without them an object and its groups show in full (ADR-6J4VT1RN).
-  // - `shadow` of shapes and images: without it they have none (ADR-6J4ZC45P).
+  // - `shadow` of shapes and images: without it they have none (ADR-6J5JK3YK).
   // - `smooth` on polygons: without it all corners are sharp (ADR-6J4ZK2WZ).
   const compact = data.malzeit >= COMPACT_VERSION;
   for (const raw of data.objects) {

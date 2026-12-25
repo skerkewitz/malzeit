@@ -83,10 +83,10 @@ class MeasuringPainter implements Painter {
   }
 
   /** The shape is turned, but the light is not. */
-  shadows({ segs }: Caster, shadows: readonly Shadow[]): void {
+  shadows(of: Caster, shadows: readonly Shadow[]): void {
     const { turn } = this;
-    const points = sample(segs);
-    const boxes = shadowBoxes(turn ? turn(points) : points, shadows);
+    const points = sample(of.segs);
+    const boxes = shadowBoxes(of, turn ? turn(points) : points, shadows);
     this.turn = null;
     for (const box of boxes) this.add(box);
     this.turn = turn;

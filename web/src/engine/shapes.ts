@@ -3,7 +3,7 @@
 // specs, design of add-shapes, "One outline per kind"); and the corners of rectangles
 // (ADR-6HVT8MTV).
 import { holeOf, isArcLine, isOpenArc, startOf, sweepOf, toRadians } from "./arc";
-import { boxOf, type Box } from "./box";
+import { around, boxOf, type Box } from "./box";
 import { opacityOf } from "./color";
 import { fontsReady } from "./fontsReady";
 import { gradientOf } from "./gradient";
@@ -463,6 +463,16 @@ function mapSegs(segs: Seg[], map: (x: number, y: number) => [number, number]): 
     if (s.op === "Q") return { op: "Q", p: [...map(s.p[0], s.p[1]), ...map(s.p[2], s.p[3])] };
     return { op: s.op, p: map(s.p[0], s.p[1]) };
   });
+}
+
+/** The outline `by` further out than that of `o`, or further in for less than 0, and its box, where that is a plain path: around a rectangle and
+ * a circle. Null for every other shape, and where nothing is left. */
+export function edgeOf(o: ShapeBox, by: number): { segs: Seg[]; box: Box } | null {
+  const box = around({ x: o.x, y: o.y, w: o.w, h: o.h }, by);
+  if (box.w <= 0 || box.h <= 0 || (o.shape !== "rect" && (o.shape !== "ellipse" || o.w !== o.h))) return null;
+  // A line has round corners, so sharp ones are round at its outer edge.
+  const radius = o.shape === "rect" && { radius: drawnCorners(o).map((r) => Math.max(0, r + by)) as Corners };
+  return { segs: shapePaths({ ...o, ...box, ...radius }).outline, box };
 }
 
 /** The outline and details of a shape of `o.shape` filling its box. */

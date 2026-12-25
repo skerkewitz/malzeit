@@ -4,7 +4,7 @@ import { corners, type Box, type Transform } from "../box";
 import { kindName } from "../kindNames";
 import { isPictureName } from "../picture";
 import { polySegs } from "../path";
-import { shaded, SHADOW_LENGTH } from "../shadow";
+import { shaded, SHADOW_LENGTH, shadowsOf } from "../shadow";
 import type { ImageFit, ImageObject } from "../types";
 import { boxed } from "./boxed";
 import { boxIn, isRecord, keptIn, numbers, shadowIn } from "./checks";
@@ -86,7 +86,7 @@ export const image = turnable<ImageObject>({
   draw(painter, o) {
     const { x, y, w, h } = o;
     if (!o.shadow) painter.image(o);
-    else shaded(painter, { owner: o, segs: polySegs(corners(o), true), evenOdd: false, box: { x, y, w, h }, seeThrough: true }, o.shadow, () => painter.image(o));
+    else shaded(painter, { owner: o, segs: polySegs(corners(o), true), evenOdd: false, box: { x, y, w, h }, seeThrough: true }, shadowsOf(o.shadow, o), () => painter.image(o));
   },
   look: "own",
   keepsRatio: false,
