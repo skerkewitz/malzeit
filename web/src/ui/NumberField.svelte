@@ -11,6 +11,7 @@
     max,
     step = "any",
     ontake,
+    onpreview,
   }: {
     label: string;
     /** What the tooltip says about it. */
@@ -22,6 +23,8 @@
     max: number;
     step?: number | "any";
     ontake: (value: number) => void;
+    /** Shows a number that is being typed; null ends that. */
+    onpreview: (value: number | null) => void;
   } = $props();
 
   let shown = $derived(value === null ? "" : String(value));
@@ -37,7 +40,7 @@
   {max}
   placeholder={value === null ? "Mixed" : ""}
   {@attach tooltip(() => ({ label, detail }))}
-  {@attach numberField({ shown: () => shown, take: ontake })}
+  {@attach numberField({ shown: () => shown, take: ontake, preview: onpreview })}
 />
 
 <style>

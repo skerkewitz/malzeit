@@ -10,11 +10,14 @@
   let {
     value,
     onwidth,
+    onpreview,
   }: {
     /** The width the texts share: "auto" when none has one, null when they differ. */
     value: number | "auto" | null;
     /** Gives them a width, or takes it away with null. */
     onwidth: (value: number | null) => void;
+    /** Shows a width that is being typed; null ends that. */
+    onpreview: (value: number | null) => void;
   } = $props();
 
   let shown = $derived(value === "auto" ? "" : shownSize(value));
@@ -34,7 +37,7 @@
     min="1"
     max={MAX_TEXT_WIDTH}
     placeholder={value === "auto" ? "Auto" : value === null ? "Mixed" : ""}
-    {@attach numberField({ shown: () => shown, take: typed })}
+    {@attach numberField({ shown: () => shown, take: typed, preview: (width) => onpreview(width !== null && width > 0 ? width : null) })}
   />
   <Button class="ui-icon-btn ui-small" tip={{ label: "No width", detail: "Lines break only where typed" }} icon="close" iconSize={14} disabled={value === "auto"} onclick={() => onwidth(null)} />
 </div>

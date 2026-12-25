@@ -800,6 +800,7 @@
       Object.assign(window, {
         malzeit: {
           objects: () => created.getObjects(),
+          drawn: () => created.drawnObjects(created.getObjectIds()),
           grid: () => engineState.grid,
           selection: () => created.getSelection(),
           view: () => ({ ...view }),

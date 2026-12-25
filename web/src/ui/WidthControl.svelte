@@ -35,6 +35,8 @@
 
   /** The width while the user is changing it, before it is a change on the board. */
   let draft: number | null = $state(null);
+  /** Whether there is a draft. Not state: while the control goes away, state still gives what it was before. */
+  let open = false;
   /** The width before the first one shown: `value` follows what is shown. */
   let before: number | null = null;
   /** What shows the draft and gets it, also when others are selected by then. */
@@ -86,6 +88,7 @@
   function show(w: number): void {
     if (draft === null) [before, mine] = [value, ids];
     draft = w;
+    open = true;
     onpreview(w, mine);
   }
 
@@ -93,8 +96,9 @@
   function commit(): void {
     burst.stop();
     const w = draft;
+    if (!open || w === null) return;
     draft = null;
-    if (w === null) return;
+    open = false;
     if (w === before) onpreview(null, mine);
     else onwidth(w, mine);
   }
@@ -179,6 +183,17 @@
     onwidth(clamp(w), ids);
   }
 
+  /** Shows a width that is being typed, on the track too, after what the track still shows. */
+  function typing(w: number | null): void {
+    burst.settle();
+    if (w !== null) show(clamp(w));
+    else if (open) {
+      draft = null;
+      open = false;
+      onpreview(null, mine);
+    }
+  }
+
   // What is shown and not yet a change becomes one when the control goes away.
   $effect(() => () => commit());
 </script>
@@ -224,7 +239,7 @@
     min={MIN_WIDTH}
     max={most}
     step="0.1"
-    {@attach numberField({ shown: () => String(shown ?? ""), take: typed })}
+    {@attach numberField({ shown: () => String(shown ?? ""), take: typed, preview: typing })}
   />
 </div>
 

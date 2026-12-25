@@ -81,9 +81,14 @@ export interface StyleChanges {
 /** What gives the objects `ids` of `objects` the style of `changes`, also for showing a style before it is one. */
 export function restyling(objects: readonly BoardObject[], ids: ReadonlySet<string>, changes: StyleChanges, measure: Measure): (o: BoardObject) => BoardObject {
   const { opacity } = changes;
-  if (opacity === undefined) return (o) => restyledInPlace(o, changes, measure);
+  const styled = (o: BoardObject) => {
+    const after = restyledInPlace(o, changes, measure);
+    // A shape that grows stays as tall as its text needs, also in another kind or size.
+    return after.type === "shape" && after !== o ? grown(after, measure) : after;
+  };
+  if (opacity === undefined) return styled;
   const fade = refaded(objects, ids, opacity);
-  return (o) => fade(restyledInPlace(o, changes, measure));
+  return (o) => fade(styled(o));
 }
 
 /** `o` after `changes`, without an opacity, which goes by the group. */
@@ -199,12 +204,7 @@ function updated(objects: readonly BoardObject[], ids: ReadonlySet<string>, chan
 /** Gives the objects `ids` the style of `changes` (drawing-style spec, "Style applies to the
  * selection"). */
 export function restyle(objects: readonly BoardObject[], ids: ReadonlySet<string>, changes: StyleChanges, measure: Measure): Op | null {
-  const styled = restyling(objects, ids, changes, measure);
-  const op = updated(objects, ids, (before) => {
-    const after = styled(before);
-    // A shape that grows stays as tall as its text needs, also in another kind or size.
-    return after.type === "shape" && after !== before ? grown(after, measure) : after;
-  });
+  const op = updated(objects, ids, restyling(objects, ids, changes, measure));
   return op?.kind === "update" && changes.smooth !== undefined ? { ...op, items: withEndsKept(objects, op.items, measure) } : op;
 }
 

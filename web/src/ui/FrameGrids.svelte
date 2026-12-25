@@ -61,8 +61,13 @@
   /** `grid` in `color`; how much that lets through is the grid's own opacity, in whole percent. */
   const coloured = (grid: LayoutGrid, color: string): LayoutGrid => ({ ...grid, color: opaque(color), opacity: Math.round(opacityOf(color) * 100) / 100 });
 
+  /** Shows grid `i` as `next` makes it; null ends that. */
+  function show(i: number, next: ((grid: LayoutGrid) => LayoutGrid) | null): void {
+    engine.previewFrame([id], next && ((grids) => ({ grids: grids.map((g, j) => (j === i ? next(g) : g)) })));
+  }
+
   function preview(i: number, color: string | null): void {
-    engine.previewFrame([frame.id], color === null ? null : { grids: frame.grids.map((g, j) => (j === i ? coloured(g, color) : g)) });
+    show(i, color === null ? null : (grid) => coloured(grid, color));
   }
 
   function toggle(i: number): void {
@@ -84,9 +89,12 @@
 
   function setNumber(i: number, key: NumberKey, typed: number): void {
     const grid = gridsNow()[i];
-    if (!grid || grid.kind === "squares") return;
+    if (grid && grid.kind !== "squares") change(i, withNumber(grid, key, typed));
+  }
+
+  function withNumber(grid: LayoutGrid, key: NumberKey, typed: number): LayoutGrid {
     const [min, max] = key === "count" ? [1, MAX_BANDS] : [key === "size" ? 1 : 0, MAX_LENGTH];
-    change(i, { ...grid, [key]: whole(typed, min, max) });
+    return grid.kind === "squares" ? grid : { ...grid, [key]: whole(typed, min, max) };
   }
 
   const stepOf = (grid: LayoutGrid | undefined): number | null => (grid?.kind === "squares" ? grid.step : null);
@@ -95,16 +103,21 @@
 
   function setOpacity(i: number, typed: number): void {
     const grid = gridsNow()[i];
+    const next = grid && withPercent(grid, typed);
+    if (next && next !== grid) change(i, next);
+  }
+
+  function withPercent(grid: LayoutGrid, typed: number): LayoutGrid {
     const percent = whole(typed, 0, 100);
     // An opacity between two percents stays when its own is typed.
-    if (grid && String(percent) !== percentOf(grid)) change(i, { ...grid, opacity: percent / 100 });
+    return String(percent) === percentOf(grid) ? grid : { ...grid, opacity: percent / 100 };
   }
 </script>
 
 {#snippet number(i: number, key: NumberKey, label: string)}
   <div class="ui-row">
     <label class="ui-key" for="{uid}-{i}-{key}">{label}</label>
-    <input id="{uid}-{i}-{key}" class="ui-field" type="number" inputmode="numeric" {@attach numberField({ shown: () => numberOf(i, key), take: (typed) => setNumber(i, key, typed) })} />
+    <input id="{uid}-{i}-{key}" class="ui-field" type="number" inputmode="numeric" {@attach numberField({ shown: () => numberOf(i, key), take: (typed) => setNumber(i, key, typed), preview: (typed) => show(i, typed === null ? null : (grid) => withNumber(grid, key, typed)) })} />
   </div>
 {/snippet}
 
@@ -129,7 +142,7 @@
       </div>
       <div class="look">
         <ColorChoice label="Grid colour" more="More grid colours" opacityApart items={lineColors()} value={withOpacity(grid.color, grid.opacity)} onpick={(color) => change(i, coloured(grid, color))} onpreview={(color) => preview(i, color)} />
-        <input class="ui-field opacity" type="number" inputmode="numeric" aria-label="Opacity" {@attach numberField({ shown: () => (void drawn, percentOf(gridsDrawn()[i])), take: (typed) => setOpacity(i, typed) })} /><span class="unit">%</span>
+        <input class="ui-field opacity" type="number" inputmode="numeric" aria-label="Opacity" {@attach numberField({ shown: () => (void drawn, percentOf(gridsDrawn()[i])), take: (typed) => setOpacity(i, typed), preview: (typed) => show(i, typed === null ? null : (grid) => withPercent(grid, typed)) })} /><span class="unit">%</span>
       </div>
       {#if grid.kind === "squares"}
         {const step = $derived(stepOf(drawn[i]) ?? grid.step)}

@@ -9,10 +9,13 @@
   let {
     value,
     onsize,
+    onpreview,
   }: {
     /** The size the texts share, null when they differ. */
     value: number | null;
     onsize: (value: number) => void;
+    /** Shows a size that is being typed; null ends that. */
+    onpreview: (value: number | null) => void;
   } = $props();
 
   let shown = $derived(shownSize(value));
@@ -28,7 +31,7 @@
     min={MIN_TEXT_SIZE}
     max={MAX_TEXT_SIZE}
     step="1"
-    {@attach numberField({ shown: () => shown, take: (size) => onsize(size) })}
+    {@attach numberField({ shown: () => shown, take: (size) => onsize(size), preview: onpreview })}
   />
 </div>
 

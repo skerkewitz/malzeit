@@ -321,7 +321,7 @@
           heading={selectionHeading}
           first={place}
           onswapheads={canSwapHeads(drawn.objects) ? () => engine.swapHeads(engine.getSelection()) : undefined}
-          onchange={(changes, ids) => engine.applyStyle(changes, ids)}
+          onchange={(changes, ids) => engine.applyStyle(changes, ids ?? selected.map((o) => o.id))}
           onpreview={(changes, ids) => engine.previewStyle(changes, ids)}
         />
         {#if frame}
