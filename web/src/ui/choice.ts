@@ -13,6 +13,8 @@ export interface Choice<T extends string | number = string> {
   detail?: string;
   /** Its name for screen readers in a row, when `name` alone does not say enough. */
   spoken?: string;
+  /** Why it cannot be picked now, for its tooltip in a row: it then shows greyed out. */
+  off?: string;
 }
 
 /** Choices under a heading. */

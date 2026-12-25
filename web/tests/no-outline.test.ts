@@ -112,6 +112,20 @@ describe("picking None", () => {
     expect(picked([lined], { outline: "none", fill: BLUE })).toEqual([{ ...lined, outline: "none", fill: BLUE }]);
   });
 
+  it("goes again with an outline for the shapes that have none, in one change with a colour", () => {
+    const none = shape({ id: "n", fill: BLUE });
+    const dashed = shape({ id: "d", outline: "dashed" });
+    const arc = shape({ id: "o", shape: "arc", fill: BLUE });
+    const op = restyle([none, dashed, arc, arrow], new Set(["n", "d", "o", "a"]), { outlined: true, color: "#1971c2" }, measure);
+    const { outline: _none, ...lined } = { ...none, color: "#1971c2" };
+    const { outline: _arc, ...ring } = { ...arc, color: "#1971c2" };
+    expect(op).toMatchObject({ kind: "update" });
+    expect(op?.kind === "update" && op.items.map((i) => i.after)).toEqual([lined, { ...dashed, color: "#1971c2" }, ring, { ...arrow, color: "#1971c2" }]);
+    expect(picked([dashed, arrow], { outlined: true })).toEqual([]);
+    expect(styleAfter({ ...DEFAULT_STYLE, fill: BLUE, outline: "none" }, { outlined: true }, new Set(["shape"])).outline).toBe("solid");
+    expect(styleAfter({ ...DEFAULT_STYLE, outline: "dashed" }, { outlined: true }, new Set(["shape"])).outline).toBe("dashed");
+  });
+
   it("goes to new shapes that start with a fill", () => {
     const style = styleAfter({ ...DEFAULT_STYLE, fill: BLUE }, { outline: "none" }, new Set(["shape"]));
     expect(style.outline).toBe("none");

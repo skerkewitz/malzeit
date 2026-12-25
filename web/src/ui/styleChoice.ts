@@ -40,9 +40,9 @@ function connectorsChoice(lines: Lineish[], find: Lookup): ConnectorChoice | nul
 /** The tools whose new objects take a line colour and a width. */
 const STYLED_TOOLS = new Set<EngineState["tool"]>(["pen", "highlighter", "line", "shape", "arrow", "text"]);
 
-/** How the shapes are filled; null for a value they do not share. */
+/** How the shapes are filled, "none" for those without a fill; null for a value they do not share. */
 export interface GradientChoice {
-  kind: FillKind | null;
+  kind: FillKind | "none" | null;
   /** The second colour of those with a gradient; no entry without one, as with the others. */
   second: { value: string | null } | null;
   /** The direction of linear ones, in degrees from the top, clockwise; and the centre and reach of radial ones, in percent of the
@@ -58,7 +58,9 @@ export interface ShapeChoice {
   fill: string | null;
   gradient: GradientChoice;
   outline: OutlineStyle | null;
-  /** Whether None is offered: one of the shapes has something else to be seen by. */
+  /** Whether the shapes have an outline, null when some do and others do not. */
+  outlined: boolean | null;
+  /** Whether None can be picked: one of the shapes has something else to be seen by. */
   canLackOutline: boolean;
   /** The size of their text and of all texts selected with them, null when they differ. */
   textSize: number | null;
@@ -93,9 +95,12 @@ export interface ShadowChoice {
 /** What to offer: line colours with widths, note colours, or nothing; the colour and width that
  * look selected, null when there is none to show; and the shape controls when shapes take part. */
 export interface StyleChoice {
-  /** Which colours are offered. Without any the other settings are still those of the objects. */
+  /** Which colours the quick bar offers: it has one place for them, so none for notes together with what has a line. */
   kind: "line" | "note" | null;
+  /** The colour of lines, outlines and texts. */
   color: string | null;
+  /** The colour of the notes, null when they differ; no entry without any. */
+  paper: { value: string | null } | null;
   /** Whether the notes, or the shapes, connectors and texts, read their text as Markdown, null when they
    * differ; no entry without any. */
   markdown: { on: boolean | null } | null;
@@ -111,7 +116,7 @@ export interface StyleChoice {
   highlights: boolean;
   /** Whether it is for strokes of the highlighter and nothing else at all, whose widths are then offered. */
   marks: boolean;
-  /** Whether a colour is offered: not for shapes alone that all have no outline. */
+  /** Whether something it is for shows the colour of lines: not shapes alone that all have no outline. */
   colors: boolean;
   /** Whether a width is offered: something it is for has one. */
   widths: boolean;
@@ -139,7 +144,7 @@ export interface StyleChoice {
   onlyShapes: boolean;
 }
 
-const NOTHING: StyleChoice = { kind: null, color: null, markdown: null, font: null, lettered: null, wrapCode: null, highlights: false, marks: false, colors: false, widths: false, width: null, ends: null, texts: null, textWidth: null, shape: null, onlyShapes: false, connector: null, shadow: null, lines: false, keepRatio: null, onlyConnectors: false };
+const NOTHING: StyleChoice = { kind: null, color: null, paper: null, markdown: null, font: null, lettered: null, wrapCode: null, highlights: false, marks: false, colors: false, widths: false, width: null, ends: null, texts: null, textWidth: null, shape: null, onlyShapes: false, connector: null, shadow: null, lines: false, keepRatio: null, onlyConnectors: false };
 
 /** The value every item has, or null. */
 function shared<T>(values: T[]): T | null {
@@ -162,7 +167,7 @@ function gradientsChoice(shapes: ShapeObject[]): GradientChoice {
   const linear = all.filter(({ g }) => g.kind === "linear");
   const radial = all.filter(({ g }) => g.kind === "radial").map(({ g }) => g);
   return {
-    kind: shared<FillKind>(shapes.map((s) => gradientOf(s)?.kind ?? "plain")),
+    kind: shared<FillKind | "none">(shapes.map((s) => (s.fill === undefined ? "none" : (gradientOf(s)?.kind ?? "plain")))),
     second: secondChoice(all.map(({ g }) => g)),
     linear: linear.length ? { angle: shared(linear.map(({ s, g }) => (Math.round(directionOf(s, g) * 10) / 10) % 360)) } : null,
     radial: radial.length ? { x: shared(radial.map((g) => percent(g.from[0]))), y: shared(radial.map((g) => percent(g.from[1]))), reach: shared(radial.map((g) => percent(reachOf(g)))) } : null,
@@ -184,6 +189,7 @@ function shapesChoice(shapes: ShapeObject[], sizes: number[]): ShapeChoice | nul
     fill: shared(shapes.map((s) => s.fill ?? "none")),
     gradient: gradientsChoice(shapes),
     outline: shared(shapes.map(outlineOf)),
+    outlined: shared(shapes.map((s) => outlineOf(s) !== "none")),
     canLackOutline: shapes.some(canLackOutline),
     textSize: shared([...shapes.map((s) => s.textSize ?? DEFAULT_TEXT_SIZE), ...sizes]),
     text: { fit: shared(shapes.map((s) => s.fit ?? "shrink")), align: shared(shapes.map((s) => s.textAlign ?? "center")) },
@@ -227,8 +233,7 @@ function codeChoice(objects: BoardObject[]): StyleChoice["wrapCode"] {
 const looksOf = (objects: BoardObject[]) => objects.map(shadowLookOf).filter((look) => look !== undefined);
 
 /** For objects on the board: every setting that at least one of them has, with what those that have it
- * share. Only the line colour and the width are left out, and the note colour with them, when notes are
- * selected together with objects that take a line colour. `find` looks up what
+ * share. `find` looks up what
  * connectors stick to; without it nothing is offered for their stuck ends. */
 export function objectsStyle(objects: BoardObject[], find: Lookup = () => undefined): StyleChoice {
   if (objects.length === 0) return NOTHING;
@@ -255,10 +260,11 @@ export function objectsStyle(objects: BoardObject[], find: Lookup = () => undefi
     kind,
     highlights: styled.length > 0 && styled.every(isMark),
     marks: objects.every(isMark),
-    color: kind === "note" ? shared(notes.map((o) => o.color)) : shared((lined.length ? lined : styled).map((o) => ("color" in o ? o.color : null))),
-    colors: kind === "note" || (kind === "line" && lined.length > 0),
-    widths: kind === "line" && wide.length > 0,
-    width: kind === "line" ? shared(wide) : null,
+    color: shared((lined.length ? lined : styled).map((o) => ("color" in o ? o.color : null))),
+    paper: notes.length ? { value: shared(notes.map((o) => o.color)) } : null,
+    colors: lined.length > 0,
+    widths: wide.length > 0,
+    width: shared(wide),
     ends: ended.length ? { value: shared(ended.map(endsOf)) } : null,
     texts: texts.length ? { size: shared(texts) } : null,
     textWidth: textWidths.length ? { value: shared(textWidths) } : null,
@@ -282,14 +288,14 @@ export function barStyle(objects: BoardObject[]): StyleChoice {
  * tool, nothing for the tools that draw no styled objects; the size of their text; for the shape tool
  * also its kind, fill, outline and shadow. */
 export function toolStyle(state: Pick<EngineState, "tool" | "font" | "weight" | "letterSpacing" | "color" | "width" | "highlightColor" | "highlightWidth" | "textSize" | "shapeTextSize" | "connectorTextSize" | "noteColor" | "noteMarkdown" | "textMarkdown" | "fill" | "gradient" | "outline" | "shadow" | "ends" | "shapeKind" | "connector">): StyleChoice {
-  if (state.tool === "note") return { ...NOTHING, kind: "note", colors: true, color: state.noteColor, markdown: { on: state.noteMarkdown }, font: { value: state.font } };
+  if (state.tool === "note") return { ...NOTHING, kind: "note", paper: { value: state.noteColor }, markdown: { on: state.noteMarkdown }, font: { value: state.font } };
   if (!STYLED_TOOLS.has(state.tool)) return NOTHING;
   if (state.tool === "highlighter") return { ...NOTHING, kind: "line", highlights: true, marks: true, color: state.highlightColor, colors: true, widths: true, width: state.highlightWidth, lines: true };
   // Without a fill a new shape has an outline, whatever was picked last (newFormIn).
   const outline = state.outline === "none" && state.fill === null ? "solid" : state.outline;
   const lined = state.tool !== "shape" || outline !== "none";
-  const gradient: GradientChoice = { kind: state.gradient?.kind ?? "plain", second: secondChoice(state.gradient ? [state.gradient] : []), linear: null, radial: null };
-  const shape = state.tool === "shape" ? { kind: state.shapeKind, fill: state.fill ?? "none", gradient, outline, canLackOutline: state.fill !== null, textSize: state.shapeTextSize, text: null, textColor: null, arc: null, bends: null, corners: null, cornersMean: false, onlyRects: false } : null;
+  const gradient: GradientChoice = { kind: state.fill === null ? "none" : (state.gradient?.kind ?? "plain"), second: secondChoice(state.gradient ? [state.gradient] : []), linear: null, radial: null };
+  const shape = state.tool === "shape" ? { kind: state.shapeKind, fill: state.fill ?? "none", gradient, outline, outlined: outline !== "none", canLackOutline: state.fill !== null, textSize: state.shapeTextSize, text: null, textColor: null, arc: null, bends: null, corners: null, cornersMean: false, onlyRects: false } : null;
   const connector = state.tool === "line" || state.tool === "arrow" ? { ...state.connector } : null;
   const text = state.tool === "text";
   const ended = connector ? connector.dash !== "dotted" && (connector.startHead === "none" || connector.endHead === "none") : shape?.kind === "arc" && state.fill === null && outline !== "dotted";

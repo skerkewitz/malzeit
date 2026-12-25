@@ -28,8 +28,8 @@ describe("objectsStyle (quick-bar spec, 'What the quick bar holds')", () => {
   });
 
   it("offers note colours for notes only", () => {
-    expect(objectsStyle([note])).toMatchObject({ kind: "note", color: "#ffec99", width: null });
-    expect(objectsStyle([note, pink]).color).toBeNull();
+    expect(objectsStyle([note])).toMatchObject({ kind: "note", color: null, paper: { value: "#ffec99" }, width: null });
+    expect(objectsStyle([note, pink]).paper).toEqual({ value: null });
   });
 
   it("shows whether the notes read Markdown, and nothing when they differ", () => {
@@ -45,8 +45,12 @@ describe("objectsStyle (quick-bar spec, 'What the quick bar holds')", () => {
     expect(objectsStyle([image, thick])).toMatchObject({ kind: "line", color: red, width: 6 });
   });
 
-  it("offers no colours for a note and a rectangle, only diagrams and images, or nothing selected", () => {
-    expect(objectsStyle([note, rect])).toMatchObject({ kind: null, widths: false, width: null });
+  it("keeps the paper of a note and the line of a rectangle apart, and offers the quick bar neither", () => {
+    expect(objectsStyle([note, rect])).toMatchObject({ kind: null, paper: { value: "#ffec99" }, color: red, widths: true, width: 3 });
+    expect(barStyle([note, rect]).kind).toBeNull();
+  });
+
+  it("offers no colours for only diagrams and images, or nothing selected", () => {
     expect(objectsStyle([diagram]).kind).toBeNull();
     expect(objectsStyle([diagram, image]).kind).toBeNull();
     expect(objectsStyle([]).kind).toBeNull();
@@ -70,7 +74,7 @@ describe("objectsStyle (quick-bar spec, 'What the quick bar holds')", () => {
 
   it("offers note colours beside a diagram or an image, but not in the quick bar", () => {
     for (const other of [diagram, image]) {
-      expect(objectsStyle([note, other])).toMatchObject({ kind: "note", color: "#ffec99" });
+      expect(objectsStyle([note, other])).toMatchObject({ kind: "note", paper: { value: "#ffec99" } });
       expect(barStyle([note, other]).kind).toBeNull();
     }
     expect(barStyle([note]).kind).toBe("note");
@@ -103,7 +107,7 @@ describe("toolStyle (inspector spec, 'Style in the inspector')", () => {
   });
 
   it("gives the note tool the note colour and no width", () => {
-    expect(toolStyle({ tool: "note", ...style })).toMatchObject({ kind: "note", color: "#a5d8ff", width: null });
+    expect(toolStyle({ tool: "note", ...style })).toMatchObject({ kind: "note", paper: { value: "#a5d8ff" }, width: null });
   });
 
   it("gives the note tool whether new notes read Markdown (formatted-text spec, 'Markdown switch')", () => {
@@ -170,7 +174,7 @@ describe("connectors in the quick bar and the inspector (quick-bar and inspector
   });
 });
 
-describe("what the inspector's sections need (inspector spec, 'Sections in the inspector')", () => {
+describe("what the inspector's rows need (inspector spec, 'The order of the rows')", () => {
   const stroke: BoardObject = { id: "s", type: "stroke", points: [0, 0, 9, 9], color: red, width: 3 };
 
   it("tells whether lines are among the objects or are what the tool draws", () => {
