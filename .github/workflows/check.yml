@@ -33,7 +33,7 @@ jobs:
         with:
           node-version: 22
       - name: Decision records
-        run: python3 dev/check_adr.py
+        run: python3 dev/check_adr.py --skip openspec/changes/archive
       - name: OpenSpec
         env:
           OPENSPEC_TELEMETRY: "0"

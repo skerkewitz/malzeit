@@ -87,7 +87,7 @@ def npm(*arguments: str) -> int:
 
 
 def records() -> int:
-    return run([sys.executable, "dev/check_adr.py"])
+    return run([sys.executable, "dev/check_adr.py", "--skip", "openspec/changes/archive"])
 
 
 def openspec() -> int:

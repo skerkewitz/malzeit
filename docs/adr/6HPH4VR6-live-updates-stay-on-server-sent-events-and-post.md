@@ -1,5 +1,7 @@
 # ADR-6HPH4VR6: Live updates stay on Server-Sent Events and POST until they are measured to be a problem
 
+**Supersedes.** ADR-6HK9Y7A7
+
 **Context.** ADR-6HK9Y7A7 chose Server-Sent Events and POST as a start and expected a switch
 to WebSocket "when everyone draws at the same time or when SSE causes trouble in practice".
 Everyone has drawn at the same time since ADR-6HM0645P, and the change that built it kept SSE

@@ -1,5 +1,7 @@
 # ADR-6HM0645P: Everyone in a room draws at the same time, and the server orders the changes
 
+**Supersedes.** ADR-6HK9Y421
+
 **Context.** ADR-6HK9Y421 let one person at a time change the board and had the others watch,
 because it avoided conflicts. When the owner looked at how rooms would be used, that turned
 out to be too narrow: in a call with eight people, any of them may want to add a note or an

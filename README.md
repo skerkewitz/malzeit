@@ -727,7 +727,8 @@ MALZEIT_BENCHMARK=1 npx playwright test e2e/benchmark.spec.ts
 cd ..
 python3 -m unittest discover -s server/tests -t server   # server tests
 python3 -m unittest discover -s agent/tests -t agent     # tests of the coding agent's tool
-python3 dev/check_adr.py                                 # decision records
+python3 dev/check_adr.py                                 # decision records; --list prints them all, and
+                                                         # --skip openspec/changes/archive leaves out history
 python3 dev/check_scenarios.py                           # scenarios without a browser test,
                                                          # tests without a scenario
 python3 dev/check_citations.py                           # comments that cite no requirement
@@ -789,7 +790,7 @@ or PUT also when its `Origin` names another scheme, host or port than its `Host`
 | `docs/missing-features.md` | What malzeit lacks compared with Miro, Figma, Excalidraw and other tools, and what it should get |
 | `docs/glossary.md` | The official names of the things in malzeit |
 | `docs/ui-philosophy.md` | How the controls are arranged, and where a new one goes |
-| `docs/ADR.md`, `docs/adr/` | Decision records: why things are the way they are |
+| `docs/ADR.md`, `docs/adr/` | Decision records: why things are the way they are. `docs/adr/` holds the active ones, `docs/adr/superseded/` the replaced ones |
 | `openspec/` | Specifications of what malzeit does, and the changes on the way ([OpenSpec](https://github.com/Fission-AI/OpenSpec)) |
 | `dev/` | Scripts for development: `verify.py` (every check CI runs), `new_adr.py`, `check_adr.py`, `check_scenarios.py`, `check_citations.py`, `check_names.py`, `check_licences.py`, `package.py`, `lucide_icon.py` (turns a Lucide icon into a line of `web/src/ui/icons.ts`), `cut_fonts.py` (makes the fonts in `web/src/engine/fonts/` from their originals), `measure_fonts.py` (writes how wide their characters are, for the coding agent's tool) |
 | `.github/` | CI: `workflows/check.yml` runs the checks on every pull request and on `develop` and `main`, `workflows/release.yml` makes a release from a tag, `dependabot.yml` asks for dependency updates once a week. The workflows use actions by commit, with the version in a comment; Dependabot moves both |
