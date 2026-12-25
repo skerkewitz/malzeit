@@ -91,6 +91,7 @@ const table = {
   open: { section: "view", keys: ["Ctrl+O"], does: "Open a file", by: "page" },
   save: { section: "view", keys: ["Ctrl+S"], does: "Save to a file", by: "page" },
   export: { section: "view", keys: ["Ctrl+Shift+E"], does: "Export as an image", by: "page" },
+  find: { section: "view", keys: ["Ctrl+F"], does: "Find on the board", by: "page" },
   grid: { section: "view", keys: ["G"], does: "Grid" },
   showAll: { section: "view", keys: ["1"], does: "Show the whole board", by: "page" },
   showSelection: { section: "view", keys: ["2"], does: "Show the selection", by: "page" },
@@ -132,10 +133,11 @@ export type KeysAt<P extends KeyPlace, By = undefined> = {
 
 export const KEY_TABLE: Readonly<Record<KeyId, KeyEntry>> = table;
 
-/** What a key does while it is held, with the mouse. */
+/** What a key does while it is held, with the mouse or an arrow key. What Shift and Ctrl do to a step is one rule for all
+ * controls (keyboard-shortcuts spec, "Shift and Ctrl change a step"). */
 export const HELD_KEYS: readonly { keys: string; does: string }[] = [
-  { keys: "Shift", does: "Keeps to something regular: steps of 45°, equal sides, the proportions. With a click or a box it adds to the selection" },
-  { keys: "Ctrl", does: "Places freely, without snapping. A click with it opens a link or ticks a box in a text" },
+  { keys: "Shift", does: "Keeps to something regular: steps of 45°, equal sides, the proportions. With a click or a box it adds to the selection. In a control and with the arrow keys it takes larger steps" },
+  { keys: "Ctrl", does: "Places freely, without snapping, and sets a width in steps of 0.1 instead of stops. A click with it opens a link or ticks a box in a text" },
   { keys: "Alt", does: "A drag on an empty spot selects with a lasso" },
   { keys: "Space", does: "A drag moves the view, as with the middle mouse button" },
 ];

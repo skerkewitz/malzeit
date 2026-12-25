@@ -705,8 +705,8 @@ show and say what the objects with a line share.
 - **THEN** the inspector shows red and the width 6
 
 ### Requirement: The angle in the inspector
-Below W and H the inspector SHALL show the angle of a single image, in degrees clockwise from 0 to below 360, rounded to at most one decimal
-place. It SHALL follow the image while it is rotated. A typed value SHALL turn the image to that angle about its middle, as one change; whole
+Below W and H the inspector SHALL show the angle of a single image, shape or text, in degrees clockwise from 0 to below 360, rounded to at most one decimal
+place. It SHALL follow the object while it is rotated. A typed value SHALL turn the object to that angle about its middle, as one change; whole
 turns SHALL not count, so that 450 and 90 are the same, and -90 is 270. For other objects and several of them there SHALL be no angle.
 
 #### Scenario: Type an angle
@@ -721,6 +721,10 @@ turns SHALL not count, so that 450 and 90 are the same, and -90 is 270. For othe
 - **WHEN** a note is selected
 - **THEN** the inspector shows no angle
 
+#### Scenario: Type the angle of a shape
+- **WHEN** a shape is selected and the user types 37.5 into its angle and presses Enter
+- **THEN** the shape lies at 37.5°, its middle where it was
+
 ### Requirement: Position and size at an angle
 For a single object at an angle that is no multiple of 90°, X and Y SHALL be the top left corner of the upright box around it, and W and H
 its own width and height, which a typed value changes along its own sides, its own top left corner staying where it is. At a multiple of 90° all four SHALL be those of the
@@ -733,3 +737,49 @@ box it takes on the board.
 #### Scenario: The size of an image on its side
 - **WHEN** an image 400 wide and 300 high is turned by 90°
 - **THEN** W shows 300 and H shows 400
+
+### Requirement: Larger steps in a field for a number
+In a field of the inspector for a number that the up and down arrow keys change by a step, Shift with one of them SHALL go ten steps (see
+"Shift and Ctrl change a step" in `keyboard-shortcuts`), within the field's limits. Each press SHALL be one change. The same fields in the
+popovers of the quick bar SHALL do the same.
+
+#### Scenario: Larger steps in a field
+- **WHEN** a rectangle 3 wide is selected and the user presses Shift and the up arrow key in X, in Corner radius and in the exact width, and then Shift and the down arrow key five times in the last
+- **THEN** X and the radius are 10 larger and the width is 4, then 0.5
+
+### Requirement: The width of a text on its side
+For a text at 90° or 270° H SHALL be the length of its lines, and a value typed there SHALL set where they wrap, as W does for a text at any other angle.
+
+#### Scenario: Wrap a text on its side
+- **WHEN** a text at 270° is selected and the user types half its height into H
+- **THEN** its lines wrap at that length, and its size stays
+
+### Requirement: Angles and hole in the inspector
+While arcs are selected, the Shape group SHALL have fields for the start and the end of the arc in degrees, and, while one of them has a
+fill, one for the hole in percent of the radius, up to 99. A number outside 0 to 360 SHALL count as the angle it stands for on the clock. What
+differs between the arcs SHALL show as "Mixed". For new arcs the fields SHALL NOT show.
+
+#### Scenario: Type an angle
+- **WHEN** an arc is selected and the user types -90 as its start
+- **THEN** it starts at 270°, and the field says so
+
+#### Scenario: The hole comes with the fill
+- **WHEN** an arc without a fill is selected and the user picks a fill
+- **THEN** the field for the hole appears, with 0
+
+#### Scenario: Arcs that differ
+- **WHEN** two arcs with different ends are selected and the user types an end
+- **THEN** the field had shown "Mixed", and both have that end
+
+### Requirement: Ends in the inspector
+The inspector SHALL offer Round and Flat after the style in the group Outline or Line, only while something selected, or a new
+object of the active tool, has an end to show as either: an arc without a fill that is not a full ring, or a connector with an end without a
+head, neither of them dotted.
+
+#### Scenario: The ends come and go
+- **WHEN** a line is selected and the user makes it dotted, and then solid with a head at each end
+- **THEN** the choice is there at first, and gone after each of the two
+
+#### Scenario: No ends for a pie piece
+- **WHEN** an arc is selected and the user picks a fill
+- **THEN** the choice of ends is gone

@@ -6,11 +6,12 @@
     "highlight": {"yellow": "#ffeb3b", "green": "#a9e34b", "blue": "#74c0fc", "purple": "#b197fc", "pink": "#faa2c1", "orange": "#ffc078"}
   },
   "words": {
-    "shape": ["rect", "ellipse", "diamond", "cylinder", "cloud", "person", "document", "hexagon", "parallelogram-right", "parallelogram-left", "trapezoid", "trapezoid-down", "double-box", "double-circle", "flag", "polygon"],
+    "shape": ["rect", "ellipse", "diamond", "cylinder", "cloud", "person", "document", "hexagon", "parallelogram-right", "parallelogram-left", "trapezoid", "trapezoid-down", "double-box", "double-circle", "flag", "polygon", "arc"],
     "meaning": ["start", "step", "decision", "system", "store"],
     "head": ["none", "arrow", "triangle", "hollow-triangle", "diamond", "hollow-diamond", "circle", "bar", "cross"],
     "dash": ["solid", "dashed", "dotted"],
     "outline": ["solid", "dashed", "dotted", "none"],
+    "ends": ["round", "flat"],
     "route": ["straight", "elbow", "curve"],
     "font": ["sans", "serif", "mono", "hand"],
     "text-fit": ["shrink", "grow", "overflow"],
@@ -24,17 +25,17 @@
   "types": {
     "shape": {
       "needs": {"shape": "word shape", "x": "number", "y": "number", "w": "from 0", "h": "from 0", "color": "colour line", "width": "above 0"},
-      "can": {"text": "text", "textColor": "colour line", "textSize": "above 0", "textAlign": "word text-align", "fit": "word text-fit", "font": "word font", "markdown": "switch", "cutCode": "switch", "fill": "colour fill", "outline": "word outline", "radius": "corners", "corners": "polygon", "meaning": "word meaning", "keepRatio": "on"},
+      "can": {"text": "text", "textColor": "colour line", "textSize": "above 0", "textAlign": "word text-align", "fit": "word text-fit", "font": "word font", "markdown": "switch", "cutCode": "switch", "fill": "colour fill", "outline": "word outline", "radius": "corners", "corners": "polygon", "arcStart": "clock", "arcEnd": "clock", "hole": "hole", "ends": "word ends", "meaning": "word meaning", "keepRatio": "on", "angle": "angle"},
       "defaults": {"color": "black", "width": 2, "font": "sans"}
     },
     "connector": {
       "needs": {"x1": "number", "y1": "number", "x2": "number", "y2": "number", "color": "colour line", "width": "above 0"},
-      "can": {"start": "end", "end": "end", "startHead": "word head", "endHead": "word head", "route": "word route", "dash": "word dash", "text": "text", "startText": "text", "endText": "text", "textAt": "share", "textSize": "above 0", "font": "word font", "markdown": "switch", "cutCode": "switch", "via": "via", "legs": "legs", "bend": "number"},
+      "can": {"start": "end", "end": "end", "startHead": "word head", "endHead": "word head", "route": "word route", "dash": "word dash", "ends": "word ends", "text": "text", "startText": "text", "endText": "text", "textAt": "share", "textSize": "above 0", "font": "word font", "markdown": "switch", "cutCode": "switch", "via": "via", "legs": "legs", "bend": "number"},
       "defaults": {"color": "black", "width": 2, "font": "sans"}
     },
     "text": {
       "needs": {"x": "number", "y": "number", "text": "text", "size": "above 0", "color": "colour line"},
-      "can": {"w": "above 0", "font": "word font", "markdown": "switch", "cutCode": "switch"},
+      "can": {"w": "above 0", "font": "word font", "markdown": "switch", "cutCode": "switch", "angle": "angle"},
       "defaults": {"color": "black", "size": 24, "font": "sans"}
     },
     "note": {

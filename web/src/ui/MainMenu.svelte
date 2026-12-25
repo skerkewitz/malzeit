@@ -1,6 +1,6 @@
 <script lang="ts">
-  // The menu at the top left of the board: open, save, export and a new board or room
-  // (board-files, board-export, rooms, shape-meanings specs), with the board's name beside it, renamed in place
+  // The menu at the top left of the board: open, save, export, find and a new board or room
+  // (board-files, board-export, board-search, rooms, shape-meanings specs), with the board's name beside it, renamed in place
   // (page-layout spec, "Rename the board"). Its last item shows the version and leads to /info.
   import { BUILD, infoUrl } from "./build";
   import Button from "./Button.svelte";
@@ -18,6 +18,7 @@
     onopen,
     onsave,
     onexport,
+    onfind,
     onlegend,
     onnew,
     onmeanings,
@@ -37,6 +38,8 @@
     onopen: () => void;
     onsave: () => void;
     onexport: () => void;
+    /** Opens the search on the board. */
+    onfind: () => void;
     onlegend: () => void;
     onnew: () => void;
     /** Opens the help on what shapes and words mean. */
@@ -86,6 +89,7 @@
     { label: "Open", icon: "open", keys: KEYS.open, run: onopen },
     { label: "Save", icon: "save", keys: KEYS.save, run: onsave },
     { label: "Export", icon: "export", keys: KEYS.export, run: onexport },
+    { label: "Find on the board", icon: "search", keys: KEYS.find, run: onfind },
     { label: "Insert legend", icon: "legend", keys: "", run: onlegend },
     { label: inRoom ? "New room" : "New board", icon: "newBoard", keys: "", run: onnew },
     { label: "What shapes mean", icon: "help", keys: "", run: onmeanings },
@@ -118,7 +122,7 @@
       />
     {/snippet}
     {#each items as item, i (item.label)}
-      {#if i === 4 || i === 5}<span role="separator"></span>{/if}
+      {#if i === 5 || i === 6}<span role="separator"></span>{/if}
       <Button role="menuitem" name={item.label} icon={item.icon} onclick={() => choose(item.run)}>
         <span class="label">{item.label}{DIALOGS.has(item.label) ? "\u2026" : ""}</span>
         <span class="keys">{item.keys}</span>

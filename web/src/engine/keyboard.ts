@@ -51,6 +51,8 @@ export interface KeyCommands {
   endOffer(): void;
   /** Ends cropping; false when nothing was being cropped. */
   endCrop(): boolean;
+  /** Closes the search with its present hit selected; false when none is open. */
+  endSearch(): boolean;
   /** Moves the selection by (dx, dy), as a part of the run that `endNudge` ends; false when nothing can move. */
   nudge(dx: number, dy: number): false | void;
   endNudge(): void;
@@ -157,7 +159,7 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
     // is open on the page, such as a menu, a field or Zen Mode, had the key before.
     leave: (e) => {
       if (e.defaultPrevented) return false;
-      if (board.endCrop()) return;
+      if (board.endCrop() || board.endSearch()) return;
       if (board.offering()) board.endOffer();
       else if (board.selected()) board.selectOutwards();
       else if (!board.backToSelect()) board.nothingToEnd();

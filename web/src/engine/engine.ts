@@ -4,7 +4,7 @@ import { applyOp, Board, touchedIds, type Change, type Op, type Step } from "./b
 import { align, alignable, type AlignCommand } from "./align";
 import { arrange, framesLeftOut, type ArrangeCommand } from "./arrange";
 import { createArrivals } from "./arrivals";
-import { add, type FrameChanges, label, reframe, regrow, remove, replaceAll, reframed, restyle, restyledObject, styleAfter, styledKind, type StyleChanges, type StyledKind } from "./commands";
+import { add, type FrameChanges, label, reframe, regrow, remove, replaceAll, reframed, restyle, restyledInPlace, styleAfter, styledKind, type StyleChanges, type StyledKind } from "./commands";
 import { connectorTexts, type ConnectorLabel } from "./connectorText";
 import { createBoardClipboard } from "./boardClipboard";
 import { differences, pasteStyle, styleOf, type CopiedStyle, type StyleAttribute, type StyleDifference } from "./copiedStyle";
@@ -25,6 +25,7 @@ import { legendFor } from "./legend";
 import { forgetLayouts } from "./layoutCache";
 import { createLayers } from "./layers";
 import { keyOnTop } from "./order";
+import { createSearch, type BoardSearch } from "./boardSearch";
 import { createOverview, type Overview, type OverviewState } from "./overview";
 import { canRotate, rotate, type RotateCommand } from "./rotate";
 import { place, placeOf, type Place, type PlaceField } from "./place";
@@ -58,7 +59,7 @@ import { ShapeTool, stuckAsDrawn } from "./tools/shape";
 import { ConnectorWriter } from "./tools/connectorText";
 import { ShapeWriter } from "./tools/shapeText";
 import { TextTool } from "./tools/text";
-import { bounds, boundsOf, transform, translation, type Box } from "./transform";
+import { bounds, boundsOf, ownBox, transform, translation, type Box } from "./transform";
 import { resolvedText, type TextConflict } from "./tools/textWatch";
 import { drawBoardPicture, type BoardPicture } from "./boardPicture";
 import { drawPng, toSvg, type Ascent, type Background, type Shown } from "./export";
@@ -68,7 +69,7 @@ import type { PlacedText } from "./richText";
 import type { ConnectChoice } from "./tools/dots";
 import { givingUp, shownHints, type KeyHint, type ShownHint } from "./tools/keyHints";
 import { heldBy, NONE_HELD, type Held, type Point, type Recognition, type TextTarget, type Tool, type ToolContext, type ToolName } from "./tools/tool";
-import type { BoardEntry, BoardObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, OutlineStyle, PaletteEntry, ShapeEntry, TextFont, TextPlace, View } from "./types";
+import type { BoardEntry, BoardObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, LineEnds, OutlineStyle, PaletteEntry, ShapeEntry, TextFont, TextPlace, View } from "./types";
 
 /** What the tools make that keep some of their style apart: those of objects with text, and the highlighter. */
 const MAKES: Partial<Record<ToolName, StyledKind>> = { highlighter: "highlight", text: "text", note: "note", shape: "shape", line: "connector", arrow: "connector" };
@@ -100,6 +101,8 @@ export interface EngineState {
   /** The fill of new shapes, null for none; their outline style; the kind the shape tool draws. */
   fill: string | null;
   outline: OutlineStyle;
+  /** The ends of new arcs and connectors. */
+  ends: LineEnds;
   shapeKind: ShapeEntry;
   /** The heads, dash and route of new connectors. */
   connector: ConnectorStyle;
@@ -356,6 +359,8 @@ export interface Engine {
   /** Shows the selected objects, centred, at the zoom that fits them but not above 200%; nothing without a
    * selection (canvas-navigation spec, "Show the selection"). */
   showSelection(): void;
+  /** The search on the board (board-search spec). */
+  readonly search: BoardSearch;
   /** Shows the overview map in `container`, until the returned function is called (overview-map spec). */
   showOverview(container: HTMLElement): () => void;
   /** What the overview map shows, or null while there is none; for the browser tests. */
@@ -509,6 +514,8 @@ export interface Engine {
 
 /** The space left around the objects by showAll(), and beside them by showSelection(), in screen pixels. */
 export const SHOW_ALL_MARGIN = 40;
+/** The size of the letters in a diagram as Mermaid draws it. */
+const DIAGRAM_TEXT = 16;
 
 /** The space above and below the selection that showSelection() leaves, in screen pixels, for the toolbar and the quick bar
  * with the connect dots, and the largest zoom it takes. */
@@ -616,6 +623,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     picture: (o) => images.look(o),
     trails,
     laserColor: () => laserColor,
+    marks: (ctx) => search.draw(ctx),
   });
   const { canvas, size, visibleArea, liveChanged } = layers;
 
@@ -894,7 +902,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   function state(): EngineState {
-    const { color, width, highlightColor, highlightWidth, noteColor, noteMarkdown, textMarkdown, fill, outline, shapeKind, connector, connectorKind, textSize, shapeTextSize, connectorTextSize, font } = style;
+    const { color, width, highlightColor, highlightWidth, noteColor, noteMarkdown, textMarkdown, fill, outline, ends, shapeKind, connector, connectorKind, textSize, shapeTextSize, connectorTextSize, font } = style;
     return {
       font,
       textSize,
@@ -912,6 +920,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       textMarkdown,
       fill,
       outline,
+      ends,
       shapeKind,
       snapToObjects,
       keepFirst,
@@ -1073,10 +1082,19 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     sceneChanged();
     liveChanged();
     emitState();
+    search.boardChanged();
   }
 
   function selectedObjects(): BoardObject[] {
     return board.objects.filter((o) => selection.has(o.id));
+  }
+
+  function select(ids: string[]): void {
+    if (gesture.kind !== "none") return;
+    setTool("select");
+    selection.clear();
+    for (const id of ids) if (objectById(id)) selection.add(id);
+    context.selectionChanged();
   }
 
   function clearSelection(): void {
@@ -1323,6 +1341,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     sceneChanged();
     liveChanged();
     emitState();
+    search.boardChanged();
   }
 
   /** Records `change` as a part of `step`, recorded earlier. */
@@ -1507,6 +1526,24 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     // In a low window the selection comes before the space around it.
     if (box) showBox(box, SHOW_SELECTION_ZOOM, Math.min(SHOW_SELECTION_MARGIN, size.height / 4));
   }
+
+  const search = createSearch({
+    board,
+    measure,
+    view: () => view,
+    size,
+    goTo(next) {
+      if (next !== view) setView(next, true);
+      else for (const listener of userViewListeners) listener();
+    },
+    diagramText(o) {
+      const shown = o.type === "mermaid" ? diagrams.drawingOf(o) : null;
+      return shown && (DIAGRAM_TEXT * shown.box.w) / shown.drawing.width;
+    },
+    liveChanged,
+    select,
+    viewOnly: () => viewOnly,
+  });
 
   function showOverview(container: HTMLElement): () => void {
     const shown = createOverview(container, {
@@ -1826,6 +1863,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       tool.leave?.();
       endEdit();
       endOffer();
+      search.close();
       clearSelection();
       context.targetHovered(null);
       settle();
@@ -1888,6 +1926,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       writeOffered,
       endOffer,
       endCrop,
+      endSearch: search.end,
       nudge,
       endNudge,
       giveUpDrag,
@@ -1957,7 +1996,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       if (copiedStyle) void giveStyle(ids, copiedStyle, only);
     },
     previewStyle(changes, ids) {
-      layers.showAs(changes && ((o) => restyledObject(o, changes)), ids ?? (selection.size ? selection : editing));
+      layers.showAs(changes && ((o) => restyledInPlace(o, changes, measure)), ids ?? (selection.size ? selection : editing));
       // The controls show the style the objects have now.
       emitState();
     },
@@ -2017,6 +2056,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     showAll,
     showSelection,
+    search,
     showOverview,
     overviewState: () => overview?.state() ?? null,
     pixelsAt: layers.pixelsAt,
@@ -2068,7 +2108,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       const o = objectById(id);
       if (o?.type !== "text" && o?.type !== "note" && o?.type !== "shape") return null;
       const formatted = definitionOf(o).formatted?.(o, measure)[0]?.layout;
-      if (o.type === "text") return { size: o.size, w: bounds(o, measure).w, h: bounds(o, measure).h };
+      if (o.type === "text") return { size: o.size, w: ownBox(o, measure).w, h: ownBox(o, measure).h };
       if (formatted) return { size: formatted.size, w: formatted.width, h: formatted.height };
       const { size, lines } = o.type === "note" ? noteLayout(o, measure) : shapeTextLayout(o, measure);
       return { size, w: Math.max(...lines.map((line) => measure(line, size, { family: o.font }))), h: blockHeight(lines.length, size) };
@@ -2094,13 +2134,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     writeOffered() {
       writeOffered();
     },
-    select(ids) {
-      if (gesture.kind !== "none") return;
-      setTool("select");
-      selection.clear();
-      for (const id of ids) if (objectById(id)) selection.add(id);
-      context.selectionChanged();
-    },
+    select,
     hasConnected: (ids) => connectedCheck.adds(ids),
     selectConnected,
     writing() {

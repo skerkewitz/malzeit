@@ -54,7 +54,7 @@ function outcomes(press: (e: KeyboardEvent) => string | null): Record<string, st
 
 it.each([true, false])("the keys of the board, with something selected: %s", (selected) => {
   let done: string[] = [];
-  const answers: Record<string, unknown> = { selected, locked: false, offering: false, endCrop: false, giveUpDrag: false, endNudge: undefined };
+  const answers: Record<string, unknown> = { selected, locked: false, offering: false, endCrop: false, endSearch: false, giveUpDrag: false, endNudge: undefined };
   const board = new Proxy({} as KeyboardContext["board"], {
     get: (_, name: string) => (...args: unknown[]) => {
       if (name in answers) return answers[name];

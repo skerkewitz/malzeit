@@ -11,7 +11,7 @@ const base: ShapeObject = { id: "a", type: "shape", shape: "rect", x: 100, y: 10
 const kinds = MORE_SHAPES.map((s) => s.kind);
 const sizes = [[240, 120], [80, 200], [600, 40], [30, 30], [160, 160]] as const;
 const measure = (line: string, size: number) => line.length * size * 0.5;
-const of = (shape: ShapeKind, extra: Partial<ShapeObject> = {}): ShapeObject => ({ ...base, shape, ...(shape === "polygon" && { corners: [[0.5, 0], [1, 1], [0, 1]] }), ...extra });
+const of = (shape: ShapeKind, extra: Partial<ShapeObject> = {}): ShapeObject => ({ ...base, shape, ...(shape === "polygon" && { corners: [[0.5, 0], [1, 1], [0, 1]] }), ...(shape === "arc" && { arcStart: 0, arcEnd: 0 }), ...extra });
 
 describe.each(kinds)("the shape %s", (kind) => {
   it.each(sizes)("fills its box and holds its text area at %i x %i", (w, h) => {

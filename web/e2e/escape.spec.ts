@@ -4,6 +4,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { FORMAT_VERSION } from "../src/engine/format";
 import { type Board, expect, test } from "./fixtures";
+import { find, panel } from "./find";
 import { backOnBoard, pressUntilBack } from "./escapes";
 import { pastePicture } from "./pictures";
 import { drawn, sourceEditor, sourceText } from "./sources";
@@ -129,6 +130,8 @@ const STATES: [name: string, begin: (board: Board) => Promise<unknown>, shows: (
   ["an image rotated right", (b) => expectAngle(b, 90), quickBar, (b) => image(b).then(() => b.press("Shift+R"))],
   ["an image rotated left", (b) => expectAngle(b, 270), quickBar, (b) => image(b).then(() => b.press("Shift+L"))],
   ["one object of a group", (b) => select(b, "one").then(() => b.page.mouse.dblclick(...ON.one)), quickBar],
+  ["the search with a hit", (b) => find(b, "Lunch"), panel],
+  ["the search without a hit, with the pen", (b) => b.press("p").then(() => find(b, "nowhere")), panel],
   ["the overview map, with the pen", (b) => b.press("w").then(() => b.press("p")), (p) => p.getByRole("img", { name: "Overview map" })],
   ["Zen Mode", (b) => b.press("p").then(() => zen(b)), leaveZen],
   ["the laser pointer in Zen Mode", (b) => b.press("p").then(() => zen(b)).then(() => b.press("k")), leaveZen],
