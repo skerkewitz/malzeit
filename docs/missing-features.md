@@ -45,7 +45,7 @@ certain.
 |---|---|---|---|---|
 | Frames or sections | Yes | Yes | Yes | Yes: hold what is put in them, each with its own layout grids of squares, columns and rows, as in Figma, and frames in frames; no constraints |
 | Group, lock, bring to front or back | Yes | Yes | Yes | Yes: groups within groups, locks, front, back and one step past what overlaps |
-| Align, distribute, snap, grid | Yes | Yes | Yes | Yes: snaps to edges and middles while moving, resizing and drawing, and to a grid in three sizes that belongs to the board; not yet to equal gaps |
+| Align, distribute, snap, grid | Yes | Yes | Yes | Yes: snaps to edges and middles while moving, resizing and drawing, to equal gaps in a row or column while moving, and to a grid in three sizes that belongs to the board |
 | Moving with the arrow keys | Yes, further with Shift | Yes, by 1 and with Shift by 10; both can be changed | Not known | Yes: by 1 and with Shift by 10, without snapping; the steps cannot be changed |
 | Templates or libraries | 7,000+ | Many | Community libraries | No |
 | Search on the board | Yes | Yes | Yes | No |
@@ -158,7 +158,6 @@ a finished product (ADR-6J3TZBBB).
 | Gradients | A linear or radial gradient as a shape's fill (issue #417). |
 | Shadows | A shape that looks raised or sunken (issue #418). |
 | Polygons with curved sides | Corners that the outline runs through as a curve, without Bezier handles (issue #419). |
-| Snapping to equal gaps | While an object is moved near others in a row or column (issue #420). |
 | Letter spacing and more weights | For texts and the text in shapes (issue #421). |
 | Rotating texts and shapes | Images can be rotated already. The engine can turn any object with a box (ADR-6J3VPXSA); how a turned text is edited is to be settled. Notes, diagrams and frames stay upright (issue #279). |
 | Search | Proposal: search all text on the board (notes, texts, text in shapes, Mermaid sources, image names) and step through the hits, the view moving to each one (issue #83). |

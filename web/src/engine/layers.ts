@@ -354,6 +354,7 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
       squares: squares ? { step: gridStep(squares.step, zoom), x: frame.x, y: frame.y } : null,
       lines: { x: lines("columns"), y: lines("rows") },
       reach: SNAP_REACH / zoom,
+      frame: frame.id,
     };
   }
 

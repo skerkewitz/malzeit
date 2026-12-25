@@ -198,7 +198,8 @@ command is called Lock group. In a room everyone can unlock.
 
 What you move, resize or draw as a shape snaps to the edges and middles of the objects in view, and
 thin lines show what is in line. A pen stroke counts as the box around it, and small ones, such as
-handwriting, attract nothing. Hold Ctrl to place it freely, or switch snapping off at the bottom
+handwriting, attract nothing. What you move near others in a row or column also snaps to where the gaps are equal: after the
+last, before the first or in the middle between two. Short lines show the equal gaps with their length. Hold Ctrl to place it freely, or switch snapping off at the bottom
 left; the browser remembers that switch. A new board shows a grid to snap to; `G` or the grid button
 switches it off and on, and the menu beside it has small, medium and large squares. The grid belongs to the board: it is the same for
 everyone in a room and is saved in the file. With several objects or groups selected,
