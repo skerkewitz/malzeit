@@ -139,7 +139,8 @@ The steps are the `sker-pr` skill. For this project:
   runs that step alone, `--list` shows them. Read its warnings: it tells when
   `openspec/changes/` holds a change that is not archived, and when it left ruff out because
   neither ruff nor pipx is installed. CI runs the same on every pull request, the server
-  tests on Python 3.9 and 3.14 and on Windows, the browser tests in Chromium. A check added
+  tests on Python 3.9 and 3.14 and on Windows, the browser tests in Chromium, in four parts at the
+  same time that the required check `e2e` sums up. A check added
   to CI belongs in the script too.
 - Issues and pull requests share one row of numbers, so `#363` alone does not say which it is. In
   text for people (chat, pull requests, comments, docs) write "issue #357" or "PR #363", in tables
