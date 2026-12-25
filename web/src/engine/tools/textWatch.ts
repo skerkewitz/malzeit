@@ -5,8 +5,9 @@
 import type { Op } from "../board";
 import { duplicatesOf } from "../clipboard";
 import { withConnectorText } from "../connectorText";
-import { grownHeight } from "../shapes";
+import { grownHeight, resized } from "../shapes";
 import type { Measure } from "../text";
+import { keptInPlace } from "../transform";
 import type { BoardObject, TextPlace } from "../types";
 import type { EditField } from "./field";
 import type { ToolContext } from "./tool";
@@ -79,13 +80,12 @@ export class TextWatch {
 function withText(o: BoardObject, { mine: text, place }: TextConflict, measure: Measure): BoardObject | null {
   if (o.type === "connector") return withConnectorText(o, place ?? "text", text);
   if (o.type === "note") return { ...o, text };
-  if (o.type === "text") return text.trim() === "" ? null : { ...o, text };
+  if (o.type === "text") return text.trim() === "" ? null : keptInPlace(o, { ...o, text }, measure);
   if (o.type !== "shape") return null;
   const shape = { ...o };
   if (text === "") delete shape.text;
   else shape.text = text;
-  shape.h = grownHeight(shape, measure);
-  return shape;
+  return resized(shape, { w: shape.w, h: grownHeight(shape, measure) });
 }
 
 /** What keeping the user's text of `conflict`, or both texts, changes on `objects`: the text set

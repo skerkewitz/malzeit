@@ -435,20 +435,24 @@ test("make the fixtures of this version", async ({ page }) => {
     await page.keyboard.press("Escape");
   }
   await page.keyboard.press("v");
-  // From format 20: the image at an angle. Only a version that has the field shows it for a selected image.
-  const picture = (await objects(page)).find((o) => o.type === "image") as { x: number; y: number; w: number; h: number } | undefined;
-  if (picture) {
+  // From format 20: the image at an angle, and later the polygon and the text that wraps. Only a version that has the
+  // field for one of them shows it when that is selected.
+  const turn = async (x: number, y: number, degrees: number) => {
     await page.keyboard.press("Escape");
-    await page.mouse.click(picture.x + picture.w / 2, picture.y + picture.h / 2);
+    await page.mouse.click(x, y);
     await frame(page);
     const angle = inspector.getByRole("spinbutton", { name: "Angle", exact: true });
     if (await angle.isVisible()) {
-      await angle.fill("30");
+      await angle.fill(String(degrees));
       await page.keyboard.press("Enter");
     }
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
-  }
+  };
+  const picture = (await objects(page)).find((o) => o.type === "image") as { x: number; y: number; w: number; h: number } | undefined;
+  if (picture) await turn(picture.x + picture.w / 2, picture.y + picture.h / 2, 30);
+  if ((await objects(page)).some((o) => (o as { shape?: string }).shape === "polygon")) await turn(360, 560, 45);
+  if (hasWidth) await turn(850, 435, 270);
   await frame(page);
 
   const held = await objects(page);

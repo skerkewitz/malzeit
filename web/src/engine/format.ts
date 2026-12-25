@@ -33,7 +33,7 @@ import type { Arranged, BoardEntry, BoardObject } from "./types";
  * - frames in frames, and frames that are a layer in the drawing order (ADR-6J0YKWCT).
  * Version 20, of malzeit 0.14.0, adds:
  * - shapes without an outline (ADR-6J3V3P0S);
- * - images that are turned (ADR-6J3VPXSA);
+ * - images, shapes and texts that are turned (ADR-6J3VPXSA);
  * - strokes of the highlighter (ADR-6J3XA533);
  * - arcs (ADR-6J3Y3344), and lines with flat ends (ADR-6J3Y33PA);
  * - texts and shapes with a weight and a letter spacing (ADR-6J451XDN).

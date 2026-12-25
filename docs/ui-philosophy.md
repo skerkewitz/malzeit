@@ -285,7 +285,7 @@ Delete and Edit source have. Actions on the board rather than on a selection, su
 Select all, stay out of it.
 
 **Rotating is done at the object.** The rotate handle stands above the selection border and turns with it, and the angle shows beside it
-only during the drag. The quick bar keeps clear of it as of the connect dots. Turns by 90° are in More, and the exact angle is only in the inspector, below
+only during the drag. On a shape it is beyond the upper connect dot. The quick bar keeps clear of it as of the connect dots. Turns by 90° are in More, and the exact angle is only in the inspector, below
 the size.
 
 **Pasting a style can show first what it would change.** Paste parts of style… opens a list beside the

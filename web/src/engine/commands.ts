@@ -17,6 +17,7 @@ import { isLetterSpacing, isTextFont, isTextWeight } from "./palette";
 import { canLackOutline, grown, isShapeEntry, OUTLINE_STYLES, pickedTextSize } from "./shapes";
 import { realigned, reconnected, recoloured, reended, refilled, refitted, refonted, rekept, remarked, reoutlined, repapered, reradiused, reshaped, respaced, retextSized, retextWidened, reweighted, rewidened, rewrapped, rewritten, widthOf, type ConnectorStyle, type RadiusChange, type Style } from "./style";
 import type { Measure } from "./text";
+import { keptInPlace } from "./transform";
 import type { BoardEntry, BoardObject, LineEnds, OutlineStyle, ShapeEntry, TextAlign, TextFit, TextFont, TextWeight } from "./types";
 
 /** What a change of style sets; what is left out stays. Values an object cannot take leave it
@@ -64,7 +65,7 @@ export interface StyleChanges {
   keepRatio?: boolean;
 }
 
-/** `o` after `changes`, also for showing a style before it is one. */
+/** `o` after `changes`. */
 export function restyledObject(o: BoardObject, changes: StyleChanges): BoardObject {
   const { color, noteColor, width, fill, outline, ends, shapeKind, arcStart, arcEnd, hole, radius, connector, startExact, endExact, textColor, textSize, textWidth, font, weight, letterSpacing, textFit, textAlign, markdown, wrapCode, keepRatio } = changes;
   let out = color === undefined ? o : recoloured(o, color);
@@ -93,6 +94,11 @@ export function restyledObject(o: BoardObject, changes: StyleChanges): BoardObje
   if (wrapCode !== undefined) out = rewrapped(out, wrapCode);
   if (keepRatio !== undefined) out = rekept(out, keepRatio);
   return out;
+}
+
+/** The same with `o` where it was: what grows or shrinks at an angle does so from its own upper left corner. */
+export function restyledInPlace(o: BoardObject, changes: StyleChanges, measure: Measure): BoardObject {
+  return keptInPlace(o, restyledObject(o, changes), measure);
 }
 
 /** What a style is picked for: a type of object, or a stroke of the highlighter, which has a colour and a width of its
@@ -160,7 +166,7 @@ function updated(objects: readonly BoardObject[], ids: ReadonlySet<string>, chan
  * selection"). */
 export function restyle(objects: readonly BoardObject[], ids: ReadonlySet<string>, changes: StyleChanges, measure: Measure): Op | null {
   return updated(objects, ids, (before) => {
-    const after = restyledObject(before, changes);
+    const after = restyledInPlace(before, changes, measure);
     // A shape that grows stays as tall as its text needs, also in another kind or size.
     return after.type === "shape" && after !== before ? grown(after, measure) : after;
   });

@@ -299,6 +299,48 @@ test("A spaced title in an SVG: one text in weight 600, as wide as on the board 
   expect(Math.abs(drawn.from + (drawn.length - 12) / 2 - 450)).toBeLessThan(0.5);
 });
 
+test("Spaced text at an angle: it stays in the middle of a turned shape, a turned text grows from its beginning, and the field is upright there", { tag: "@regression" }, async ({ board }) => {
+  await open(board, [shape("s", 200, { h: 160, w: 160, angle: 90 }), text("t", 260, { x: 600, angle: 90 })]);
+  // Where the text, which reads downwards, is drawn: the first letter to the last.
+  const down = async (left: number, top: number, w: number, h: number) =>
+    board.page.evaluate(
+      ([x, y, w, h]) => {
+        const c = document.querySelector("canvas")!;
+        const dpr = c.width / c.clientWidth;
+        const wide = Math.round(w * dpr);
+        const { data } = c.getContext("2d")!.getImageData(Math.round(x * dpr), Math.round(y * dpr), wide, Math.round(h * dpr));
+        const rows: number[] = [];
+        for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 200 && data[i] < 100) rows.push(Math.floor(i / 4 / wide));
+        return [y + Math.min(...rows) / dpr, y + (Math.max(...rows) + 1) / dpr] as [number, number];
+      },
+      [left, top, w, h],
+    );
+  await board.click(...(await onScreen(board, 306, 206)));
+  await space(board, 50);
+  const [left, top] = await onScreen(board, 300, 200);
+  const [from, to] = await down(left + 4, top + 4, 152, 152);
+  expect(to - from).toBeGreaterThan(100);
+  expect(Math.abs(from - top - (top + 160 - to))).toBeLessThan(3);
+  const place = await onScreen(board, 600, 100);
+  const along = () => down(place[0], place[1], 90, 350);
+  const [start, end] = await along();
+  await board.press("Escape");
+  await board.click(place[0] + 35, (start + end) / 2);
+  expect(await board.selection()).toEqual(["t"]);
+  await space(board, 50);
+  await weight(board, "Semibold").click();
+  await board.press("Escape");
+  await board.frame();
+  const [first, last] = await along();
+  expect(Math.abs(first - start)).toBeLessThan(2);
+  expect(last - end).toBeGreaterThan(45);
+  await board.page.mouse.dblclick(left + 80, top + 80);
+  const field = board.page.getByRole("textbox", { name: "Shape text" });
+  await expect(field).toHaveCSS("letter-spacing", "12px");
+  const box = (await field.boundingBox())!;
+  expect(box.x + (box.width - 12) / 2).toBeCloseTo(left + 80, 0);
+});
+
 test("Weight and spacing in the quick bar: it shows neither", { tag: "@regression" }, async ({ board }) => {
   await open(board, [text("t", 200)]);
   await pick(board, "t");

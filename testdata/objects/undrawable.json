@@ -54,6 +54,8 @@
   {"name": "Fill by its name", "object": {"id": "o", "type": "image", "x": 0, "y": 0, "w": 48, "h": 32, "picture": "sha256-abababababababababababababababababababababababababababababababab", "fit": "fill"}},
   {"name": "An angle of a whole turn", "object": {"id": "o", "type": "image", "x": 0, "y": 0, "w": 48, "h": 32, "picture": "sha256-abababababababababababababababababababababababababababababababab", "angle": 360}},
   {"name": "An angle below 0", "object": {"id": "o", "type": "image", "x": 0, "y": 0, "w": 48, "h": 32, "picture": "sha256-abababababababababababababababababababababababababababababababab", "angle": -90}},
+  {"name": "A shape at an angle of a whole turn", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "angle": 360}},
+  {"name": "A text at an angle below 0", "object": {"id": "o", "type": "text", "x": 5, "y": 6, "text": "Hello", "size": 24, "color": "#1e1e1e", "angle": -90}},
   {"name": "An angle as text", "object": {"id": "o", "type": "image", "x": 0, "y": 0, "w": 48, "h": 32, "picture": "sha256-abababababababababababababababababababababababababababababababab", "angle": "90"}},
   {"name": "A stroke with a cut-off point", "object": {"id": "o", "type": "stroke", "points": "oGo", "color": "#e03131", "width": 3.5}},
   {"name": "A stroke with a stray character", "object": {"id": "o", "type": "stroke", "points": "oG!G", "color": "#e03131", "width": 3.5}},

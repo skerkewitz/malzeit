@@ -11,7 +11,7 @@ from tests import ROOT, TOOL
 from tests.server_cases import expand
 
 from board import Refused, apply_patches, in_order, left_after_undo, left_by_agent, locked_ids, prepare, steps_of, taking_back
-from objects import encode_points
+from objects import box_of, encode_points
 
 ROOMS = ROOT / "testdata" / "rooms" / "changes"
 
@@ -131,7 +131,38 @@ class PrepareTest(unittest.TestCase):
         # Its lower side on the board is its right one.
         self.assertEqual(find(board, names["#2"])["start"], {"id": "i", "fx": 1, "fy": 0.5})
         self.assertIn("angle has to be a number from 0 to below 360", self.refused([image], [{"set": "i", "props": {"angle": 360}}]))
-        self.assertIn('a shape has no "angle"', self.refused([box("a")], [{"set": "a", "props": {"angle": 90}}]))
+        self.assertIn('a note has no "angle"', self.refused([note("n")], [{"set": "n", "props": {"angle": 90}}]))
+
+    def test_the_angle_of_a_shape_and_of_a_text(self):
+        text = {"id": "t", "type": "text", "x": 0, "y": 0, "text": "Rows", "size": 24, "color": "#1e1e1e", "font": "sans"}
+        board, names = changed([box("a"), text], [
+            {"set": "a", "props": {"angle": 90}},
+            {"set": "t", "props": {"angle": 270}},
+            {"add": {"type": "connector", "start": {"id": "a", "fx": 1, "fy": 0.5}, "end": {"id": "t", "fx": 0, "fy": 0.5}}},
+        ])
+        self.assertEqual(find(board, "a"), {**box("a"), "angle": 90})
+        self.assertEqual(find(board, "t"), {**text, "angle": 270})
+        line = find(board, names["#2"])
+        self.assertAlmostEqual(line["x1"], 50, places=2)
+        self.assertAlmostEqual(line["y1"], 80, places=2)
+        # The beginning of a text that runs upwards is its lower end.
+        x, y, w, h = box_of(find(board, "t"))
+        self.assertGreater(h, w)
+        self.assertAlmostEqual(line["x2"], x + w / 2, places=2)
+        self.assertAlmostEqual(line["y2"], y + h, places=2)
+
+    def test_a_text_that_runs_upwards_grows_upwards(self):
+        upright = {"id": "t", "type": "text", "x": 0, "y": 0, "text": "Rows", "size": 24, "color": "#1e1e1e", "font": "sans"}
+        text, more = {**upright, "angle": 270}, {"text": "Rows of the table"}
+        board, _ = changed([text], [{"set": "t", "props": more}])
+        (x, y, _, h), (nx, ny, _, nh) = box_of(text), box_of(find(board, "t"))
+        self.assertGreater(nh, h + 50)
+        self.assertAlmostEqual(nx, x, places=2)
+        self.assertAlmostEqual(ny + nh, y + h, places=2)
+        # A place that is given counts, and an upright text has nothing to keep.
+        for before, props, place in ((text, {**more, "x": 5}, (5, 0)), (upright, more, (0, 0))):
+            board, _ = changed([before], [{"set": "t", "props": props}])
+            self.assertEqual((find(board, "t")["x"], find(board, "t")["y"]), place)
 
     def test_a_weight_and_a_letter_spacing(self):
         title = {"id": "t", "type": "text", "x": 0, "y": 0, "text": "TITLE"}

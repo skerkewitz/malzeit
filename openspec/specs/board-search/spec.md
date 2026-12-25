@@ -130,7 +130,7 @@ too large for the window its text SHALL be in sight. Going to a hit SHALL end fo
 - **THEN** she follows him no more
 
 ### Requirement: Marks on the hits
-While the search is open, every hit SHALL have a thin line around it, a connector around the text that was found, and the present one a stronger line. In the present hit the words that were
+While the search is open, every hit SHALL have a thin line around it, a connector around the text that was found and an object at an angle at that angle, and the present one a stronger line. In the present hit the words that were
 found SHALL be marked where the board shows them as text; those of diagrams and images SHALL NOT be. The marks SHALL NOT be saved, exported or seen by others.
 
 #### Scenario: Marks on the board
@@ -140,6 +140,10 @@ found SHALL be marked where the board shows them as text; those of diagrams and 
 #### Scenario: The words in the present hit
 - **WHEN** the present hit is a note that says "The API" and the user searches for "api"
 - **THEN** "API" is marked in the note
+
+#### Scenario: A label that runs upwards
+- **WHEN** the present hit is a text at 270° that says "Accounts payable" and the user searches for "payable"
+- **THEN** "payable" is marked where it stands on the board, and the line goes round the text at its angle
 
 #### Scenario: Seen by nobody else
 - **WHEN** Anna searches in a room with Stefan

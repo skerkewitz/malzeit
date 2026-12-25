@@ -6,6 +6,7 @@ import { newId } from "../ids";
 import { drawObject } from "../render";
 import { drawGuides } from "../snap";
 import { bounds, outlinePoints, pointInLoop } from "../transform";
+import { ownPlace } from "../turn";
 import type { BoardObject, ConnectorObject } from "../types";
 import { addedAt, connectionPoint, connectorLike, copyBeside, dotAt, drawDots, drawLine, drawPoints, drawPlace, opposite, endingAt, endingHints, type ConnectChoice, type Ending, type Side, type Source } from "./dots";
 import { drawHighlight } from "./handles";
@@ -81,7 +82,7 @@ export class Connecting {
       const { copy, line } = this.copyAt(drag.source, drag.side, drag.id);
       this.addAndWrite(copy, line);
     } else if (drag.line.end) this.add([drag.line]);
-    else if (!insideSource(drag.source, p, ctx)) {
+    else if (!insideSource(drag.source, p)) {
       this.waiting = { line: drag.line, source: drag.source };
       ctx.selectionChanged();
     }
@@ -184,10 +185,10 @@ export class Connecting {
   }
 }
 
-/** Whether `p` is in the box of `source`. */
-function insideSource(source: Source, p: Point, ctx: ToolContext): boolean {
-  const b = bounds(source, ctx.measure);
-  return p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
+/** Whether `p` is in the box of `source`, which turns with it. */
+function insideSource(source: Source, p: Point): boolean {
+  const { x, y } = ownPlace(p, source);
+  return x >= source.x && x <= source.x + source.w && y >= source.y && y <= source.y + source.h;
 }
 
 /** The ids of what the end of a connector from `source` does not stick to with the pointer at `p`: itself, and
