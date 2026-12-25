@@ -1,9 +1,9 @@
-// Draws shadows on a canvas (ADR-6J4ZC45P). Blurring anew in every frame is too slow for a board with many of them, so the scene keeps
+// Draws shadows on a canvas (ADR-6J5JK3YK). Blurring anew in every frame is too slow for a board with many of them, so the scene keeps
 // each object's shadows on one side of its outline as a finished picture, in the pixels of the screen, until the object,
 // its angle or the zoom changes. Exports and what a tool previews draw them without one.
 import { around, boxOf, corners, type Box } from "./box";
 import { tracePath } from "./path";
-import { reachOfShadows, type Caster } from "./shadow";
+import { beyond, reachOfShadows, type Caster } from "./shadow";
 import type { Shadow } from "./types";
 
 type Canvas2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -29,7 +29,7 @@ interface Kept {
   frame: number;
 }
 
-function outlined(ctx: Canvas2D, { segs }: Caster, within?: Box): void {
+function outlined(ctx: Canvas2D, { segs }: Pick<Caster, "segs">, within?: Box): void {
   ctx.beginPath();
   if (within) ctx.rect(within.x, within.y, within.w, within.h);
   tracePath(ctx, segs);
@@ -48,7 +48,7 @@ function drawShadow(ctx: Canvas2D, of: Caster, s: Shadow): void {
   const rule = of.evenOdd ? "evenodd" : "nonzero";
   ctx.save();
   if (s.inside) {
-    outlined(ctx, of);
+    outlined(ctx, { segs: of.within ?? of.segs });
     ctx.clip(rule);
   } else if (of.seeThrough) {
     outlined(ctx, of, far);
@@ -76,15 +76,96 @@ function drawShadow(ctx: Canvas2D, of: Caster, s: Shadow): void {
   ctx.restore();
 }
 
+/** The canvases shadows are put together on. Making new ones for each shadow takes several times as long as the drawing. */
+const sheets: Canvas2D[] = [];
+
+/** The `i`-th canvas, empty for at least `w` by `h` pixels. */
+function sheetOf(i: 0 | 1, w: number, h: number): Canvas2D {
+  let sheet = sheets[i];
+  if (!sheet || sheet.canvas.width < w || sheet.canvas.height < h) {
+    const size = { width: Math.max(w, sheet?.canvas.width ?? 0), height: Math.max(h, sheet?.canvas.height ?? 0) };
+    // One for a large export is not kept.
+    const keep = size.width * size.height <= LARGEST;
+    const { width, height } = keep ? size : { width: w, height: h };
+    sheet = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(width, height).getContext("2d")! : Object.assign(document.createElement("canvas"), { width, height }).getContext("2d")!;
+    if (keep) sheets[i] = sheet;
+  }
+  sheet.setTransform(1, 0, 0, 1, 0, 0);
+  sheet.globalCompositeOperation = "source-over";
+  sheet.clearRect(0, 0, w, h);
+  return sheet;
+}
+
+/** Draws the shadows of an outline with a line. Fill and line throw one shadow together, and one inside is thrown by all but what the
+ * line leaves of the fill. No path is that, so it is drawn on a sheet, which then throws the shadow. */
+function drawLined(ctx: Canvas2D, of: Caster, line: NonNullable<Caster["line"]>, shadows: readonly Shadow[]): void {
+  const inside = !!shadows[0].inside;
+  const { a, b, c, d, e, f } = ctx.getTransform();
+  const scale = Math.hypot(a, b);
+  // What lies further away than the shadows reach is not seen on the canvas.
+  const room = Math.ceil(reachOfShadows(shadows) * scale) + 2;
+  const at = onCanvas(ctx, around(of.box, beyond(of)));
+  const left = Math.floor(Math.max(at.x, -room)) - room;
+  const top = Math.floor(Math.max(at.y, -room)) - room;
+  const w = Math.ceil(Math.min(at.x + at.w, ctx.canvas.width + room)) + room - left;
+  const h = Math.ceil(Math.min(at.y + at.h, ctx.canvas.height + room)) + room - top;
+  if (w <= 2 * room || h <= 2 * room) return;
+  const thrower = sheetOf(0, w, h);
+  if (inside) {
+    thrower.fillRect(0, 0, w, h);
+    thrower.globalCompositeOperation = "destination-out";
+  }
+  thrower.setTransform(a, b, c, d, e - left, f - top);
+  outlined(thrower, of);
+  thrower.fill(of.evenOdd ? "evenodd" : "nonzero");
+  thrower.globalCompositeOperation = "source-over";
+  thrower.lineWidth = line.width;
+  thrower.lineCap = line.flat ? "butt" : "round";
+  thrower.lineJoin = "round";
+  thrower.setLineDash(line.dash);
+  thrower.stroke();
+  // Where a shadow would be seen on what throws it, or through its line, it is cut out, on a sheet of its own.
+  const cut = (inside ? !of.within : of.seeThrough) ? sheetOf(1, w, h) : null;
+  const on = cut ?? ctx;
+  const [x, y] = cut ? [0, 0] : [left, top];
+  // The sheet lies to the left of the canvas, so that only its shadow is seen.
+  const away = w + Math.max(0, x) + 10;
+  on.save();
+  if (inside && of.within) {
+    outlined(on, { segs: of.within });
+    on.clip(of.evenOdd ? "evenodd" : "nonzero");
+  }
+  on.setTransform(1, 0, 0, 1, 0, 0);
+  for (const s of [...shadows].reverse()) {
+    on.shadowColor = s.color;
+    on.shadowBlur = 2 * s.blur * scale;
+    on.shadowOffsetX = away + s.x * scale;
+    on.shadowOffsetY = s.y * scale;
+    on.drawImage(thrower.canvas, 0, 0, w, h, x - away, y, w, h);
+  }
+  on.restore();
+  if (!cut) return;
+  cut.globalCompositeOperation = "destination-out";
+  cut.drawImage(thrower.canvas, 0, 0, w, h, 0, 0, w, h);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(cut.canvas, 0, 0, w, h, left, top, w, h);
+  ctx.restore();
+}
+
 /** Draws `shadows`, which all lie on one side of the outline, without a picture. */
 export function drawShadows(ctx: Canvas2D, of: Caster, shadows: readonly Shadow[]): void {
+  if (of.line) {
+    drawLined(ctx, of, of.line, shadows);
+    return;
+  }
   for (const s of [...shadows].reverse()) drawShadow(ctx, of, s);
 }
 
 /** The outline of `of`, and what else its shadows go by, but not where it lies. */
-function lookOf({ segs, box, evenOdd, seeThrough }: Caster, shadows: readonly Shadow[], angle: number): string {
+function lookOf({ segs, box, line, within, evenOdd, seeThrough }: Caster, shadows: readonly Shadow[], angle: number): string {
   const outline = segs.map((seg) => (seg.op === "Z" ? "Z" : seg.op + seg.p.map((v, i) => Math.round((v - (i % 2 ? box.y : box.x)) * 100)).join()));
-  return `${angle} ${evenOdd} ${seeThrough} ${JSON.stringify(shadows)} ${outline.join("")}`;
+  return `${angle} ${evenOdd} ${seeThrough} ${JSON.stringify([shadows, line, !!within])} ${outline.join("")}`;
 }
 
 /** The pictures of one canvas. `begin` stands before a frame and `end` after it. */
@@ -117,7 +198,7 @@ export class ShadowPictures {
 
   draw(ctx: CanvasRenderingContext2D, of: Caster, shadows: readonly Shadow[]): void {
     const inside = !!shadows[0].inside;
-    const box = inside ? of.box : around(of.box, reachOfShadows(shadows));
+    const box = inside ? of.box : around(of.box, beyond(of) + reachOfShadows(shadows));
     const at = onCanvas(ctx, box);
     const { canvas } = ctx;
     if (at.x > canvas.width || at.y > canvas.height || at.x + at.w < 0 || at.y + at.h < 0) return;

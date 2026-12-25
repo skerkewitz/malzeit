@@ -213,9 +213,10 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
 - `"outline": "none"` suits a coloured area behind other things, a header cell or a bar. It counts only with a `fill` or a
   `text`, on an `arc` only with a `fill`: without them the shape is drawn with a solid line. `color` stays the colour of the text.
 - `"shadow": "raised"` makes a shape or an image look as if it lay above the board, as a button does, and `"sunken"` as if it lay
-  below, as a display or a text field does. One of your own is `{"x": 0, "y": 6, "blur": 7, "color": "#0000003d"}`: how far it lies to
-  the right and down (-200 to 200), its blur (0 to 100) and its colour, best with an opacity; with `"inside": true` it lies on the
-  shape. A shape shows it only with a `fill`. The light comes from above, however the shape is turned.
+  below, as a display or a text field does. Both get larger with the shape, up to a shorter side of 300. One of your own is
+  `{"x": 0, "y": 6, "blur": 7, "color": "#0000003d"}`: how far it lies to the right and down (-200 to 200), its blur (0 to 100) and
+  its colour, best with an opacity; with `"inside": true` it lies on the shape. A shape shows it only with a `fill`, and it starts at
+  the edge of the outline. The light comes from above, however the shape is turned.
 - A `gradient` makes the `fill` of a shape one: the `fill` is its first colour, and the gradient goes on to a second one, as
   `"fill": "#f8f9fa", "gradient": {"kind": "linear", "from": [0.5, 0], "to": [0.5, 1], "stops": [[1, "#ced4da"]]}` from top to
   bottom. `from` and `to` are shares of the shape's box and may lie outside it. A `radial` one has its centre at `from` and reaches as far

@@ -3,7 +3,7 @@
 import { checkedArc } from "../arc";
 import { colorIn, opacityOf, opaque } from "../color";
 import { around, boxOf, corners as cornersAround, distanceToBox, distanceToLoop, distanceToPolyline, placed, pointInLoop, type Box } from "../box";
-import { alignOf, checkedCorners, cornerRadius, cornersOf, dashPattern, DEFAULT_TEXT_SIZE, entryOf, isFilled, isFormMeaning, isSeeThrough, isShapeKind, MAX_RADIUS, MAX_TEXT_SIZE, MIN_TEXT_SIZE, outlineOf, outlineWidth, shapeFormatted, shapeName, shapePaths, shapePolygon, shapeTextLayout, type ShapeTextLayout, wholePolygon } from "../shapes";
+import { alignOf, checkedCorners, cornerRadius, cornersOf, dashPattern, DEFAULT_TEXT_SIZE, edgeOf, entryOf, isFilled, isFormMeaning, isSeeThrough, isShapeKind, MAX_RADIUS, MAX_TEXT_SIZE, MIN_TEXT_SIZE, outlineOf, outlineWidth, shapeFormatted, shapeName, shapePaths, shapePolygon, shapeTextLayout, type ShapeTextLayout, wholePolygon } from "../shapes";
 import { checkedGradient, fillOf } from "../gradient";
 import { isFlat } from "../lineEnds";
 import { readable } from "../markdown";
@@ -11,7 +11,7 @@ import type { Painter } from "../painter";
 import { checkedPolygon, checkedSmooth, isCurved } from "../polygon";
 import { drawRich, type PlacedText } from "../richText";
 import type { TypedLines } from "../search";
-import { shaded, SHADOW_LENGTH } from "../shadow";
+import { shaded, SHADOW_LENGTH, shadowsOf } from "../shadow";
 import { MAX_WIDTH, MIN_WIDTH } from "../style";
 import { faceOf, LINE_HEIGHT, measureIn, type Measure } from "../text";
 import type { Corners, ShapeObject } from "../types";
@@ -181,7 +181,7 @@ export const shape = turnable<ShapeObject>({
     const shadow = isFilled(o) && o.shadow;
     const apart = (opacity < 1 || !lined || shadow) && fill;
     const filled = () => painter.path(paths.outline, { fill: fill!, ...as, ...evenOdd });
-    if (shadow) shaded(painter, { owner: o, segs: paths.outline, evenOdd: o.shape === "polygon", box: formOf(o), seeThrough: isSeeThrough(o) }, shadow, filled);
+    if (shadow) shaded(painter, { owner: o, segs: paths.outline, evenOdd: o.shape === "polygon", box: formOf(o), seeThrough: isSeeThrough(o) || (lined && opacity < 1), ...(lined && { line: { ...line, seeThrough: opacity < 1 }, edge: (by) => edgeOf(o, by) }) }, shadowsOf(shadow, o), filled);
     else if (apart) filled();
     const text = withoutText || !o.text ? null : (shapeFormatted(o, measure) ?? shapeTextLayout(o, measure));
     // A text in a colour of its own has the opacity of that colour, and is drawn after the outline.

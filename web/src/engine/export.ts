@@ -13,7 +13,7 @@ import { DIAGRAM_ERROR, DIAGRAM_ERROR_TEXT, glyphTop, HALF_LEADING, PLACEHOLDER,
 import { svgPath, type Seg } from "./path";
 import { dataUrl, type Picture } from "./picture";
 import { CanvasPainter, type PictureLook } from "./render";
-import { shadowFilter, type Caster } from "./shadow";
+import { HOLDS, shadowFilter, THROWS, type Caster } from "./shadow";
 import { embeddedFonts, UsedCharacters } from "./fonts";
 import { familyOf, FONT_FAMILY, weightOf, type FontStyle, type Measure } from "./text";
 import type { BoardObject, ImageObject, MermaidObject, Shadow } from "./types";
@@ -134,6 +134,11 @@ export function toSvg(
   ].join("\n");
 }
 
+/** The attributes of `line` without its colour. */
+function strokeOf({ width, flat, dash }: Omit<NonNullable<Paint["line"]>, "color">): string {
+  return ` stroke-width="${n(width)}" stroke-linecap="${flat ? "butt" : "round"}" stroke-linejoin="round"${dash?.length ? ` stroke-dasharray="${dash.map(n).join(" ")}"` : ""}`;
+}
+
 /** Writes what the board draws as SVG elements. */
 class SvgPainter implements Painter {
   readonly pixel = 1;
@@ -159,8 +164,7 @@ class SvgPainter implements Painter {
   /** Rectangles and ellipses stay SVG rectangles and ellipses, which other programs edit as
    * such. */
   path(segs: readonly Seg[], { fill, line, as, evenOdd }: Paint): void {
-    const dash = line?.dash?.length ? ` stroke-dasharray="${line.dash.map(n).join(" ")}"` : "";
-    const stroke = line ? ` ${colored("stroke", line.color)} stroke-width="${n(line.width)}" stroke-linecap="${line.flat ? "butt" : "round"}" stroke-linejoin="round"${dash}` : "";
+    const stroke = line ? ` ${colored("stroke", line.color)}${strokeOf(line)}` : "";
     const paint = `${fill ? (typeof fill === "string" ? colored("fill", fill) : `fill="url(#${this.gradient(fill)})"`) + (evenOdd ? ' fill-rule="evenodd"' : "") : 'fill="none"'}${stroke}`;
     if (as?.kind === "rect") this.body.push(`<rect ${boxAttributes(as.box)} ${paint}/>`);
     else if (as?.kind === "ellipse") {
@@ -236,7 +240,12 @@ class SvgPainter implements Painter {
   shadows(of: Caster, shadows: readonly Shadow[]): void {
     const id = `shadow-${++this.shadowed}`;
     this.defs.push(shadowFilter(id, of, shadows, this.angle, n));
-    this.body.push(`<path d="${svgPath(of.segs, n)}"${of.evenOdd ? ' fill-rule="evenodd"' : ""} filter="url(#${id})"/>`);
+    const { line } = of;
+    const paint = line ? ` fill="${THROWS}" stroke="${shadows[0].inside ? HOLDS : THROWS}"${strokeOf(line)}` : "";
+    const rule = (of.within && of.evenOdd && ' clip-rule="evenodd"') || "";
+    if (of.within) this.defs.push(`<clipPath id="${id}-within"><path d="${svgPath(of.within, n)}"${rule}/></clipPath>`);
+    const [start, end] = of.within ? [`<g clip-path="url(#${id}-within)">`, "</g>"] : ["", ""];
+    this.body.push(`${start}<path d="${svgPath(of.segs, n)}"${of.evenOdd ? ' fill-rule="evenodd"' : ""}${paint} filter="url(#${id})"/>${end}`);
   }
 
   text(block: TextBlock): void {

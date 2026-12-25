@@ -7,7 +7,7 @@ import { drawnBox } from "../src/engine/drawnBox";
 import { toSvg } from "../src/engine/export";
 import { checkedObject } from "../src/engine/format";
 import { bounds } from "../src/engine/transform";
-import { changedShadow, type Caster } from "../src/engine/shadow";
+import { changedShadow, shadowsOf, type Caster } from "../src/engine/shadow";
 import { ShadowPictures } from "../src/engine/shadowPictures";
 import { canLackOutline, isSeeThrough, outlineOf } from "../src/engine/shapes";
 import { DEFAULT_STYLE, newFormIn } from "../src/engine/style";
@@ -45,6 +45,15 @@ describe("a pick in the inspector", () => {
     expect(changedShadow(own, "custom")).toBe(own);
   });
 
+  it("starts Custom on a large object with the wide shadow it shows there", () => {
+    const large = { w: 840, h: 400 };
+    expect(restyledObject(shape({ ...large, shadow: "raised" }), { shadow: "custom" })).toMatchObject({ shadow: { x: 0, y: 18, blur: 21, color: "#00000052" } });
+    expect(restyledObject(image({ ...large, shadow: "sunken" }), { shadow: "custom" })).toMatchObject({ shadow: { x: 0, y: 9, blur: 12, color: "#00000052", inside: true } });
+    // One between has numbers as the inspector writes them: 37 above 100 make 1.37 times 6, 8.22.
+    expect(restyledObject(shape({ h: 137 }), { shadow: "custom" })).toMatchObject({ shadow: { y: 8.2, blur: 9.6 } });
+    expect(restyledObject(shape({ ...large, shadow: own }), { shadow: "custom" })).toMatchObject({ shadow: own });
+  });
+
   it("changes parts of a custom shadow within the limits, and no other look", () => {
     expect(changedShadow(own, { x: -999, y: 7.26, blur: 1e9 })).toEqual({ ...own, x: -200, y: 7.3, blur: 100 });
     expect(changedShadow(own, { blur: -5, color: "red" })).toEqual({ ...own, blur: 0 });
@@ -53,6 +62,24 @@ describe("a pick in the inspector", () => {
     expect(changedShadow(changedShadow(own, { inside: true }), { x: 4 })).toEqual({ ...own, inside: true });
     expect(changedShadow("raised", { blur: 20 })).toBe("raised");
     expect(changedShadow(null, { blur: 20 })).toBeNull();
+  });
+});
+
+describe("Raised and Sunken", () => {
+  const sizes = (look: "raised" | "sunken", w: number, h: number) => shadowsOf(look, { w, h }).map(({ y, blur, color }) => [+y.toFixed(3), +blur.toFixed(3), color]);
+
+  it("keep one look up to a shorter side of 100, and another from 300 on", () => {
+    const small = [[1, 0, "#ffffff66"], [1, 1, "#00000038"], [6, 7, "#0000003d"]];
+    const large = [[1.732, 0, "#ffffff66"], [1.732, 1.732, "#00000047"], [18, 21, "#00000052"]];
+    for (const [w, h] of [[20, 10], [200, 100], [100, 4000]]) expect(sizes("raised", w, h)).toEqual(small);
+    for (const [w, h] of [[300, 300], [840, 840], [4000, 300]]) expect(sizes("raised", w, h)).toEqual(large);
+    expect(sizes("sunken", 100, 100)).toEqual([[1, 1, "#00000047"], [3, 4, "#00000033"], [1, 0, "#ffffff59"]]);
+    expect(sizes("sunken", 300, 300)).toEqual([[1.732, 1.732, "#0000005c"], [9, 12, "#00000052"], [1.732, 0, "#ffffff59"]]);
+  });
+
+  it("grow evenly in between, and a custom one not at all", () => {
+    expect(sizes("raised", 200, 500)[2]).toEqual([12, 14, "#00000048"]);
+    expect(shadowsOf(own, { w: 840, h: 840 })).toEqual([own]);
   });
 });
 
@@ -116,8 +143,13 @@ describe("what a shadow counts for", () => {
   it("belongs to the exported area and not to the object's box", () => {
     const o = shape({ shadow: own });
     expect(bounds(o, measure)).toEqual({ x: 100, y: 100, w: 200, h: 100 });
-    // 40 down and three times the blur of 5.
-    expect(box(o).y + box(o).h).toBe(255);
+    // 40 down and three times the blur of 5, from the outer edge of an outline 2 wide.
+    expect(box(o).y + box(o).h).toBe(256);
+    expect(box({ ...o, width: 16 }).y + box({ ...o, width: 16 }).h).toBe(263);
+    expect(box({ ...o, outline: "none" }).y + box({ ...o, outline: "none" }).h).toBe(255);
+    const panel = box(shape({ w: 840, h: 840, width: 16, shadow: "raised" }));
+    // 18 down and three times the blur of 21, and to the sides the blur alone.
+    expect([panel.x, panel.y + panel.h]).toEqual([100 - 8 - 63, 940 + 8 + 18 + 63]);
     expect(box(shape({ shadow: { ...own, inside: true } }))).toEqual(box(shape()));
     expect(box(image({ shadow: own })).h).toBe(95);
   });
@@ -125,7 +157,7 @@ describe("what a shadow counts for", () => {
   it("lies below the object at every angle", () => {
     for (const angle of [90, 180, 270]) {
       const [plain, shaded] = [box(shape({ angle })), box(shape({ angle, shadow: own }))];
-      expect(shaded.y + shaded.h).toBeCloseTo(bounds(shape({ angle }), measure).y + bounds(shape({ angle }), measure).h + 55, 6);
+      expect(shaded.y + shaded.h).toBeCloseTo(bounds(shape({ angle }), measure).y + bounds(shape({ angle }), measure).h + 56, 6);
       expect(shaded.y).toBeCloseTo(plain.y, 6);
     }
     expect(svg(shape({ angle: 180, shadow: own }))).toContain('dx="-4" dy="-40"');
@@ -138,6 +170,40 @@ describe("what a shadow counts for", () => {
     expect(svg(shape({ shadow: own }))).not.toContain(cut);
     expect(svg(shape({ shadow: own, fill: "#a5d8ff80" }))).toContain(cut);
     expect(svg(image({ shadow: own }))).toContain(cut);
+    expect(svg(shape({ shadow: own, color: "#1e1e1e80" }))).toContain(cut);
+    expect(svg(shape({ shadow: own, color: "#1e1e1e80", outline: "none" }))).not.toContain(cut);
+  });
+});
+
+describe("an outline in an SVG", () => {
+  const thrower = (o: ShapeObject) => /<path[^>]*filter="url[^>]*>/.exec(svg(o))![0];
+
+  it("throws the shadow with the fill, as wide and as dashed as it is drawn", () => {
+    expect(thrower(shape({ shape: "diamond", width: 16, shadow: own }))).toContain('stroke-width="16"');
+    expect(thrower(shape({ shape: "diamond", width: 16, shadow: own, outline: "dashed" }))).toContain('stroke-dasharray="64 48"');
+    expect(thrower(shape({ shape: "diamond", shadow: own, outline: "none" }))).not.toContain("stroke");
+  });
+
+  it("is left out of what throws a shadow inside", () => {
+    const inside = { ...own, inside: true as const };
+    expect(thrower(shape({ shape: "diamond", shadow: inside }))).toMatch(/fill="#ff0000" stroke="#000000"/);
+    expect(svg(shape({ shape: "diamond", shadow: inside }))).toContain("<feColorMatrix");
+    expect(svg(shape({ shape: "diamond", shadow: own }))).not.toContain("<feColorMatrix");
+    expect(svg(shape({ shape: "diamond", shadow: inside, outline: "none" }))).not.toContain("<feColorMatrix");
+  });
+
+  it("covers the edge of a shadow inside, which ends below it, unless it is see-through", () => {
+    const inside = { ...own, inside: true as const };
+    expect(svg(shape({ width: 16, shadow: inside }))).toMatch(/<clipPath id="shadow-1-within"><path d="M100 100 L300 100 L300 200 L100 200 Z"/);
+    expect(svg(shape({ width: 16, shadow: inside, color: "#1e1e1e80" }))).not.toContain("<clipPath");
+    expect(svg(shape({ shadow: inside, outline: "none" }))).not.toContain("<clipPath");
+  });
+
+  it("needs no part in it on a rectangle and a circle, whose edge of the line is a path", () => {
+    expect(thrower(shape({ width: 16, shadow: own }))).toMatch(/^<path d="M100 92 L300 92 [^"]*" filter/);
+    expect(thrower(shape({ width: 16, shadow: { ...own, inside: true } }))).toContain('d="M108 108 L292 108 L292 192 L108 192 Z"');
+    expect(thrower(shape({ h: 200, shape: "ellipse", width: 16, shadow: own }))).toMatch(/^<path d="M308 200 C[^"]*" filter/);
+    for (const more of [{ shape: "ellipse" }, { outline: "dashed" }, { width: 120, shadow: { ...own, inside: true } }] as const) expect(thrower(shape({ shadow: own, ...more }))).toContain("stroke-width");
   });
 });
 
@@ -195,6 +261,14 @@ describe("the pictures that are kept", () => {
     expect(calls.images[3][0] - calls.images[0][0]).toBeCloseTo(50, 6);
     frame(pictures, ctx, [caster("a", 100, 120)]);
     expect([made, closed, pictures.size.pictures]).toEqual([2, 1, 1]);
+  });
+
+  it("are made anew when only the outline changes", () => {
+    const { ctx } = canvas();
+    const pictures = new ShadowPictures();
+    const lined = (width: number): Caster => ({ ...caster(), line: { width, dash: [], flat: false, seeThrough: false } });
+    for (const width of [2, 2, 16]) frame(pictures, ctx, [lined(width)]);
+    expect([made, pictures.size.pictures]).toEqual([2, 1]);
   });
 
   it("are stretched while the zoom changes, and made anew when it rests", () => {
