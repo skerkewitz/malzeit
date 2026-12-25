@@ -7,7 +7,7 @@ import { colorIn } from "./color";
 import { hasCodeBlock } from "./markdown";
 import { definitionOf } from "./objects";
 import { PENTAGON, polygonThrough } from "./polygon";
-import { COLORS, isHeadShape, isTextFont, NOTE_COLORS } from "./palette";
+import { COLORS, HIGHLIGHT_COLORS, isHeadShape, isTextFont, NOTE_COLORS } from "./palette";
 import { withTextWidth } from "./textObject";
 import type { BoardObject, ConnectorObject, DashStyle, HeadShape, NoteObject, OutlineStyle, PolygonCorner, Route, ShapeEntry, ShapeObject, TextAlign, TextFit, TextFont, TextObject } from "./types";
 
@@ -17,6 +17,8 @@ export const WIDTH_STOPS = [1, 1.5, 2, 3, 4, 6, 8, 12, 16, 24] as const;
 export const MIN_WIDTH = 0.5;
 export const MAX_WIDTH = 50;
 export const DEFAULT_WIDTH = 3;
+/** The highlighter's width at first: about the height of a line of text at the usual size. */
+export const HIGHLIGHT_WIDTH = 24;
 
 /** `value` as a width: rounded to a tenth and kept between MIN_WIDTH and MAX_WIDTH; null for
  * what is no number. */
@@ -104,11 +106,14 @@ export function reended(object: BoardObject, which: "start" | "end", on: boolean
   return { ...object, [which]: next };
 }
 
-export { COLORS, FILL_COLORS, HEAD_SHAPES, NOTE_COLORS, TEXT_COLORS, TEXT_FONTS } from "./palette";
+export { COLORS, FILL_COLORS, HEAD_SHAPES, HIGHLIGHT_COLORS, NOTE_COLORS, TEXT_COLORS, TEXT_FONTS } from "./palette";
 
 export interface Style {
   color: string;
   width: number;
+  /** The colour and width of the highlighter, apart from those of all other lines. */
+  highlightColor: string;
+  highlightWidth: number;
   noteColor: string;
   /** Whether new notes read their text as Markdown (formatted-text spec). */
   noteMarkdown: boolean;
@@ -144,7 +149,7 @@ export function newTextOn(type: "shape" | "connector", style: Style): NewText & 
   return { ...newTextIn(style), ...(size !== usual && { textSize: size }) };
 }
 
-export const DEFAULT_STYLE: Style = { textSize: DEFAULT_TEXT_SIZE, shapeTextSize: DEFAULT_TEXT_SIZE, connectorTextSize: CONNECTOR_TEXT_SIZE, font: "sans", color: COLORS[0].value, width: DEFAULT_WIDTH, noteColor: NOTE_COLORS[0].value, noteMarkdown: true, textMarkdown: true, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" };
+export const DEFAULT_STYLE: Style = { textSize: DEFAULT_TEXT_SIZE, shapeTextSize: DEFAULT_TEXT_SIZE, connectorTextSize: CONNECTOR_TEXT_SIZE, font: "sans", color: COLORS[0].value, width: DEFAULT_WIDTH, highlightColor: HIGHLIGHT_COLORS[0].value, highlightWidth: HIGHLIGHT_WIDTH, noteColor: NOTE_COLORS[0].value, noteMarkdown: true, textMarkdown: true, fill: null, outline: "solid", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" };
 
 /** The fill and the outline of a new shape in `style`. Without a fill it starts with an outline also after
  * None was picked: it has no text yet, and the outline would go with the first word. */

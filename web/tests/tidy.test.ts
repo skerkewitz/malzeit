@@ -41,6 +41,11 @@ function after(op: Op | null): BoardObject[] {
 }
 
 describe("tidy", () => {
+  it("leaves the strokes of the highlighter, also at the end of a line (highlighter spec)", () => {
+    const marks = [box, line, head].map((o) => (o.type === "stroke" ? { ...o, highlight: true as const } : o));
+    expect(tidy(marks, new Set(["box", "line", "head"]), 1, DEFAULT_RECOGNITION, (l) => l).op).toBeNull();
+  });
+
   it("turns strokes that look like shapes into them, in place, and leaves the rest", () => {
     const { op, selection } = run(["box", "note", "ring", "word"]);
     const objects = after(op);

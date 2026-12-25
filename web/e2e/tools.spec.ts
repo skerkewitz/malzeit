@@ -1,12 +1,12 @@
 // tool-selection and drawing-style, and the toolbar's place from page-layout's "On load".
 import { expect, test, toolbar, kindOf } from "./fixtures";
 
-const TOOLS = ["Select", "Lasso", "Pen", "Shape", "Connector", "Text", "Note", "Frame", "Eraser"];
+const TOOLS = ["Select", "Lasso", "Pen", "Highlighter", "Shape", "Connector", "Text", "Note", "Frame", "Eraser"];
 
-test("Toolbar on load: the nine tools with their keys, the shape button showing a rectangle, the connector button an arrow, the pen pressed", async ({ board }) => {
-  for (const [name, key] of TOOLS.map((t, i) => [t, "VSPRATNFE"[i]])) {
+test("Toolbar on load: the ten tools with their keys, the shape button showing a rectangle, the connector button an arrow, the pen pressed", async ({ board }) => {
+  for (const [name, key] of TOOLS.map((t, i) => [t, "VSPHRATNFE"[i]])) {
     // The second line says what the tool draws next.
-    const setting = { Pen: " Black, width 3", Shape: " Rectangle", Connector: " Arrow", Text: " Black, size 24", Note: " Yellow" }[name] ?? "";
+    const setting = { Pen: " Black, width 3", Highlighter: " Yellow, width 24", Shape: " Rectangle", Connector: " Arrow", Text: " Black, size 24", Note: " Yellow" }[name] ?? "";
     expect(await board.tip(board.button(name))).toBe(`${name} [${key}]${setting}`);
   }
   expect(await board.tool()).toBe("Pen");
@@ -31,7 +31,7 @@ test("Keys on the buttons: each tool shows its key", async ({ board }) => {
 
 test("Only tools in the toolbar: no colours, widths, file, room or undo buttons", async ({ board }) => {
   const names = await board.toolbar().getByRole("button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
-  expect(names).toEqual(["Tool selection lock", ...TOOLS.slice(0, 3), "Choose the pen", "Shape", "Choose the shape", "Connector", "Choose the connector", ...TOOLS.slice(5), "Mermaid diagram", "Choose the diagram type", "Recognise shapes"]);
+  expect(names).toEqual(["Tool selection lock", ...TOOLS.slice(0, 3), "Choose the pen", "Highlighter", "Choose the highlighter", "Shape", "Choose the shape", "Connector", "Choose the connector", ...TOOLS.slice(6), "Mermaid diagram", "Choose the diagram type", "Recognise shapes"]);
 });
 
 test("Pick a tool with the mouse: a click on a tool button picks it", async ({ board }) => {
@@ -39,8 +39,8 @@ test("Pick a tool with the mouse: a click on a tool button picks it", async ({ b
   expect(await board.tool()).toBe("Shape");
 });
 
-test("Switch with a key; Note tool by key; Frame tool by key; Select and lasso by key: each key picks its tool", async ({ board }) => {
-  for (const [key, name] of [["r", "Shape"], ["l", "Connector"], ["o", "Shape"], ["a", "Connector"], ["t", "Text"], ["n", "Note"], ["f", "Frame"], ["e", "Eraser"], ["v", "Select"], ["s", "Lasso"], ["p", "Pen"]]) {
+test("Switch with a key; Note tool by key; Frame tool by key; Select and lasso by key; Highlighter by key: each key picks its tool", async ({ board }) => {
+  for (const [key, name] of [["r", "Shape"], ["l", "Connector"], ["o", "Shape"], ["a", "Connector"], ["t", "Text"], ["n", "Note"], ["f", "Frame"], ["e", "Eraser"], ["v", "Select"], ["s", "Lasso"], ["h", "Highlighter"], ["p", "Pen"]]) {
     await board.press(key);
     expect(await board.tool()).toBe(name);
   }

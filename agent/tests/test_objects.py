@@ -80,6 +80,16 @@ class HelpersTest(unittest.TestCase):
         self.assertEqual(with_colours({"x": 1, "text": "red"}, "shape"), {"x": 1, "text": "red"})
         self.assertEqual(with_colours({"color": "red"}, None), {"color": "red"})
 
+    def test_a_highlighter_has_its_own_colours_and_width(self):
+        marks = COLOURS["highlight"]
+        self.assertEqual(with_colours({"color": "yellow"}, "stroke", True), {"color": marks["yellow"]})
+        self.assertEqual(with_colours({"color": "yellow"}, "stroke"), {"color": COLOURS["note"]["yellow"]})
+        self.assertEqual(with_colours({"color": "red"}, "stroke", True), {"color": COLOURS["line"]["red"]})
+        mark = with_defaults({"type": "stroke", "highlight": True})
+        self.assertEqual((mark["color"], mark["width"]), ("yellow", 24))
+        pen = with_defaults({"type": "stroke"})
+        self.assertEqual((pen["color"], pen["width"]), ("black", 3))
+
     def test_every_colour_takes_every_name_its_message_offers(self):
         # Each object that can be drawn, with one colour after the other as each name and as none.
         every = {*COLOURS["line"], *COLOURS["note"]}

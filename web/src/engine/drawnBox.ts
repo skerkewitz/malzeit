@@ -60,6 +60,10 @@ class MeasuringPainter implements Painter {
     draw(this);
   }
 
+  multiplied(draw: (painter: Painter) => void): void {
+    draw(this);
+  }
+
   paper(box: Box): void {
     this.add(box);
     const shadow = around(box, SHADOW.reach);

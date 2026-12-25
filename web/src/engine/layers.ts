@@ -1,4 +1,4 @@
-// What the page shows of the board: two stacked canvases, drawn when something changed and never
+// What the page shows of the board: two stacked canvases (three while the highlighter draws), drawn when something changed and never
 // on an idle page. The scene has the board's grid, the objects with the others' work in progress and
 // the grids of frames; the live layer has the active tool's preview, the selection and the others'
 // pointers, which change more often than the board does.
@@ -106,6 +106,12 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
   const live = makeCanvas();
   live.style.touchAction = "none";
   container.append(scene, live);
+  // What multiplies then does so with the scene alone, as a stroke of the highlighter in the scene does, and not with
+  // the grey behind the board.
+  container.style.isolation = "isolate";
+  /** Between the two while the highlighter draws: what is on it mixes with the scene as ink on paper. It is made when
+   * it is first needed and in the page only as long, as it is as large as the window. */
+  let ink: CanvasRenderingContext2D | null = null;
   const sceneCtx = scene.getContext("2d")!;
   // desynchronized lowers the delay between drawing and the screen where browsers support it.
   const liveCtx = (live.getContext("2d", { desynchronized: true }) ?? live.getContext("2d"))!;
@@ -216,10 +222,30 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
     if (liveDirty) {
       liveDirty = false;
       prepare(liveCtx);
-      context.tool().preview(liveCtx);
+      previewTool();
       drawSelection(liveCtx, shownAs ? board.objects.map(shownNow) : board.objects, selection, context.keepFirst() ? fixedUnit(board.objects, selection, selection.first) : null, measure, view.zoom, context.tool().hotHandle?.() ?? null);
       drawPointers();
     }
+  }
+
+  /** Draws what the tool is making: on the live layer, or on one that multiplies. */
+  function previewTool(): void {
+    const tool = context.tool();
+    if (!tool.multiplies || !tool.busy()) {
+      ink?.canvas.remove();
+      tool.preview(liveCtx);
+      return;
+    }
+    if (!ink) {
+      const canvas = makeCanvas();
+      canvas.style.mixBlendMode = "multiply";
+      ink = canvas.getContext("2d")!;
+    }
+    const { canvas } = ink;
+    if (canvas.width !== scene.width || canvas.height !== scene.height) Object.assign(canvas, { width: scene.width, height: scene.height });
+    if (!canvas.isConnected) scene.after(canvas);
+    prepare(ink);
+    tool.preview(ink);
   }
 
   /** Draws the visible grids of `o` in their order over what of it is in view, inside its edge:
@@ -385,6 +411,7 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
       window.removeEventListener("resize", resize);
       drawnListeners.clear();
       scene.remove();
+      ink?.canvas.remove();
       live.remove();
     },
   };

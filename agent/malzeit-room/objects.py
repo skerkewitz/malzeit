@@ -34,6 +34,8 @@ NAMED: dict[str, dict[str, str]] = {
 and light for a note, and every other name is the same colour everywhere (room-agent spec, "Colours by their names")."""
 NAMED["fill"] = NAMED["note"]
 """A fill has the light ones too, so that its text can be read."""
+NAMED["highlight"] = {**NAMED["note"], **COLOURS["highlight"]}
+"""A stroke of the highlighter has colours of its own (web/src/engine/palette.ts)."""
 PICTURE = re.compile(r"sha256-[0-9a-f]{64}")
 
 DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
@@ -261,17 +263,19 @@ def mistakes(obj: dict[str, Any]) -> dict[str, str]:
 def with_defaults(obj: dict[str, Any]) -> dict[str, Any]:
     """`obj` with the defaults of its type for what it leaves out."""
     kind = obj.get("type")
-    return {**(TYPES[kind].get("defaults", {}) if isinstance(kind, str) and kind in TYPES else {}), **obj}
+    defaults = "highlightDefaults" if kind == "stroke" and obj.get("highlight") else "defaults"
+    return {**(TYPES[kind].get(defaults, {}) if isinstance(kind, str) and kind in TYPES else {}), **obj}
 
 
-def with_colours(props: dict[str, Any], kind: Any) -> dict[str, Any]:
-    """`props` of an object of the type `kind`, with each colour given by its name as its value."""
+def with_colours(props: dict[str, Any], kind: Any, highlight: bool = False) -> dict[str, Any]:
+    """`props` of an object of the type `kind`, with each colour given by its name as its value; with `highlight`
+    those of a stroke of the highlighter."""
     known = properties(kind) if isinstance(kind, str) and kind in TYPES else {}
     out = dict(props)
     for key, value in props.items():
         family, _, which = known.get(key, "").partition(" ")
         if family == "colour" and isinstance(value, str):
-            out[key] = NAMED[which].get(value, value)
+            out[key] = NAMED["highlight" if highlight and kind == "stroke" else which].get(value, value)
         elif family == "grids" and isinstance(value, list):
             out[key] = [{**g, "color": NAMED["line"].get(g["color"], g["color"])} if isinstance(g, dict) and isinstance(g.get("color"), str) else g for g in value]
     return out

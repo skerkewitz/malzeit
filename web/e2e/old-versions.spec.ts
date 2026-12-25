@@ -47,6 +47,8 @@ async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
         const points = o.points as number[];
         const i = 2 * Math.floor(points.length / 4);
         expect(await board.ink(...(await at(points[i], points[i + 1])), 2), `stroke ${o.id}`).toBeGreaterThan(100);
+        // From format 20 it can be the highlighter's; the fixture's ends on the empty board, where it has its own colour.
+        if (o.highlight) expect(await shows(board, await at(points.at(-2)!, points.at(-1)!), String(o.color)), `mark ${o.id}`).toBe(true);
         break;
       }
       case "connector": {

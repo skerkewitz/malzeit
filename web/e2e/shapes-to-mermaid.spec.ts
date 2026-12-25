@@ -206,15 +206,17 @@ test("Markdown goes along: the bold word is bold in the diagram", async ({ board
   expect(bold).toContain("Pack");
 });
 
-test("Something is left out: one notice counts the loose arrow and the stroke", async ({ board }) => {
+test("Something is left out: one notice counts the loose arrow and the strokes", async ({ board }) => {
   const a = shape("a", 200, 200, "Order");
   await openObjects(board, [a, arrow("1", a, null)]);
   await board.press("p");
   await board.drag([[300, 600], [400, 680]]);
+  await board.press("h");
+  await board.drag([[500, 600], [600, 600]]);
   await board.press("v");
   await board.press("Control+a");
   const { source } = await convertSelection(board);
   expect(source).toBe('flowchart TB\n  order["Order"]');
   await expect(notice(board)).toHaveCount(1);
-  await expect(notice(board)).toContainText("The diagram leaves out 1 connector that does not join two boxes and 1 pen stroke.");
+  await expect(notice(board)).toContainText("The diagram leaves out 1 connector that does not join two boxes, 1 pen stroke and 1 highlighter stroke.");
 });

@@ -12,7 +12,7 @@ import type { BoardObject, ConnectorObject, ImageObject, TextPlace, View } from 
 import type { KeyHint } from "./keyHints";
 import type { TextConflict } from "./textWatch";
 
-export type ToolName = "select" | "lasso" | "pen" | "line" | "shape" | "arrow" | "text" | "note" | "frame" | "eraser";
+export type ToolName = "select" | "lasso" | "pen" | "highlighter" | "line" | "shape" | "arrow" | "text" | "note" | "frame" | "eraser";
 
 export interface Recognition {
   /** Live recognition is switched on: the pen turns a stroke into a shape when the button
@@ -142,6 +142,9 @@ export interface Tool {
   /** Whether giving up the present drag makes a difference, so that the hint bar names Escape;
    * without it every drag does. */
   givesUp?(): boolean;
+  /** What it is making mixes with the board as ink on paper (highlighter spec): the preview then lies on a layer of
+   * its own that does. */
+  readonly multiplies?: true;
   /** Draws what the tool is making on the live layer, in canvas units. */
   preview(ctx: CanvasRenderingContext2D): void;
   /** What the tool is making that is not on the board yet, such as a stroke being drawn, for

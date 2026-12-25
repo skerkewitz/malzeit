@@ -434,7 +434,7 @@ class _Request:
             if relative:
                 new = self.on_board(new["id"], {}, new)
             self.give_place(new["id"], new, relative)
-            self.held[new["id"]] = with_colours(self.linked(new), new.get("type"))
+            self.held[new["id"]] = with_colours(self.linked(new), new.get("type"), bool(new.get("highlight")))
             self.plan.append((at, "add", new["id"], {}))
         elif keys == {"set", "props"} and isinstance(patch["props"], dict):
             object_id = self.target(patch["set"])
@@ -442,7 +442,7 @@ class _Request:
             if old is None:
                 raise Refused("%r is not on the board at this place of the list" % patch["set"])
             given = self.on_board(object_id, old, patch["props"]) if relative else patch["props"]
-            props = with_colours(self.linked(given), old.get("type"))
+            props = with_colours(self.linked(given), old.get("type"), bool(given.get("highlight", old.get("highlight"))))
             if props.keys() & {"id", "type"}:
                 raise Refused("an object's id and type cannot be changed")
             if old.get("type") not in TYPES:

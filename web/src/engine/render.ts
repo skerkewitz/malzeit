@@ -108,6 +108,13 @@ class CanvasPainter implements Painter {
     ctx.restore();
   }
 
+  multiplied(draw: (painter: Painter) => void): void {
+    const { ctx } = this;
+    ctx.globalCompositeOperation = "multiply";
+    draw(this);
+    ctx.globalCompositeOperation = "source-over";
+  }
+
   paper({ x, y, w, h }: Box, color: string): void {
     const { ctx } = this;
     const through = opacityOf(color) < 1;

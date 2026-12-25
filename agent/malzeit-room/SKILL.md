@@ -177,7 +177,7 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
 | `mermaid` | `x y w h`, `source` | `look` (`board`, `mermaid`, `plain`) |
 | `frame` | `x y w h`, `name` | `grids`, `layer` |
 | `image` | only copies of images on the board | |
-| `stroke` | `points` (`[x0, y0, x1, y1, ...]`) | `color`, `width` |
+| `stroke` | `points` (`[x0, y0, x1, y1, ...]`) | `highlight`, `color`, `width` |
 
 - Shapes: `rect`, `ellipse`, `diamond`, `cylinder`, `cloud`, `person`, `document`, and for flowcharts `hexagon`,
   `parallelogram-right`, `parallelogram-left`, `trapezoid`, `trapezoid-down`, `double-box`, `double-circle`,
@@ -211,6 +211,11 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
   `fx` and `fy` choose another place, from 0, 0 (top left) to 1, 1. The line stops at the object's outline. To point at something inside,
   such as a button in a screenshot, add `"exact": true`: `{"id": "shot", "fx": 0.3, "fy": 0.7, "exact": true}`. An end cannot stick to a connector or
   to handwriting.
+- A `stroke` with `"highlight": true` is one of the highlighter. It mixes with what it lies on as ink on paper does: dark
+  text stays readable, white takes the colour, and on a dark fill it is hardly seen. It is yellow and 24 wide unless you say
+  otherwise, which covers a line of text at size 24. Two points along the middle of the line mark it, as
+  `"points": [100, 215, 340, 215]` for a text at 100, 200. Its names of colours are yellow, green, blue, purple, pink and
+  orange. Add it after what it marks, so that it lies above it, and in the same frame.
 - An object is in a frame when its `frame` names it; lying on it is not enough. A frame can be in a larger
   frame the same way. A frame that is moved takes along what it holds, see "Places in a frame".
 - The board does not draw the title of a frame that is in another one. Its `name` is still there to read, and

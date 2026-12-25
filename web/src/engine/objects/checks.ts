@@ -26,6 +26,12 @@ export function lineOf(raw: Raw): { color: string; width: number } | null {
   return color && isNumber(width) && width > 0 ? { color, width } : null;
 }
 
+/** Whether the stroke `raw` is a highlighter's, as keptIn. */
+export function highlightIn(raw: Raw): { highlight?: true } | null {
+  if (raw.highlight === undefined) return {};
+  return raw.highlight === true ? { highlight: true } : null;
+}
+
 /** The box of `raw`, or null when it has none; with `flat`, its sides may be 0. */
 export function boxIn(raw: Raw, flat = false): Box | null {
   if (!numbers(raw, ["x", "y", "w", "h"])) return null;
