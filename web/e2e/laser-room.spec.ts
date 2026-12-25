@@ -64,14 +64,22 @@ test("Give up a trail: it is gone for both at once, and the next Escape picks Se
   const stefan = await people.open("Stefan");
   const anna = await people.join("Anna", await stefan.share());
   // The trail does not fade meanwhile: what takes it away is the key.
-  await Promise.all([stefan, anna].map(stopClock));
+  const [, clock] = await Promise.all([stefan, anna].map(stopClock));
+  // Stefan's pointer has the colour of his trail and glides by the same clock, so while that stands still the dot can rest on
+  // the trail's way (issue #510). A little time for each look, far less than a trail stays, brings it to its place; and it
+  // never covers both places at once.
+  const annaSees = async () => {
+    await clock!.pass(50);
+    return [await trailOn(anna, 380, 300), await trailOn(anna, 450, 300)];
+  };
+  const colour = await colourOf(stefan);
   await stefan.press("k");
   await hold(stefan, [[300, 300], [600, 300]]);
-  await expect.poll(() => trailOn(anna, 450, 300)).not.toBe("");
+  await expect.poll(annaSees).toEqual([colour, colour]);
   await stefan.press("Escape");
   await stefan.frame();
   expect(await trailOn(stefan, 450, 300)).toBe("");
-  await expect.poll(() => trailOn(anna, 450, 300)).toBe("");
+  await expect.poll(annaSees).toEqual(["", ""]);
   await stefan.page.mouse.up();
   expect(await stefan.tool()).toBe("Laser pointer");
   await stefan.press("Escape");
