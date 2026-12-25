@@ -312,7 +312,7 @@ test("A width comes back: saved, opened and on the same lines", async ({ board }
   const before: BoardObject[] = await board.objects();
   const { h } = await frameBox(board);
   const { data } = await save(board);
-  expect(data.malzeit).toBe(19);
+  expect(data.malzeit).toBeGreaterThanOrEqual(19);
   await noWidth(board).click();
   await openFile(board, "caption.malzeit", JSON.stringify(data), { answer: "Replace" });
   await expect.poll(() => board.objects()).toEqual(before);

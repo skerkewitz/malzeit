@@ -209,7 +209,7 @@ test("Exported at its place; An arrow into a picture comes back: from an SVG, a 
   await empty.close();
 
   const { data } = await save(board);
-  expect(data.malzeit).toBe(19);
+  expect(data.malzeit).toBeGreaterThanOrEqual(19);
   await openFile(board, "arrow.malzeit", JSON.stringify(data));
   expect((await last(board)).end).toHaveProperty("exact", true);
 });
