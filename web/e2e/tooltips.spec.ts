@@ -37,6 +37,16 @@ test("The setting in the second line: the pen in red says so", async ({ board })
   expect(await board.tip(board.button("Pen"))).toBe("Pen [P] Red, width 3");
 });
 
+test("A name or an icon in a menu: the cloud at an arrow's end says what it is, and Same again has no tooltip", async ({ board, page }) => {
+  await rectangle(board);
+  await board.drag([[418, 350], [500, 350], [600, 350]]);
+  const menu = page.getByRole("menu", { name: "Add at the end" });
+  expect(await board.tip(menu.getByRole("menuitem", { name: "Cloud" }))).toBe("Cloud");
+  // From a control whose tooltip shows, the next one's would come at once.
+  await menu.getByRole("menuitem", { name: "Same again" }).hover();
+  await expect(tooltip(page)).toHaveCount(0);
+});
+
 test("No native tooltips: no control has a title of the browser's", async ({ board, page }) => {
   const titled = () => page.evaluate(() => [...document.querySelectorAll("[title]")].map((e) => e.outerHTML));
   expect(await titled()).toEqual([]);

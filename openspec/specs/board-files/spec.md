@@ -133,8 +133,9 @@ around the origin.
 - **THEN** all objects are visible and the zoom is below 100%
 
 ### Requirement: The page title
-The page title SHALL be the board's file name without the extension, followed by "malzeit", or
-"malzeit" alone for a board never saved or opened. While the board has unsaved changes, the
+The page title SHALL be the board's name, followed by "malzeit", or "malzeit" alone for a board
+without a name. The name is the one typed into the name field, or that of the file last saved or
+opened, without the extension (see "File name"). While the board has unsaved changes, the
 title SHALL start with a mark.
 
 #### Scenario: After a change

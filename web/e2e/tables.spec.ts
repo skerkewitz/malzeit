@@ -120,6 +120,19 @@ test("A wide table in a text: each row is one line, and the box is as wide as th
   expect(await board.selection()).toEqual([id]);
 });
 
+test("A wide table in a text with a width: the table is as wide as the text, and the words wrap in their cell", async ({ board }) => {
+  const id = await written(board, WIDE, "t");
+  await board.press("v");
+  await board.press("Control+a");
+  const width = board.inspector().getByRole("spinbutton", { name: "Text width" });
+  await width.fill("250");
+  await width.press("Enter");
+  await expect.poll(async () => (await placed(board, id)).layout.width).toBeCloseTo(250);
+  const { layout } = await placed(board, id);
+  expect(layout.lines.length).toBeGreaterThan(2);
+  for (const line of layout.lines) for (const run of line.runs) expect(run.x + run.width).toBeLessThanOrEqual(250);
+});
+
 test("a table in a shape is centred as a block, and one on an arrow lies in its gap", { tag: "@regression" }, async ({ board }) => {
   const line = { color: "#1e1e1e", width: 2 };
   const text = "|a|b|\n|-|-|\n|1|2|";

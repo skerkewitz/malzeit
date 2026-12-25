@@ -109,7 +109,8 @@ add nothing, whatever lies under, around or beside that object; only what lies o
 When a connector dragged from a dot is released on the empty board, a menu SHALL offer Same again, Text,
 Note and the shapes of the shape tool. A pick SHALL add that object at the end, open for writing,
 with the connector stuck to its facing connection point. Enter SHALL pick Same again. A new shape SHALL
-have the size of the first object, and its look when that is a shape.
+have the size of the first object, and its look when that is a shape. Square, Circle and Double
+circle SHALL be as wide and as high as the first object's shorter side.
 
 #### Scenario: Pick a cloud
 - **WHEN** the user drags from the lower dot of a rectangle straight down to the empty board and picks Cloud
@@ -122,6 +123,10 @@ have the size of the first object, and its look when that is a shape.
 #### Scenario: A text at the end
 - **WHEN** the user picks Text in the menu, types "later" and presses Escape
 - **THEN** the text "later" is at the connector's end, and the connector sticks to it
+
+#### Scenario: Pick a circle
+- **WHEN** the user drags from the right dot of a rectangle 200 wide and 80 high to the empty board and picks Circle
+- **THEN** a circle 80 wide and 80 high is at the connector's end
 
 ### Requirement: Leave the end loose
 Escape, a press on the board and picking another tool SHALL close the menu and keep the connector with a

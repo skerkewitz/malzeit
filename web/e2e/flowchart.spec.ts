@@ -125,6 +125,14 @@ test("A box with two colours: a gold outline and white text, and no message", as
   await expect(board.page.getByRole("alert")).toHaveCount(0);
 });
 
+test("Dashes from styles: each becomes the nearest line, without a message", async ({ board }) => {
+  const made = await convert(board, "flowchart LR\n  A[a] --> B[b]\n  style A stroke-dasharray:8 4\n  linkStyle 0 stroke-dasharray:2 2");
+  expect(byText(made, "a").outline).toBe("dashed");
+  expect(byText(made, "b").outline).toBeUndefined();
+  expect(made.find((o) => o.type === "connector")!.dash).toBe("dotted");
+  await expect(notice(board)).toHaveCount(0);
+});
+
 test("HTML in a label: it is text, and nothing is requested, a picture in a box neither", async ({ board, page }) => {
   await open(board, 'flowchart LR\n  A["one<br>&lt;img src=x&gt; <b>two</b>"]\n  B@{ img: "/picture-x", label: "pic", w: 60, h: 60 }');
   const requests: string[] = [];

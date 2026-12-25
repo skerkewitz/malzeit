@@ -176,6 +176,22 @@ test("Paste into a chat: other programs get the notes' texts, one per line", asy
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("one\ntwo");
 });
 
+test("Copy a frame into a chat: other programs get its name and the note's text", async ({ board, page }) => {
+  await board.press("f");
+  await board.drag([[200, 200], [600, 550]]);
+  await board.press("v");
+  await page.mouse.dblclick(600, 400);
+  await page.keyboard.press("Control+a");
+  await page.keyboard.type("Login");
+  await board.press("Enter");
+  await note(board, 400, 380, "one");
+  await board.press("v");
+  await board.click(600, 500);
+  expect(await board.selection()).toHaveLength(1);
+  await board.press("Control+c");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("Login\none");
+});
+
 test("Paste into a note: a paste while writing goes into the note", async ({ board, page }) => {
   await page.evaluate(() => navigator.clipboard.writeText("later"));
   await board.press("n");

@@ -77,6 +77,14 @@ test("Bold and a heading: the heading larger and bold, the bold word bold, no ma
   ]);
 });
 
+test("Small headings: the third level is larger than the text, the fourth only bold", async ({ board }) => {
+  const id = await note(board, 400, 400, "### Plan\n#### Rooms\ntoday");
+  const [plan, rooms, today] = (await layoutOf(board, id))!.lines;
+  expect([plan, rooms, today].map((l) => l.runs.map((r) => [r.text, r.font]))).toEqual([[["Plan", { bold: true }]], [["Rooms", { bold: true }]], [["today", {}]]]);
+  expect(plan.size).toBeGreaterThan(today.size);
+  expect(rooms.size).toBe(today.size);
+});
+
 test("A star on its own: it shows as typed", async ({ board }) => {
   const id = await note(board, 400, 400, "2 * 3");
   expect((await layoutOf(board, id))!.lines.map(textOf)).toEqual(["2 * 3"]);

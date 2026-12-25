@@ -71,8 +71,8 @@ on or off.
 - **THEN** the field shows "- a" and "- b" on two lines, and after Escape the text shows two bullets
 
 ### Requirement: Headings in a text
-The size of a text with Markdown on SHALL be that of its body; headings SHALL be larger than it as in
-a note. The text SHALL take up the room of its formatted lines for selecting, aligning and
+The size of a text with Markdown on SHALL be that of its body; headings SHALL be as much larger as in
+a note (see "The size of headings" in `formatted-text`). The text SHALL take up the room of its formatted lines for selecting, aligning and
 connectors, and resizing it SHALL scale all of them.
 
 #### Scenario: A heading in a text
