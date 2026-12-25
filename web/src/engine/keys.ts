@@ -69,6 +69,8 @@ const table = {
   forward: { section: "arrange", keys: ["Shift+PgUp"], does: "Bring forward" },
   backward: { section: "arrange", keys: ["Shift+PgDn"], does: "Send backward" },
   back: { section: "arrange", keys: ["PgDn"], does: "Send to back" },
+  rotateRight: { section: "arrange", keys: ["Shift+R"], does: "Rotate right by 90°" },
+  rotateLeft: { section: "arrange", keys: ["Shift+L"], does: "Rotate left by 90°" },
   lock: { section: "arrange", keys: ["Ctrl+Shift+L"], does: "Lock or unlock" },
 
   alignLeft: { section: "align", keys: ["Alt+A"], does: "Align left" },

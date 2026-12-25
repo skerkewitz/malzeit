@@ -9,6 +9,7 @@ import type { Style } from "../style";
 import type { Box } from "../box";
 import type { Measure } from "../text";
 import type { BoardObject, ConnectorObject, ImageObject, TextPlace, View } from "../types";
+import type { Frame } from "./handles";
 import type { KeyHint } from "./keyHints";
 import type { TextConflict } from "./textWatch";
 
@@ -158,6 +159,8 @@ export interface Tool {
   hover?(p: Point, held: Held): void;
   /** The handle of the selection that is under the pointer or dragged, which shows larger. */
   hotHandle?(): Point | null;
+  /** The selection border while it is rotated, which turns with it. */
+  turningFrame?(): Frame | null;
   /** `o`, which is dragged, with the frame and the place in the drawing order it would have if it were
    * let go now. */
   landed?(o: BoardObject): BoardObject;

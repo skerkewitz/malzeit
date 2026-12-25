@@ -5,6 +5,7 @@ import type { AlignCommand } from "./align";
 import type { ArrangeCommand } from "./arrange";
 import { keepsArrows, notForBoard } from "./boardEvents";
 import { keyOf, type KeysAt } from "./keys";
+import type { RotateCommand } from "./rotate";
 import { NONE_HELD, type DrawingKey, type Held, type Tool, type ToolName } from "./tools/tool";
 import type { ShapeEntry } from "./types";
 
@@ -31,6 +32,8 @@ export interface KeyCommands {
   duplicate(): void;
   arrange(command: ArrangeCommand): void;
   align(command: AlignCommand): void;
+  /** Rotates the selection by a quarter turn, if all of it can turn. */
+  rotate(command: RotateCommand): void;
   insertDiagram(): void;
   toggleGrid(): void;
   toggleKeepTool(): void;
@@ -159,6 +162,8 @@ export function createKeyboard(context: KeyboardContext): Keyboard {
     forward: () => board.arrange("forward"),
     backward: () => board.arrange("backward"),
     back: () => board.arrange("back"),
+    rotateRight: () => board.rotate("right"),
+    rotateLeft: () => board.rotate("left"),
     lock: () => board.arrange(board.locked() ? "unlock" : "lock"),
     alignLeft: () => align("left"),
     alignCenter: () => align("center"),

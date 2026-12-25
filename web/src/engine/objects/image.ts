@@ -6,7 +6,7 @@ import { isPictureName } from "../picture";
 import type { ImageFit, ImageObject } from "../types";
 import { boxed } from "./boxed";
 import { boxIn, isRecord, keptIn, numbers } from "./checks";
-import type { ObjectDefinition } from "./definition";
+import { turnable } from "./turnable";
 
 /** The longest name and description of an image (images spec, "Name and description"). */
 export const MAX_IMAGE_NAME = 200;
@@ -44,7 +44,7 @@ export function windowed(o: ImageObject, box: Box): ImageObject {
   return croppedTo({ ...o, ...box }, { x: o.x + o.crop.x, y: o.y + o.crop.y, w: o.crop.w, h: o.crop.h });
 }
 
-export const image: ObjectDefinition<ImageObject> = {
+export const image = turnable<ImageObject>({
   ...boxed,
   check(raw) {
     const { id, picture, name, description, fit, crop } = raw;
@@ -83,4 +83,4 @@ export const image: ObjectDefinition<ImageObject> = {
   opens: false,
   name: () => kindName("image"),
   words: () => "",
-};
+});

@@ -1,5 +1,5 @@
 // Draws board objects on a 2D context whose transform maps canvas units (ADR-6HKC2RSF).
-import type { Box } from "./box";
+import { boxOf, corners, type Box } from "./box";
 import { opacityOf, opaque } from "./color";
 import type { Writing } from "./connectorText";
 import { fitInto } from "./mermaid";
@@ -23,6 +23,12 @@ export function sizeOf(image: CanvasImageSource): [number, number] {
   return [typeof width === "number" ? width : width.baseVal.value, typeof height === "number" ? height : height.baseVal.value];
 }
 const SOLID: number[] = [];
+
+/** How many pixels of the canvas a unit has, also when it is turned. */
+function scaleOf(ctx: CanvasRenderingContext2D): number {
+  const { a, b } = ctx.getTransform();
+  return Math.hypot(a, b);
+}
 
 let sheet: CanvasRenderingContext2D | null = null;
 
@@ -93,14 +99,16 @@ export class CanvasPainter implements Painter {
       return;
     }
     const { ctx } = this;
-    const { a: scale, e, f } = ctx.getTransform();
-    const left = Math.max(0, Math.floor(box.x * scale + e) - 1);
-    const top = Math.max(0, Math.floor(box.y * scale + f) - 1);
-    const w = Math.min(ctx.canvas.width, Math.ceil((box.x + box.w) * scale + e) + 1) - left;
-    const h = Math.min(ctx.canvas.height, Math.ceil((box.y + box.h) * scale + f) + 1) - top;
+    // As it lies on the canvas, also when it is drawn turned.
+    const { a, b, c, d, e, f } = ctx.getTransform();
+    const at = boxOf(corners(box).flatMap((_, i, list) => (i % 2 ? [] : [a * list[i] + c * list[i + 1] + e, b * list[i] + d * list[i + 1] + f])));
+    const left = Math.max(0, Math.floor(at.x) - 1);
+    const top = Math.max(0, Math.floor(at.y) - 1);
+    const w = Math.min(ctx.canvas.width, Math.ceil(at.x + at.w) + 1) - left;
+    const h = Math.min(ctx.canvas.height, Math.ceil(at.y + at.h) + 1) - top;
     if (w <= 0 || h <= 0) return;
     const sheet = sheetOf(w, h);
-    sheet.setTransform(scale, 0, 0, scale, e - left, f - top);
+    sheet.setTransform(a, b, c, d, e - left, f - top);
     draw(new CanvasPainter(sheet, this.pixel, this.look, this.picture));
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -109,11 +117,21 @@ export class CanvasPainter implements Painter {
     ctx.restore();
   }
 
+  turned(angle: number, { x, y }: { x: number; y: number }, draw: (painter: Painter) => void): void {
+    const { ctx } = this;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate((angle * Math.PI) / 180);
+    ctx.translate(-x, -y);
+    draw(this);
+    ctx.restore();
+  }
+
   paper({ x, y, w, h }: Box, color: string): void {
     const { ctx } = this;
     const through = opacityOf(color) < 1;
     // Shadows are in device pixels and ignore the transform: scale them by hand.
-    const scale = ctx.getTransform().a;
+    const scale = scaleOf(ctx);
     ctx.save();
     if (through) {
       // Only around the paper: everything but the paper is left to draw on.
@@ -207,7 +225,7 @@ export class CanvasPainter implements Painter {
   /** A grey box with a thin outline, where a diagram or picture is not there yet. */
   private placeholder({ x, y, w, h }: Box): void {
     const { ctx } = this;
-    const scale = ctx.getTransform().a;
+    const scale = scaleOf(ctx);
     ctx.save();
     ctx.fillStyle = PLACEHOLDER;
     ctx.fillRect(x, y, w, h);

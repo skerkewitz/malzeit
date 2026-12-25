@@ -4,6 +4,7 @@
 import type { Box } from "./box";
 import { drawArea, pictureArea, pictureScale, type Shown } from "./export";
 import type { Measure } from "./text";
+import { bounds } from "./transform";
 import type { BoardObject, ImageObject, MermaidObject } from "./types";
 import type { DiagramLook } from "./painter";
 import type { PictureLook } from "./render";
@@ -40,7 +41,7 @@ export async function drawBoardPicture(objects: BoardObject[], shown: Shown, { m
   await fonts();
   const area = pictureArea(objects, shown, measure);
   if (!area) return null;
-  const slow = objects.filter((o) => o.type === "mermaid" || o.type === "image").filter((o) => meets(o, area));
+  const slow = objects.filter((o) => o.type === "mermaid" || o.type === "image").filter((o) => meets(bounds(o, measure), area));
   await Promise.race([Promise.all(slow.map(settled)), new Promise((resolve) => setTimeout(resolve, slow.length ? PICTURE_WAIT : 0))]);
   const missing = slow.filter((o) => (o.type === "mermaid" ? look(o).kind === "pending" : !picture(o))).length;
   for (let scale = pictureScale(area); ; scale *= 0.7) {

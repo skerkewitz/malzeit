@@ -6,6 +6,7 @@
 import { boxOf, type Box } from "./box";
 import { runsThrough, wayRound, type ElbowEnd } from "./elbowWay";
 import { ARROW_HEAD_ANGLE, arrowHeadLength } from "./geometry";
+import { normalAngle, turnedPlace } from "./turn";
 import type { Binding, ConnectorObject, ElbowLeg, HeadShape, Route, ViaPoint } from "./types";
 
 type Vec = { x: number; y: number };
@@ -46,21 +47,25 @@ const isMiddle = (share: number) => Math.abs(share - 0.5) < 1e-6;
 /** Sides whose distances from an end differ by less are as near, or rounding would choose between them. */
 const AS_NEAR = 1e-6;
 
-/** The side of its target's box, of the size `size`, an end bound at `b` leaves from, as a unit vector: the nearest
+/** The side of its target's box, of the size `size` and turned by `angle`, an end bound at `b` leaves from, as a unit vector: the nearest
  * on the board, of two as near the first in the order below. Halfway between two opposite sides, where the connection
  * points are, the end leaves along the middle line, also where the outline is far inside the box, as that of a
- * wide triangle is. The shares alone say it there, and where the target is not known. */
-function sideOf(b: Binding, size: Size | null): Vec {
+ * wide triangle is. The shares alone say it there, and where the target is not known. A turned side counts as the one of an upright box it is closest to. */
+function sideOf(b: Binding, size: Size | null, angle: number): Vec {
   const { w, h } = size && !isMiddle(b.fx) && !isMiddle(b.fy) ? size : { w: 1, h: 1 };
   const d = [b.fx * w, (1 - b.fx) * w, b.fy * h, (1 - b.fy) * h];
   const least = Math.min(...d);
   const i = d.findIndex((far) => far <= least + AS_NEAR);
+  // Clockwise from the left, so that a quarter turn is the next one. Just at 45° it is the one across.
+  const degrees = [0, 2, 1, 3][i] * 90 + angle;
+  const level = degrees % 180;
+  const nearest = level <= 45 + AS_NEAR ? 0 : level < 135 - AS_NEAR ? 1 : 2;
   return [
     { x: -1, y: 0 },
-    { x: 1, y: 0 },
     { x: 0, y: -1 },
+    { x: 1, y: 0 },
     { x: 0, y: 1 },
-  ][i];
+  ][(2 * Math.floor(degrees / 180) + nearest) % 4];
 }
 
 function dominant(dx: number, dy: number): Vec {
@@ -78,6 +83,8 @@ export interface Outlines {
   end: number[] | null;
   widths?: { start: number; end: number };
   sizes?: { start: Size | null; end: Size | null };
+  /** How far the objects are turned, in degrees; 0 when left out. */
+  angles?: { start: number; end: number };
   open?: { start: boolean; end: boolean };
 }
 
@@ -164,7 +171,7 @@ function leaving(o: ConnectorObject, which: "start" | "end", outlines: Outlines)
   if (!binding) return null;
   const [x, y, tx, ty] = which === "start" ? [o.x1, o.y1, o.x2, o.y2] : [o.x2, o.y2, o.x1, o.y1];
   const loop = outlines[which];
-  const side = sideOf(binding, outlines.sizes?.[which] ?? (loop && boxOf(loop)));
+  const side = sideOf(binding, outlines.sizes?.[which] ?? (loop && boxOf(loop)), outlines.angles?.[which] ?? 0);
   if (outlines.open?.[which] && loop) {
     return isWithin(tx, ty, loop) ? { x: -side.x || 0, y: -side.y || 0 } : side;
   }
@@ -670,7 +677,7 @@ const derivedFrom = new WeakMap<ConnectorObject, Outlines>();
 function sameOutlines(a: Outlines, b: Outlines): boolean {
   return (["start", "end"] as const).every((which) => {
     const [p, q] = [a[which], b[which]];
-    if (a.widths?.[which] !== b.widths?.[which] || a.open?.[which] !== b.open?.[which]) return false;
+    if (a.widths?.[which] !== b.widths?.[which] || a.open?.[which] !== b.open?.[which] || a.angles?.[which] !== b.angles?.[which]) return false;
     const [s, t] = [a.sizes?.[which], b.sizes?.[which]];
     if (s?.w !== t?.w || s?.h !== t?.h) return false;
     return p === q || (p !== null && q !== null && p.length === q.length && p.every((v, i) => v === q[i]));
@@ -921,6 +928,27 @@ export function withPointMoved(o: ConnectorObject, index: number, p: Vec): Conne
 export function withPointRemoved(o: ConnectorObject, index: number): ConnectorObject {
   const via = viaOf(o);
   return index >= 0 && index < via.length ? withVia(o, via.filter((_, i) => i !== index)) : o;
+}
+
+/** `o` turned clockwise by `by` degrees about `about` by its ends and control points. The segments of an elbow
+ * run level and upright at any angle, so those that were moved go to the nearest quarter turn. */
+export function connectorTurned(o: ConnectorObject, about: Vec, by: number): ConnectorObject {
+  const [start, end] = [turnedPlace({ x: o.x1, y: o.y1 }, about, by), turnedPlace({ x: o.x2, y: o.y2 }, about, by)];
+  const next: ConnectorObject = { ...o, x1: start.x, y1: start.y, x2: end.x, y2: end.y };
+  if (o.via) {
+    next.via = o.via.map(({ t, dx, dy }) => {
+      const { x, y } = turnedPlace({ x: dx, y: dy }, { x: 0, y: 0 }, by);
+      return { t, dx: x, dy: y };
+    });
+  }
+  const quarters = Math.round(normalAngle(by) / 90) % 4;
+  if (routeOf(o) !== "elbow" || !quarters) return next;
+  // A quarter turn clockwise takes right to down, and down to left.
+  const turned = (axis: Axis, d: number) => (quarters === 2 || (axis === "x" ? quarters === 3 : quarters === 1) ? -d || 0 : d);
+  if (o.legs) next.legs = o.legs.map(({ axis, t, d }) => ({ axis: quarters === 2 ? axis : across(axis), t, d: turned(axis, d) }));
+  const middle = o.bend ? elbow(o, geometryOf(o).outlines).middle : null;
+  if (o.bend && middle) next.bend = turned(middle.axis, o.bend);
+  return next;
 }
 
 /** The control points of `o` reversed, for the connector turned round. */

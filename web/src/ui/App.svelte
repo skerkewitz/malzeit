@@ -123,7 +123,7 @@
     palette: DEFAULT_PALETTE,
     canUndo: false,
     canRedo: false,
-    selection: { count: 0, onlyNotes: false, onlyFrames: false, contents: false, partOfGroup: false, strokes: false, locked: false, groupable: false, grouped: false, alignable: 0 },
+    selection: { count: 0, onlyNotes: false, onlyFrames: false, contents: false, partOfGroup: false, strokes: false, locked: false, groupable: false, grouped: false, alignable: 0, rotatable: false },
     diagram: null,
     diagramLook: null,
     image: null,

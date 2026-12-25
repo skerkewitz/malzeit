@@ -25,7 +25,7 @@ const FIXED = new Set(["id", "type"]);
 /** Where an object is and how large: one property as far as changes meeting go, so that a
  * move or resize lands whole and two moves never mix into a place neither chose
  * (shared-board spec, "Both drag the same note"). */
-const GEOMETRY = ["x", "y", "w", "h", "x1", "y1", "x2", "y2", "start", "end", "size", "points", "corners"];
+const GEOMETRY = ["x", "y", "w", "h", "angle", "x1", "y1", "x2", "y2", "start", "end", "size", "points", "corners"];
 /** What a new place brings along: the frame the object was put into with it. */
 const PLACED = [...GEOMETRY, "frame"];
 

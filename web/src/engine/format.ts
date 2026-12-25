@@ -33,6 +33,7 @@ import type { Arranged, BoardEntry, BoardObject } from "./types";
  * - frames in frames, and frames that are a layer in the drawing order (ADR-6J0YKWCT).
  * Version 20, of malzeit 0.14.0, adds:
  * - shapes without an outline (ADR-6J3V3P0S).
+ * - images that are turned (ADR-6J3VPXSA).
  * Files with a higher one come from a newer malzeit. */
 export const FORMAT_VERSION = 20;
 /** The version whose strokes hold their points as compact text (ADR-6HRH9JCS). */
@@ -180,6 +181,7 @@ export function readBoard(data: unknown, options: { picturesElsewhere?: boolean 
   //   as before (ADR-6J0YKWCT).
   // Nor the one to version 20, which only adds:
   // - `none` as the outline of a shape: no shape before it has that (ADR-6J3V3P0S).
+  // - `angle` on images: without it one is upright (ADR-6J3VPXSA).
   const compact = data.malzeit >= COMPACT_VERSION;
   for (const raw of data.objects) {
     const o = compact ? readStored(raw) : checkedEntry(raw);
