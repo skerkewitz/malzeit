@@ -409,8 +409,8 @@ test("make the fixtures of this version", async ({ page }) => {
   await page.getByRole("button", { name: "Rectangle", exact: true }).first().click();
   await press(page, "Light green");
   if (await press(page, "No outline")) await drag(page, [[480, 560], [560, 600]]);
-  // And a stroke of the highlighter through it, whose tool older versions do not have.
-  if (await press(page, "Highlighter")) await drag(page, [[470, 580], [600, 580]]);
+  // And a stroke of the highlighter over its right part, whose tool older versions do not have.
+  if (await press(page, "Highlighter")) await drag(page, [[530, 580], [600, 580]]);
   await page.keyboard.press("v");
   await frame(page);
 
