@@ -378,7 +378,7 @@ test.describe("Shapes in the quick bar", () => {
     expect(await board.tip(bar.getByRole("button", { name: "Fill" }))).toBe("Fill Light blue");
     await bar.getByRole("button", { name: "Shape" }).click();
     const kinds = page.getByRole("menu", { name: "Shape" }).getByRole("menuitemradio");
-    await expect(kinds).toHaveCount(24);
+    await expect(kinds).toHaveCount(25);
     for (const checked of await kinds.evaluateAll((els) => els.map((el) => el.getAttribute("aria-checked")))) expect(checked).toBe("false");
     await board.press("Escape");
     await expect(kinds).toHaveCount(0);

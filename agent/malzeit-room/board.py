@@ -9,6 +9,7 @@ from __future__ import annotations
 import uuid
 from typing import Any, Iterable, NamedTuple
 
+from drawn import on_form
 from objects import FLOOR, MIDDLE, TYPES, box_of, decode_points, encode_points, has_numbers, is_number, mistakes, turned, with_colours, with_defaults
 
 Object = dict[str, Any]
@@ -208,7 +209,10 @@ def place_ends(line: Object, held: dict[str, Object]) -> Object:
             line[end] = {**line[end], "fx": fx, "fy": fy}
         fx, fy = line[end].get("fx"), line[end].get("fy")
         if is_number(fx) and is_number(fy):
-            line[x], line[y] = turned((box[0] + fx * box[2], box[1] + fy * box[3]), _middle(box), angle)
+            at = (box[0] + fx * box[2], box[1] + fy * box[3])
+            if not line[end].get("exact"):
+                at = on_form(held[line[end]["id"]], *at)
+            line[x], line[y] = turned(at, _middle(box), angle)
     return line
 
 

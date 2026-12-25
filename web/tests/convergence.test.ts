@@ -989,6 +989,7 @@ const FILLS = [...FILL_COLORS.map((c) => c.value), "#d0ebff80"];
 const TEXT_SIZES_KEPT = TEXT_SIZES.filter((size) => size !== DEFAULT_TEXT_SIZE);
 const FONTS = TEXT_FONTS.map((f) => f.value);
 const OUTLINES = ["dashed", "dotted", "none"] as const;
+const ARCS = [{}, { arcStart: 0, arcEnd: 0 }, { arcEnd: 45, ends: "flat" }, { arcStart: 90, hole: 0.5 }] as const;
 const FITS = ["grow", "overflow"] as const;
 const SOURCES = ["graph TD; A-->B", "graph LR; A-->B-->C"];
 const PICTURES = ["a", "b"].map((digit) => "sha256-" + digit.repeat(64));
@@ -1155,6 +1156,7 @@ class Generator {
         const shape: ShapeObject = { id, type: "shape", shape: r.pick(KINDS_OF_SHAPE), x, y, w, h, color, width };
         if (shape.shape === "polygon") shape.corners = r.pick(POLYGONS);
         if (r.chance(0.4)) shape.fill = r.pick(FILLS);
+        if (shape.shape === "arc") Object.assign(shape, r.pick(ARCS));
         if (r.chance(0.3)) shape.outline = r.pick(OUTLINES);
         if (r.chance(0.4)) shape.text = r.pick(SAID);
         if (r.chance(0.2)) shape.textSize = r.pick(TEXT_SIZES_KEPT);
@@ -1228,6 +1230,10 @@ class Generator {
           { shape: "rect", corners: null },
           { fill: r.pick([...FILLS, null]) },
           { outline: r.pick([...OUTLINES, null]) },
+          { arcStart: r.pick([0, 90, null]) },
+          { arcEnd: r.pick([0, 45, null]) },
+          { hole: r.pick([0.5, null]) },
+          { ends: r.pick(["flat", null]) },
           { text: r.pick([...SAID, null]) },
           { textSize: r.pick([...TEXT_SIZES_KEPT, null]) },
           { font: r.pick([...FONTS, null]) },

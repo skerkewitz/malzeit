@@ -197,6 +197,8 @@ KINDS: dict[str, tuple[Check, str]] = {
     "above 0": (lambda v: is_number(v) and v > 0, "a number above 0"),
     "share": (lambda v: between(v, 0, 1), "a number from 0 to 1"),
     "angle": (lambda v: between(v, 0, 360) and v < 360, "a number from 0 to below 360, in degrees clockwise"),
+    "clock": (lambda v: is_number(v) and 0 <= v < 360, "an angle in degrees from the top, clockwise, from 0 to below 360"),
+    "hole": (lambda v: is_number(v) and 0 <= v < 1, "a share of the radius from 0 to below 1"),
     "switch": (lambda v: isinstance(v, bool), "true or false"),
     "on": (lambda v: v is True, "true, or null for off"),
     "id": (lambda v: isinstance(v, str) and v != "", "the id of a frame"),

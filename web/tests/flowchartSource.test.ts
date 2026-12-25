@@ -131,6 +131,7 @@ describe("shapes", () => {
       store: "cylinder",
       document: "doc",
       polygon: "square",
+      arc: "square",
     });
   });
 
