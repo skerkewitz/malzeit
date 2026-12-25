@@ -23,7 +23,7 @@ GLOSSARY = "docs/glossary.md"
 SECTION = "## Names that are gone"
 WHERE = (
     "README.md", "CLAUDE.md", "web/CLAUDE.md", "docs/vision.md", "docs/ui-philosophy.md", "docs/missing-features.md",
-    "openspec/config.yaml", "openspec/specs", "agent/malzeit-room", "web/src", "web/e2e", "web/tests",
+    "openspec/config.yaml", "openspec/specs", "agent/malzeit-room", "web/src", "web/e2e", "web/tests", "guide/pages", "guide/.vitepress/config.ts",
 )
 SUFFIXES = {".md", ".yaml", ".ts", ".svelte", ".css", ".py", ".json"}
 # A line's end with the indent, comment sign or list sign of the next line: any run of these is one space.

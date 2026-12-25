@@ -42,6 +42,11 @@ jobs:
         run: python3 dev/check_names.py
       - name: Requirements cited in comments
         run: python3 dev/check_citations.py
+      # The build fails on a dead link, a missing picture and a page that names a spec that does not exist. It is in this
+      # job because the branch rules require this one.
+      - name: User guide
+        working-directory: guide
+        run: npm ci && npm run build
       # The rules are in ruff.toml. The runner has pipx; the Python containers below do not.
       - name: Python lint (ruff)
         run: pipx run ruff==0.17.8 check server dev agent

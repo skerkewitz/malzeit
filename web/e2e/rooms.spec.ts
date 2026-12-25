@@ -29,6 +29,24 @@ test("From the menu: in a room it offers New room instead of New board", async (
   await expect(stefan.page.getByRole("menuitem", { name: "New board", exact: true })).toHaveCount(0);
 });
 
+test("Open the user guide: in a new tab, without telling its site the room's link", async ({ people }) => {
+  const stefan = await people.open("Stefan");
+  await stefan.share();
+  // The test answers for the guide's site, which it never asks.
+  let referer: string | undefined = "not asked";
+  await stefan.context.route("https://skerkewitz.github.io/**", async (route) => {
+    referer = (await route.request().allHeaders()).referer;
+    await route.fulfill({ contentType: "text/html", body: "<h1>malzeit user guide</h1>" });
+  });
+  await stefan.page.getByRole("button", { name: "Main menu" }).click();
+  const [guide] = await Promise.all([stefan.context.waitForEvent("page"), stefan.page.getByRole("menuitem", { name: "User guide", exact: true }).click()]);
+  await expect(guide.getByRole("heading", { name: "malzeit user guide" })).toBeVisible();
+  expect(guide.url()).toBe("https://skerkewitz.github.io/malzeit/");
+  expect(referer).toBeUndefined();
+  await expect(stefan.page.getByRole("menu")).toHaveCount(0);
+  expect((await stefan.room())?.state).toBe("open");
+});
+
 test("Share a board: without a known name, malzeit asks for one first", async ({ people }) => {
   const anna = await people.open(null);
   await anna.inspector().getByRole("button", { name: "Share", exact: true }).click();

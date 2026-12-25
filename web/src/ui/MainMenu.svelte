@@ -1,8 +1,8 @@
 <script lang="ts">
   // The menu at the top left of the board: open, save, export, find and a new board or room
   // (board-files, board-export, board-search, rooms, shape-meanings specs), with the board's name beside it, renamed in place
-  // (page-layout spec, "Rename the board"). Its last item shows the version and leads to /info.
-  import { BUILD, infoUrl } from "./build";
+  // (page-layout spec, "Rename the board"). User guide leads to the guide on the web, and its last item shows the version and leads to /info.
+  import { BUILD, GUIDE_URL, infoUrl } from "./build";
   import Button from "./Button.svelte";
   import Icon from "./Icon.svelte";
   import type { IconName } from "./icons";
@@ -123,6 +123,13 @@
     {/snippet}
     {#each items as item, i (item.label)}
       {#if i === 5 || i === 6}<span role="separator"></span>{/if}
+      {#if i === 6}
+        <!-- Without a referrer: the address of a room is what lets people in. -->
+        <a role="menuitem" href={GUIDE_URL} target="_blank" rel="noopener noreferrer" onmousedown={keepFocus} onclick={() => (open = false)}>
+          <Icon name="guide" />
+          <span class="label">User guide</span>
+        </a>
+      {/if}
       <Button role="menuitem" name={item.label} icon={item.icon} onclick={() => choose(item.run)}>
         <span class="label">{item.label}{DIALOGS.has(item.label) ? "\u2026" : ""}</span>
         <span class="keys">{item.keys}</span>

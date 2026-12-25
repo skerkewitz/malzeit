@@ -5,6 +5,9 @@ dist/
 # The release zip (build.sh, dev/package.py)
 release/
 
+# The user guide while it is written (npm run dev in guide/)
+guide/.vitepress/cache/
+
 # Python
 __pycache__/
 *.pyc

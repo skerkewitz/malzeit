@@ -77,6 +77,8 @@ finds out again each time.
   and with it, how long a letter typed into the search takes, memory. `MALZEIT_BENCHMARK_BOARDS=empty,9-dense`
   picks boards; "100-dense" runs only when named. Numbers move with the machine's load: compare
   two builds back to back. The pan rate of the empty board is what redrawing the window costs.
+- `npm run guide-pictures` builds the app and makes the pictures of the user guide again (`e2e/guide-pictures.spec.ts`), always the same ones
+  as long as malzeit looks the same. `e2e/labels.ts` puts the labels on a screenshot, for these and the glossary's.
 - `e2e/glossary-pictures.spec.ts` makes the labelled screenshots of `docs/glossary.md` and is skipped unless
   asked for: `MALZEIT_PICTURES=1 npx playwright test e2e/glossary-pictures.spec.ts`, on a fresh build.
 - `npm run check` compiles with `exactOptionalPropertyTypes`, `noUnusedLocals` and

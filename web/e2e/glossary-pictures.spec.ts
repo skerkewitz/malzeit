@@ -5,83 +5,18 @@
 //   npm run build && MALZEIT_PICTURES=1 npx playwright test e2e/glossary-pictures.spec.ts
 //
 // The names on the labels are those of the glossary.
-import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import type { Locator } from "@playwright/test";
 import { serializeBoard } from "../src/engine/format";
 import { pictureFrom } from "../src/engine/picture";
-import type { BoardObject, ConnectorObject, ShapeObject } from "../src/engine/types";
-import { openFile, question } from "./files";
-import { expect, test, toolbar, type Board } from "./fixtures";
+import type { BoardObject } from "../src/engine/types";
+import { openFile } from "./files";
+import { expect, test, toolbar } from "./fixtures";
+import { BLACK, box, connector, exportTo, labelPage, on, onPage, RED, type Point } from "./labels";
 
 test.skip(!process.env.MALZEIT_PICTURES, "makes the glossary's pictures; run it with MALZEIT_PICTURES=1");
 test.use({ keepTool: false });
 
 const FOLDER = fileURLToPath(new URL("../../docs/pictures/", import.meta.url));
-const RED = "#e03131";
-const BLACK = "#1e1e1e";
-
-interface Point {
-  x: number;
-  y: number;
-}
-
-/** A name with an arrow from it to what has that name; `at` is the middle of the label. */
-interface Label {
-  text: string;
-  at: Point;
-  to: Point;
-}
-
-const box = (id: string, x: number, y: number, w: number, h: number, more: Partial<ShapeObject> = {}): ShapeObject => ({ id, type: "shape", shape: "rect", x, y, w, h, color: BLACK, width: 2, ...more });
-const connector = (id: string, x1: number, y1: number, x2: number, y2: number, more: Partial<ConnectorObject> = {}): ConnectorObject => ({ id, type: "connector", x1, y1, x2, y2, color: BLACK, width: 2, ...more });
-
-function labelled({ text, at, to }: Label): BoardObject[] {
-  const w = text.length * 9.5 + 28;
-  const label = box(`label ${text}`, at.x - w / 2, at.y - 18, w, 36, { color: RED, fill: "#ffffff", radius: 8, text, textSize: 18, textColor: BLACK });
-  // An end in the middle of the label is drawn up to its outline.
-  return [connector(`arrow ${text}`, at.x, at.y, to.x, to.y, { color: RED, endHead: "arrow", start: { id: label.id, fx: 0.5, fy: 0.5 } }), label];
-}
-
-/** The point at the shares (fx, fy) of a control's box. */
-async function on(control: Locator, fx = 0.5, fy = 0.5): Promise<Point> {
-  const b = (await control.boundingBox())!;
-  return { x: b.x + b.width * fx, y: b.y + b.height * fy };
-}
-
-/** Where the point (x, y) of the board is on the page; opening a file moves the view to what is in it. */
-async function onPage(board: Board, x: number, y: number): Promise<Point> {
-  const view = await board.view();
-  return { x: (x - view.x) * view.zoom, y: (y - view.y) * view.zoom };
-}
-
-/** Opens a board in place of the one there, which is asked about only when it was changed. */
-async function open(board: Board, content: string): Promise<void> {
-  await openFile(board, "glossary.malzeit", content);
-  if (await question(board).isVisible()) await question(board).getByRole("button", { name: "Replace" }).click();
-  await expect.poll(async () => (await board.objects()).some((o) => o.id === "page")).toBe(true);
-}
-
-/** Exports what is on the board to docs/pictures/. */
-async function exportTo(board: Board, name: string): Promise<void> {
-  await board.page.keyboard.press("Escape");
-  await board.page.keyboard.press("Control+Shift+E");
-  const dialog = board.page.getByRole("dialog", { name: "Export" });
-  await dialog.getByRole("radio", { name: "White" }).check();
-  const [file] = await Promise.all([board.page.waitForEvent("download"), dialog.getByRole("button", { name: "Download PNG" }).click()]);
-  await writeFile(FOLDER + name, await readFile((await file.path())!));
-}
-
-/** Takes a screenshot of the page, or of its part `clip`, puts the labels on it in malzeit and exports it. */
-async function labelPage(board: Board, name: string, labels: Label[], clip = { x: 0, y: 0, width: 1200, height: 800 }): Promise<void> {
-  const picture = pictureFrom(await board.page.screenshot({ clip }))!;
-  await board.page.mouse.up();
-  const edge = box("edge", clip.x, clip.y, clip.width, clip.height, { color: "#868e96", width: 1 });
-  const image: BoardObject = { id: "page", type: "image", x: clip.x, y: clip.y, w: clip.width, h: clip.height, picture: picture.name };
-  await open(board, serializeBoard([image, edge, ...labels.flatMap(labelled)], () => picture));
-  await exportTo(board, name);
-}
-
 const SKETCH: BoardObject[] = [
   box("shop", 300, 360, 200, 110, { text: "Shop", radius: 0, meaning: "system" }),
   { ...box("orders", 660, 350, 150, 130, { text: "Orders", meaning: "store" }), shape: "cylinder" },
@@ -99,7 +34,7 @@ test("The page with a selected shape", { tag: "@internal" }, async ({ board, pag
   await board.frame();
   const at = (await board.selectionBox())!;
   const area = (await page.locator(".board").boundingBox())!;
-  await labelPage(board, "page.png", [
+  await labelPage(board, FOLDER + "page.png", [
     { text: "main menu", at: { x: 70, y: -60 }, to: await on(page.getByRole("button", { name: "Main menu" }), 0.5, 0.1) },
     { text: "tool selection lock", at: { x: 280, y: -60 }, to: await on(toolbar(page).getByRole("button").first(), 0.5, 0.1) },
     { text: "toolbar", at: { x: 560, y: -60 }, to: await on(toolbar(page), 0.5, 0) },
@@ -128,7 +63,7 @@ test("The page while an arrow is drawn", { tag: "@internal" }, async ({ board, p
   await page.mouse.move(to.x, to.y, { steps: 8 });
   await board.frame();
   await expect(page.locator(".line.ui-panel")).toBeVisible();
-  await labelPage(board, "drawing.png", [
+  await labelPage(board, FOLDER + "drawing.png", [
     { text: "tool option bar", at: { x: -130, y: 90 }, to: await on(board.toolRow("Connector choices"), 0, 0.5) },
     { text: "notice", at: { x: -130, y: 640 }, to: await on(page.locator(".notice"), 0, 0.5) },
     { text: "connection point", at: { x: 720, y: 860 }, to: await onPage(board, 735, 484) },
@@ -158,7 +93,7 @@ test("The parts of a connector", { tag: "@internal" }, async ({ board, page }) =
   const near = (px: number, py: number): Point => ({ x: x + px, y: y + py });
   await labelPage(
     board,
-    "connector.png",
+    FOLDER + "connector.png",
     [
       { text: "start", at: near(400, 480), to: near(344, 352) },
       { text: "control point", at: near(500, 200), to: near(500, 308) },
@@ -190,5 +125,5 @@ test("The objects", { tag: "@internal" }, async ({ board }) => {
   const captions = names.map(([text, x, y]) => box(`name ${text}`, x - 90, y, 180, 30, { color: "#00000000", text, textSize: 18, textColor: RED }));
   await openFile(board, "Objects.malzeit", serializeBoard([...objects, ...captions], () => picture));
   await expect.poll(() => board.page.evaluate(() => (window as unknown as { malzeit: { diagramSettled(id: string): boolean } }).malzeit.diagramSettled("mermaid"))).toBe(true);
-  await exportTo(board, "objects.png");
+  await exportTo(board, FOLDER + "objects.png");
 });

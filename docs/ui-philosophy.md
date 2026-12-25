@@ -39,8 +39,8 @@ the keys that are held, and "move" only where the whole object moves; the handle
 **Place a control by how often it is used.** What is used all the time is closest to the work:
 the tools at the top centre, the quick bar at the selection itself. What is used now and then
 sits at the edge: Zen Mode, zoom, the whole board, the selection and undo at the bottom left, the inspector on the right. What is used a
-few times a session goes into the menu at the top left: open, save, export, find, a legend, a new board or room, and
-the help on what shapes mean. The switch for the key hints is there too.
+few times a session goes into the menu at the top left: open, save, export, find, a legend, a new board or room, the
+user guide, which opens on the web, and the help on what shapes mean. The switch for the key hints is there too.
 The version is the menu's last item, with the longer one on the server's page `/info`.
 
 **One button for a family of tools.** All shapes share one toolbar button with one key,

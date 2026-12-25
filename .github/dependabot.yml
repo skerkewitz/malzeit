@@ -17,6 +17,13 @@ updates:
           - "mermaid"
           - "@mermaid-js/*"
 
+  # The user guide: VitePress, a build tool that nothing of malzeit needs to run (ADR-6J5DG0ZB).
+  - package-ecosystem: npm
+    directory: /guide
+    target-branch: develop
+    schedule:
+      interval: weekly
+
   # The actions the workflows in .github/workflows use.
   - package-ecosystem: github-actions
     directory: /

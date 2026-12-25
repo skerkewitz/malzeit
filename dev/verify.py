@@ -37,6 +37,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
+GUIDE = ROOT / "guide"
 WORKFLOW = ROOT / ".github" / "workflows" / "check.yml"
 
 warnings: list[str] = []
@@ -82,8 +83,8 @@ def run(command: list[str], cwd: Path = ROOT, env: dict[str, str] | None = None)
     return subprocess.run(command, cwd=str(cwd), env={**os.environ, "OPENSPEC_TELEMETRY": "0", **(env or {})}).returncode
 
 
-def npm(*arguments: str) -> int:
-    return run([tool("npm"), *arguments], WEB)
+def npm(*arguments: str, cwd: Path = WEB) -> int:
+    return run([tool("npm"), *arguments], cwd)
 
 
 def records() -> int:
@@ -124,13 +125,17 @@ def agent() -> int:
     return run([sys.executable, "-m", "unittest", "discover", "-s", "agent/tests", "-t", "agent"])
 
 
-def packages() -> int:
-    lock = WEB / "package-lock.json"
-    installed = WEB / "node_modules" / ".package-lock.json"
+def packages(folder: Path = WEB) -> int:
+    lock = folder / "package-lock.json"
+    installed = folder / "node_modules" / ".package-lock.json"
     if installed.is_file() and installed.stat().st_mtime >= lock.stat().st_mtime:
-        say("verify: web/node_modules is as new as package-lock.json; npm ci is not needed")
+        say("verify: %s/node_modules is as new as package-lock.json; npm ci is not needed" % folder.name)
         return 0
-    return npm("ci")
+    return npm("ci", cwd=folder)
+
+
+def guide() -> int:
+    return packages(GUIDE) or npm("run", "build", cwd=GUIDE)
 
 
 def release_zip() -> int:
@@ -158,6 +163,7 @@ STEPS = [
     ("openspec", "the specifications: openspec validate --all --strict, in CI's version", openspec),
     ("names", "no name is used that the glossary has replaced: dev/check_names.py", lambda: run([sys.executable, "dev/check_names.py"])),
     ("citations", "the code's comments cite requirements that exist: dev/check_citations.py", lambda: run([sys.executable, "dev/check_citations.py"])),
+    ("guide", "the user guide, its links and pictures: npm run build in guide/, after npm ci when needed", guide),
     ("ruff", "Python lint: ruff check server dev agent, in CI's version", ruff),
     ("server", "the server tests: unittest discover in server/tests", server),
     ("agent", "the tests of the coding agent's tool: unittest discover in agent/tests", agent),
