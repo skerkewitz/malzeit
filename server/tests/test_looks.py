@@ -1,5 +1,6 @@
-"""Tests for pictures of the board: the question of a participant, the page that draws, and the limits
-(room-server spec, "A picture of the board for a participant" and the two after it)."""
+"""Tests for pictures of the board and for selections: the question of a participant, the page that answers, and
+the limits (room-server spec, "A picture of the board for a participant" and the two after it, "A person's selection for
+a participant" and the one after it)."""
 
 from __future__ import annotations
 
@@ -22,22 +23,22 @@ def png(width=296, height=296, more=b""):
 PICTURE = png()
 
 
-class LookTest(unittest.TestCase):
+class LookCase(unittest.TestCase):
     """A room with an agent, and pages that join as a test needs them."""
 
     def setUp(self):
         self.clock = Clock()
         self.room = Rooms(grace=GRACE, clock=self.clock).create([note("n")], V)
         self.streams = {}
-        self.join("agent", draws=False)
+        self.join("agent", draws=False, selects=False)
 
     def tearDown(self):
         for stream in self.streams.values():
             stream.end()
 
-    def join(self, client, draws=True):
+    def join(self, client, draws=True, selects=True):
         self.clock.forward(1)
-        self.streams[client] = self.room.join(client, client.title(), V, draws)
+        self.streams[client] = self.room.join(client, client.title(), V, draws, selects)
         for stream in self.streams.values():
             events_of(stream)
 
@@ -59,6 +60,8 @@ class LookTest(unittest.TestCase):
     def close(self, client):
         self.room.close_stream(client, self.streams[client])
 
+
+class LookTest(LookCase):
     def test_asked_and_answered(self):
         self.join("anna")
         self.join("stefan")
@@ -207,14 +210,123 @@ class LookTest(unittest.TestCase):
         self.assertEqual(events_of(self.streams["agent"]), [])
 
 
+class SelectionTest(LookCase):
+    def setUp(self):
+        super().setUp()
+        self.join("anna")
+        self.join("stefan")
+
+    def ask(self, of="stefan", name="s1"):
+        self.room.handle("agent", [{"type": "selection", "id": name, "of": of}], V)
+
+    def told(self, client, question, selected):
+        self.room.handle(client, [{"type": "told", "id": question["id"], "selected": selected}], V)
+
+    def events(self, client):
+        return events_of(self.streams[client])
+
+    def test_only_the_one_person_is_asked_and_told(self):
+        # Anna was active last, which counts for pictures only.
+        self.clock.forward(1)
+        self.room.handle("anna", [{"type": "change", "id": "c", "patches": []}], V)
+        for client in self.streams:
+            self.events(client)
+        self.ask()
+        [question] = self.events("stefan")
+        self.assertEqual(question, {"type": "tell", "id": question["id"]})
+        self.assertNotEqual(question["id"], "s1")
+        self.told("stefan", question, ["n", "m"])
+        self.assertEqual(self.events("agent"), [{"type": "selected", "id": "s1", "selected": ["n", "m"]}])
+        self.assertEqual(self.events("stefan"), [{"type": "looked", "from": "agent", "selection": True}])
+        self.assertEqual(self.events("anna"), [])
+        self.assertEqual(self.room.looks, {})
+        # Answering is not the user's doing: Anna still comes first for a picture.
+        self.look()
+        self.assertEqual(len(self.asked("anna")), 1)
+
+    def test_nothing_selected(self):
+        self.ask()
+        self.told("stefan", self.events("stefan")[0], [])
+        self.assertEqual(self.events("agent"), [{"type": "selected", "id": "s1", "selected": []}])
+
+    def test_another_page_answers(self):
+        self.ask()
+        [question] = self.events("stefan")
+        self.told("anna", question, ["wrong"])
+        # A picture is no answer to it either.
+        self.drawn("stefan", question)
+        self.assertEqual(self.events("agent"), [])
+        self.told("stefan", question, ["n"])
+        self.assertEqual(self.events("agent"), [{"type": "selected", "id": "s1", "selected": ["n"]}])
+
+    def test_a_selection_is_no_answer_to_a_picture(self):
+        self.look()
+        [question] = self.asked("stefan")
+        self.told("stefan", question, ["n"])
+        self.assertEqual(self.events("agent"), [])
+        self.assertEqual(len(self.room.looks), 1)
+
+    def test_the_persons_page_does_not_answer(self):
+        self.room.look_try = 0.05
+        self.ask()
+        [question] = self.events("stefan")
+        self.assertTrue(wait_until(lambda: not self.room.looks))
+        self.assertEqual(self.events("agent"), [{"type": "selected", "id": "s1", "why": "no-answer"}])
+        self.told("stefan", question, ["n"])
+        for client in self.streams:
+            self.assertEqual(self.events(client), [])
+
+    def test_the_persons_page_closes(self):
+        self.ask()
+        self.close("stefan")
+        self.assertEqual(self.events("agent"), [{"type": "selected", "id": "s1", "why": "no-answer"}])
+        self.assertEqual(self.events("anna"), [])
+
+    def test_a_page_that_cannot_tell_its_selection(self):
+        self.join("tom", selects=False)
+        for n, of in enumerate(("tom", "gone")):
+            self.ask(of, "s%d" % n)
+            self.assertEqual(self.events("agent"), [{"type": "selected", "id": "s%d" % n, "why": "nobody"}])
+        for client in ("anna", "stefan", "tom"):
+            self.assertEqual(self.events(client), [])
+
+    def test_the_agent_goes_before_the_answer_comes(self):
+        self.ask()
+        [question] = self.events("stefan")
+        self.close("agent")
+        self.told("stefan", question, ["n"])
+        self.assertEqual(self.events("stefan"), [])
+
+    def test_a_picture_and_a_selection_at_once(self):
+        self.look()
+        with self.assertRaises(MessageError) as caught:
+            self.ask()
+        self.assertEqual(caught.exception.status, 429)
+        self.drawn("stefan", self.asked("stefan")[0])
+        self.assertEqual([e["type"] for e in self.events("agent")], ["picture"])
+
+    def test_selections_count_towards_the_limit(self):
+        for n in range(LOOKS_A_MINUTE):
+            self.ask(name="s%d" % n)
+            self.told("stefan", self.events("stefan")[-1], [])
+        self.refused(429)
+
+    def test_more_than_the_board_may_hold(self):
+        room = Rooms(max_objects=2).create([], V)
+        self.addCleanup(room.join("anna", "Anna", V).end)
+        with self.assertRaises(MessageError) as caught:
+            room.handle("anna", [{"type": "told", "id": "q", "selected": ["a", "b", "c"]}], V)
+        self.assertEqual(caught.exception.status, 413)
+
+
 class JoinTest(Serving):
-    def test_a_page_says_in_its_address_that_it_draws(self):
+    def test_a_page_says_in_its_address_what_it_answers(self):
         room = self.server.rooms.create([], V)
-        for client, more in (("anna", "&draws=1"), ("tom", "")):
+        for client, more in (("anna", "&draws=1"), ("stefan", "&selects=1"), ("tom", "")):
             events = Events(self.port, "/api/rooms/%s/events?client=%s&name=%s&version=%d%s" % (room.id, client, client.title(), V, more))
             self.addCleanup(events.close)
             events.next("welcome")
-        self.assertEqual({c: (p.name, p.draws) for c, p in room.people.items()}, {"anna": ("Anna", True), "tom": ("Tom", False)})
+        self.assertEqual({c: (p.name, p.draws, p.selects) for c, p in room.people.items()}, {"anna": ("Anna", True, False), "stefan": ("Stefan", False, True), "tom": ("Tom", False, False)})
 
 
 if __name__ == "__main__":

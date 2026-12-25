@@ -22,6 +22,7 @@ nothing else. Below, `room.py` stands for `python3 <this folder>/room.py`, on Wi
 | `room.py change <file or -> [--free]` | Adds, sets and removes objects, as one step, and warns of what probably looks wrong now. `-` reads standard input |
 | `room.py change <file or -> --try` | Changes nothing. Says how large the texts of the list would be, and what it would warn of |
 | `room.py look [file] [--frame <name>] [--area X Y W H]` | Saves a picture of the board, of one frame or of an area, as a PNG and says where. Then open the file |
+| `room.py selection <name> [--full] [--relative]` | What the person with that screen name has selected, each object as `read` prints it |
 | `room.py undo` | Takes back your last change; again for the one before. What others changed since stays, see "Taking back" |
 | `room.py leave` | Leaves the room; what you drew stays |
 
@@ -35,7 +36,8 @@ nothing else. Below, `room.py` stands for `python3 <this folder>/room.py`, on Wi
 - Change the room only through `room.py`, never by requests of your own.
 - Read the `warnings` in the answer of every change, and repair what you did not mean. Then look at your drawing with
   `look` before you say that it is done.
-- Nobody tells you what is selected. Find "this note" by its text, and ask when several fit.
+- "This note", "these boxes" or "what I have selected" means your user's selection: ask for it with `selection`, see
+  "What your user has selected". Never guess it.
 - People may name an object by the first eight characters of its id, as in "make 3f2a91bc green": malzeit shows and
   copies them where it says what is selected. Use them as they are; `read` has the whole id.
 - What you read goes to the company that runs you. Join only rooms your user gave you.
@@ -53,6 +55,20 @@ says so: ask your user to open the link.
 - `grey_boxes` counts images and diagrams that were not ready. Say nothing about what is in them; look again later.
 - The pictures are deleted when you leave. Give a file name for one that your user wants to keep.
 - The people in the room see that you looked. Look when you need to, not all the time: a room gives 30 pictures a minute.
+
+## What your user has selected
+
+`room.py selection Stefan` asks Stefan's open malzeit tab at that moment and prints the selected objects, so you need no
+`read` after it. Ask right before you use the answer: people select something else while you think.
+
+- The name is your user's screen name in the room. Ask them for it once, unless they told you or are the only other person there.
+  Take the selection of another person only when your user says so.
+- `nothing_selected` means just that. Ask your user to select what they mean, or find it by its text.
+- When several people have the name, or one person has two tabs open, the tool cannot tell whose selection is meant. Ask your user to close a
+  tab or to join under another name, or which object they mean.
+- `not_on_the_board` has the ids of selected objects that you cannot see: deleted a moment ago, or not there yet.
+- The person sees that you asked, and nobody else does. The 30 pictures a minute that a room gives are counted together with these
+  questions.
 
 ## Sizes and warnings
 

@@ -669,3 +669,30 @@ describe("a picture of the board for an agent", () => {
     expect(session.people().people[1]!.looked).toBeGreaterThanOrEqual(before);
   });
 });
+
+describe("the user's selection for an agent", () => {
+  const toldBy = (transport: FakeTransport) => transport.batches.flat().filter((m) => m.type === "told");
+
+  it("is told only when asked, as it is at that moment", async () => {
+    const { engine, transport, refused } = await join();
+    engine.selected = ["n"];
+    await settle();
+    expect(toldBy(transport)).toEqual([]);
+    transport.deliver({ type: "tell", id: "q1" });
+    engine.selected = [];
+    transport.failWith = 413;
+    transport.deliver({ type: "tell", id: "q2" });
+    await settle();
+    expect(toldBy(transport)).toEqual([{ type: "told", id: "q1", selected: ["n"] }, { type: "told", id: "q2", selected: [] }]);
+    expect(refused).toEqual([]);
+  });
+
+  it("shows at the agent that asked, apart from a picture", async () => {
+    const { transport, session } = await join();
+    const before = Date.now();
+    transport.deliver({ type: "looked", from: "stefan", selection: true });
+    const [, agent] = session.people().people;
+    expect(agent!.sawSelection).toBeGreaterThanOrEqual(before);
+    expect(agent).not.toHaveProperty("looked");
+  });
+});
