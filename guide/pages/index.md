@@ -10,7 +10,7 @@ account to make.
 1. Open the link, type your name and press **Join**. Everybody's drawing is there, and yours shows up for the others as you draw it.
 2. Pick a tool in the toolbar at the top and drag on the board with the left mouse button.
 3. Turn the mouse wheel to zoom. Drag with the middle button, or with the space bar held, to move the board.
-4. Something looks odd? Press `Escape` a few times. It never deletes anything.
+4. Something looks odd? Press `Escape` a few times. Nothing you have finished gets lost.
 
 That is enough to take part. The rest you can look up when you need it:
 
