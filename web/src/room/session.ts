@@ -260,6 +260,7 @@ export class RoomSession {
     for (const stop of this.stops) stop();
     this.transport.close();
     this.engine.setOthers([]);
+    this.engine.setLaserColor(null);
   }
 
   /** What the room's people look like right now, for the browser tests. */
@@ -358,8 +359,10 @@ export class RoomSession {
       this.lastProgress = progress;
     }
     const presence = JSON.stringify({ pointer: this.engine.pointerPosition(), view: this.engine.visibleArea(), editing: this.engine.writingObject() });
-    if (presence !== this.lastPresence) {
-      messages.push({ type: "presence", ...(JSON.parse(presence) as object) });
+    // What the laser pointer drew goes along once and is not kept: whoever comes later sees nothing of it.
+    const laser = this.engine.takeTrails();
+    if (presence !== this.lastPresence || laser.length) {
+      messages.push({ type: "presence", ...(JSON.parse(presence) as object), ...(laser.length && { laser }) });
       this.lastPresence = presence;
     }
     if (messages.length === 0) return;
@@ -446,6 +449,7 @@ export class RoomSession {
         other.pointer = isPoint(m.pointer) ? { x: m.pointer.x, y: m.pointer.y } : null;
         other.view = isArea(m.view) ? m.view : null;
         other.editing = typeof m.editing === "string" ? m.editing : null;
+        if (m.laser !== undefined) this.engine.receiveTrails(other.client, m.laser);
         if (this.followed === other.client && other.view) this.engine.showArea(other.view);
         this.othersDirty = true;
         return this.schedule();
@@ -495,6 +499,7 @@ export class RoomSession {
     const you = asPerson(m.you);
     if (!you) return;
     this.you = you;
+    this.engine.setLaserColor(you.colour);
     this.limits = limitsOf(m.limits);
     const shown = this.board();
     // The board as it would be had nobody else changed it since the drop.

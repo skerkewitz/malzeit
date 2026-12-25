@@ -59,7 +59,7 @@ only wants a box has to deal with what that takes (ADR-6J3TZBBB):
   gradient moves along its line until the handle of a corner or an arc's end is free.
 
 **Back to Select, unless the tool selection lock is on.** After one object the next step is mostly to move or change
-it, so a tool goes back to Select with the new object selected. The pen, the highlighter and the eraser stay. The lock is
+it, so a tool goes back to Select with the new object selected. The pen, the highlighter, the eraser and the laser pointer stay. The lock is
 for several objects in a row. It stands first in the toolbar, apart from the tools, because it is about
 all of them (ADR-6HZZWB72).
 
@@ -132,6 +132,11 @@ worth reading when it appears. A held key looks pressed and its words are underl
 reads a key brings its words along (ADR-6J149YDE), so such a key is not listed anywhere else. The line lies below all controls and takes
 no press. Key hints in the menu switches it off, which people do once they know the keys.
 
+**Shift is the larger step, Ctrl leaves the stops.** Wherever a key, the wheel or a drag on a control changes a value in steps, Shift takes
+a larger step and never a finer one: ten steps in a number field and in the colour picker, 10 units for the arrow keys on the board, two stops in the
+width control. A control with fixed stops gives the values between them with Ctrl, which places freely on the board too, and its tooltip
+names the key (ADR-6J3YG1G5). A new control with steps follows this, and Ctrl with the wheel over it must not zoom the page.
+
 **Enter opens, Escape goes back to the object.** Enter does what a double-click does on the one selected object, and every control that opens
 the same shows the key. Escape ends writing, cropping and the editors of diagrams with the object selected; a press on the board ends them and does what it always
 does (ADR-6J38DJX5).
@@ -165,6 +170,7 @@ makes the board read-only for this person (ADR-6J3F3EKB). The button that leaves
 that it does not disturb what is shown, and says "Leave Zen Mode" with its key once the pointer or the keyboard focus is on it. That stands in the place
 of a tooltip, as Zen Mode shows no tooltips and no key hints. Notices and the message that the connection is lost still show. A new control does not
 show in Zen Mode, and what it has open ends before Zen Mode begins. A key that only moves the view, such as `1`, works there, as the wheel and Space do.
+The laser pointer works there with its key too, as its trail is not on the board, and the mouse pointer alone says that it is on (ADR-6J41JTXY).
 
 **Typing ends the same way everywhere.** What was typed goes to the object it was typed for, also when the next press is on
 another one. Enter takes it, and Escape leaves the field: a text is kept, a number dropped (ADR-6J34TPM6). Then the keys are the

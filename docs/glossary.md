@@ -136,7 +136,8 @@ jumps the last few pixels to a line or a point. Snapping is over after the relea
 
 | Name | What it is | Not |
 |---|---|---|
-| tool | What a drag or click on the board does: Select, Lasso, Pen, Highlighter, Shape, Connector, Text, Note, Frame, Eraser | mode |
+| tool | What a drag or click on the board does: Select, Lasso, Pen, Highlighter, Shape, Connector, Text, Note, Frame, Eraser, Laser pointer | mode |
+| laser trail | What the laser pointer draws, "trail" for short. It fades by itself and is no object | laser stroke, laser line |
 | tool selection lock | The switch at the start of the toolbar (`Q`): a tool stays active after use. `keepTool` in the code | the lock, Keep the tool |
 | lock, unlock | To protect objects from changes | |
 | selection box | The rectangle dragged on empty board to select what is in it | |
@@ -144,8 +145,10 @@ jumps the last few pixels to a line or a point. Snapping is over after the relea
 | recognition | Turning pen strokes into clean shapes while drawing | |
 | Tidy up | The same afterwards, for selected strokes | |
 | align, distribute | To put objects on one line, and to space them evenly | |
+| equal gap | A gap between neighbours in a row or column that is as large as the one beside it. What is moved snaps to it, and a short line with the length shows in each | |
 | rotate | To turn objects about their middle: Rotate right and Rotate left by 90°, the rotate handle by any angle | |
-| step | What one press of an arrow key moves the selection by: 1 unit, with Shift 10. Presses that follow each other are a **run**, which is one change | nudge |
+| step | What one press of an arrow key moves the selection by: 1 unit, with Shift 10. Presses that follow each other are a **run**, which is one change. Also what a key or a turn of the wheel changes a value by in a control: Shift makes every step larger | nudge |
+| stop | One of the ten fixed widths on the track of the width control. Ctrl leaves the stops, for steps of 0.1 | |
 | place freely | To hold Ctrl (Command on macOS) so that nothing snaps | |
 | convert | To make something else of objects and leave them as they are, as in Convert to Mermaid | |
 

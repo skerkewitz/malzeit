@@ -104,8 +104,9 @@ jobs:
   # part builds for itself: that takes seconds.
   e2e-part:
     runs-on: ubuntu-latest
-    # A part takes about 4 minutes.
-    timeout-minutes: 10
+    # A part takes about 5 minutes. Now and then the runner gets Chromium's system packages slowly,
+    # which has taken up to 8 minutes more.
+    timeout-minutes: 20
     strategy:
       # A part that fails does not cut off the others and hide what fails there.
       fail-fast: false

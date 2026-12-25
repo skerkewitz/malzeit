@@ -45,7 +45,7 @@ certain.
 |---|---|---|---|---|
 | Frames or sections | Yes | Yes | Yes | Yes: hold what is put in them, each with its own layout grids of squares, columns and rows, as in Figma, and frames in frames; no constraints |
 | Group, lock, bring to front or back | Yes | Yes | Yes | Yes: groups within groups, locks, front, back and one step past what overlaps |
-| Align, distribute, snap, grid | Yes | Yes | Yes | Yes: snaps to edges and middles while moving, resizing and drawing, and to a grid in three sizes that belongs to the board; not yet to equal gaps |
+| Align, distribute, snap, grid | Yes | Yes | Yes | Yes: snaps to edges and middles while moving, resizing and drawing, to equal gaps in a row or column while moving, and to a grid in three sizes that belongs to the board |
 | Moving with the arrow keys | Yes, further with Shift | Yes, by 1 and with Shift by 10; both can be changed | Not known | Yes: by 1 and with Shift by 10, without snapping; the steps cannot be changed |
 | Templates or libraries | 7,000+ | Many | Community libraries | No |
 | Search on the board | Yes | Yes | Yes | Yes, with Ctrl+F: every text on the board, names of frames and images and Mermaid sources too; it does not replace text |
@@ -57,7 +57,7 @@ certain.
 | Feature | Miro | FigJam / Figma | Excalidraw | malzeit |
 |---|---|---|---|---|
 | Live editing together | Yes | Yes | Yes | Yes; the others see who is writing in a text, and a second writer is asked before replacing it, without typing together in one text |
-| Pointers, following a person | Yes | Yes | Yes, plus a laser tool | Yes |
+| Pointers, following a person | Yes | Yes | Yes, plus a laser tool | Yes, plus a laser pointer whose trail fades by itself, in Zen Mode too (ADR-6J41JTXY) |
 | Joining | Account | Account | Link | Link and screen name |
 | Comments | Yes | Yes | Paid plan | No |
 | Voting, timer, stamps | Yes | Yes | No | No |
@@ -105,7 +105,7 @@ is already there in many Teams calls.
 | Coding agents | Join the room | [Edit saved boards in the paid plan](https://github.com/excalidraw/excalidraw) | [Create diagrams](https://github.com/jgraph/drawio-mcp) | Not found |
 | Where boards are kept | In files and the browser; a room is temporary | In the browser and files; in the cloud with the paid plan | In files or one's own cloud drive | [In OneDrive](https://learn.microsoft.com/en-us/microsoft-365/whiteboard/manage-data-organizations) |
 
-- Excalidraw is ahead in libraries and the laser pointer. malzeit is
+- Excalidraw is ahead in libraries. malzeit is
   ahead in shape recognition, Markdown, Mermaid as a block, and drawing together on one's own server.
 - draw.io suits diagrams that are kept and maintained. Its Mermaid support is about as good as malzeit's.
 - Microsoft Whiteboard is [on by default](https://learn.microsoft.com/en-us/microsoft-365/whiteboard/manage-whiteboard-access-organizations)
@@ -155,9 +155,7 @@ a finished product (ADR-6J3TZBBB).
 | Opacity for a whole object or group | It fades as one picture, for a part of a user interface that is switched off (issue #416). |
 | Shadows | A shape that looks raised or sunken (issue #418). |
 | Polygons with curved sides | Corners that the outline runs through as a curve, without Bezier handles (issue #419). |
-| Snapping to equal gaps | While an object is moved near others in a row or column (issue #420). |
 | Letter spacing and more weights | For texts and the text in shapes (issue #421). |
-| Laser pointer | A trail that fades by itself and is never an object on the board (issue #408). |
 | A coding agent knows what is selected | So that "convert this note" works (issue #285). |
 
 ### Later

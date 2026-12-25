@@ -44,6 +44,7 @@ const table = {
   note: { section: "tools", keys: ["N"], does: "Note" },
   frame: { section: "tools", keys: ["F"], does: "Frame" },
   eraser: { section: "tools", keys: ["E"], does: "Eraser" },
+  laser: { section: "tools", keys: ["K"], does: "Laser pointer, in Zen Mode too" },
   diagram: { section: "tools", keys: ["M"], does: "Insert a Mermaid flowchart" },
   keepTool: { section: "tools", keys: ["Q"], does: "Tool selection lock" },
 
@@ -132,10 +133,11 @@ export type KeysAt<P extends KeyPlace, By = undefined> = {
 
 export const KEY_TABLE: Readonly<Record<KeyId, KeyEntry>> = table;
 
-/** What a key does while it is held, with the mouse. */
+/** What a key does while it is held, with the mouse or an arrow key. What Shift and Ctrl do to a step is one rule for all
+ * controls (keyboard-shortcuts spec, "Shift and Ctrl change a step"). */
 export const HELD_KEYS: readonly { keys: string; does: string }[] = [
-  { keys: "Shift", does: "Keeps to something regular: steps of 45°, equal sides, the proportions. With a click or a box it adds to the selection" },
-  { keys: "Ctrl", does: "Places freely, without snapping. A click with it opens a link or ticks a box in a text" },
+  { keys: "Shift", does: "Keeps to something regular: steps of 45°, equal sides, the proportions. With a click or a box it adds to the selection. In a control and with the arrow keys it takes larger steps" },
+  { keys: "Ctrl", does: "Places freely, without snapping, and sets a width in steps of 0.1 instead of stops. A click with it opens a link or ticks a box in a text" },
   { keys: "Alt", does: "A drag on an empty spot selects with a lasso" },
   { keys: "Space", does: "A drag moves the view, as with the middle mouse button" },
 ];

@@ -82,3 +82,17 @@ it("the keys of writing", () => {
 it("the keys of styles", () => {
   expect(outcomes(styleKey)).toMatchSnapshot();
 });
+
+it("K alone reaches a board that is only looked at, where the laser pointer changes nothing", () => {
+  const done: string[] = [];
+  const board = new Proxy({} as KeyboardContext["board"], { get: (_, name: string) => () => (name === "giveUpDrag" ? false : done.push(name) > 0) });
+  let dragging = false;
+  const nothing = () => {};
+  createKeyboard({ tool: () => ({}) as ReturnType<KeyboardContext["tool"]>, dragging: () => dragging, viewOnly: () => true, heldChanged: nothing, cursorChanged: nothing, board });
+  for (const [, e] of presses()) for (const l of listeners) l(e);
+  expect(new Set(done)).toEqual(new Set(["toggleLaser"]));
+  done.length = 0;
+  dragging = true;
+  for (const [, e] of presses()) for (const l of listeners) l(e);
+  expect(done).toEqual([]);
+});

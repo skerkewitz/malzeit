@@ -232,3 +232,42 @@ test("Escape drops the other numbers too", { tag: "@regression" }, async ({ boar
   expect((await get(board, frame)).grids![0]).toMatchObject({ count: 12, opacity: 0.1 });
   expect(await board.selection()).toEqual([frame]);
 });
+
+test("Larger steps in a field: Shift with an arrow key goes ten steps, each a change, within the limits", async ({ board, page }) => {
+  const [first] = await rectangles(board);
+  const x = (await get(board, first)).x as number;
+  // Without a step of its own, with whole steps, and with tenths.
+  for (const [name, up, down] of [["X", x + 10, x], ["Corner radius", 10, 0], ["Exact width", 4, 3]] as const) {
+    const field = number(board.inspector(), name);
+    await field.focus();
+    await page.keyboard.press("Shift+ArrowUp");
+    await expect(field).toHaveValue(String(up));
+    await page.keyboard.press("Shift+ArrowDown");
+    await expect(field).toHaveValue(String(down));
+    await expect(field).toBeFocused();
+  }
+  const width = number(board.inspector(), "Exact width");
+  await page.keyboard.press("Shift+ArrowUp");
+  expect((await get(board, first)).width).toBe(4);
+  for (let i = 0; i < 5; i++) await page.keyboard.press("Shift+ArrowDown");
+  await expect(width).toHaveValue("0.5");
+  await width.press("Escape");
+  expect((await get(board, first)).width).toBe(0.5);
+  await board.press("Control+z");
+  expect((await get(board, first)).width).toBe(1);
+});
+
+test("Shift with an arrow key turns an image by ten degrees in its angle, also past a whole turn", { tag: "@regression" }, async ({ board, page }) => {
+  await pastePicture(board, "photo", 200, 100);
+  await expect.poll(async () => (await board.objects()).length).toBe(1);
+  await board.press("v");
+  await board.press("Control+a");
+  const angle = number(board.inspector(), "Angle");
+  await angle.focus();
+  await page.keyboard.press("Shift+ArrowUp");
+  await expect(angle).toHaveValue("10");
+  await page.keyboard.press("Shift+ArrowDown");
+  await expect(angle).toHaveValue("0");
+  await page.keyboard.press("Shift+ArrowDown");
+  await expect(angle).toHaveValue("350");
+});
