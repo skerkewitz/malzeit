@@ -11,6 +11,7 @@
     DEFAULT_PALETTE,
     DEFAULT_STYLE,
     boardData,
+    fileText,
     isMindmap,
     newBoard,
     parseBoard,
@@ -511,7 +512,7 @@
     if (absent.size) await Promise.all([...absent].map((n) => pictures.whenSettled(n)));
     name ??= defaultName(new Date());
     const { data, missing } = boardData(objects, (n) => pictures.get(n));
-    download(name + EXTENSION, boardBlob(JSON.stringify(data)));
+    download(name + EXTENSION, boardBlob(fileText(data)));
     if (missing) message = "Some pictures could not be loaded, so their images are not in the file.";
     unsaved = missing > 0;
     rooms.keeper.detailsChanged();

@@ -36,7 +36,11 @@ describe.each(VERSIONS)("the board saved by malzeit %s", (version) => {
     const saved = JSON.parse(text);
     expect(saved.malzeit).toBe(FORMAT_VERSION);
     expect(saved.images).toEqual(old.images);
-    expect(parseBoard(text)).toEqual(board);
+    const again = parseBoard(text);
+    expect(again).toEqual(board);
+    // Opened and saved without a change, it is the same file (ADR-6J683VJX).
+    if ("error" in again) throw new Error(again.error);
+    expect(serializeBoard(again.objects, (name) => pictures.get(name))).toBe(text);
   });
 });
 
