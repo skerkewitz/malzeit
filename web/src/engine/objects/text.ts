@@ -6,9 +6,9 @@ import { textBox, textFormatted, textLines } from "../textObject";
 import type { TextObject } from "../types";
 import { colorIn, opacityOf, opaque } from "../color";
 import { cutCodeIn, fontIn, isNumber, markdownIn, numbers } from "./checks";
-import type { ObjectDefinition } from "./definition";
+import { turnable } from "./turnable";
 
-export const text: ObjectDefinition<TextObject> = {
+export const text = turnable<TextObject>({
   check(raw) {
     const { id, text, w } = raw;
     const color = colorIn(raw.color);
@@ -39,4 +39,4 @@ export const text: ObjectDefinition<TextObject> = {
   opens: true,
   name: () => kindName("text"),
   words: (o) => o.text,
-};
+});

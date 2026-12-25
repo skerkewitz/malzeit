@@ -15,6 +15,8 @@ export interface ObjectDefinition<T extends BoardObject> {
   check(raw: Raw): Omit<T, keyof Arranged> | null;
   /** The box it takes up, along the centre of its lines. */
   bounds(o: T, measure: Measure): Box;
+  /** The same before it turns, for a type that keeps an angle (turnable.ts). */
+  ownBox?(o: T, measure: Measure): Box;
   /** Points along its drawn shape, as a flat list x0, y0, x1, y1, ... */
   outline(o: T, measure: Measure): number[];
   /** How far (px, py) is from its drawn centre line; 0 inside what is filled. */
@@ -32,7 +34,7 @@ export interface ObjectDefinition<T extends BoardObject> {
   angled?: true;
   /** Turns it clockwise by `by` degrees about `about`: by its angle, or by its points. Left out for what stays
    * upright (move-and-resize spec, "Rotate by the handle"). */
-  turn?(o: T, about: { x: number; y: number }, by: number): T;
+  turn?(o: T, about: { x: number; y: number }, by: number, measure: Measure): T;
   /** What its colours are: those of lines, with a width; those of paper; or its own, which
    * restyling leaves alone (drawing-style spec, "Style applies to the selection"). */
   look: "line" | "paper" | "own";

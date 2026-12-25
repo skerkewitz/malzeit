@@ -1,4 +1,4 @@
-// What makes a type of object with a box one that can turn (ADR-6J3VPXSA). The type itself is written as if
+// What makes a type of object one that can turn (ADR-6J3VPXSA). The type itself is written as if
 // every object of it were upright, and `turnable` puts the angle around that: a new type that can turn needs
 // nothing but this.
 import { boxOf, type Box } from "../box";
@@ -7,10 +7,11 @@ import type { BoardObject, Turned } from "../types";
 import { isNumber } from "./checks";
 import type { ObjectDefinition } from "./definition";
 
-export function turnable<T extends BoardObject & Box & Turned>(type: Omit<ObjectDefinition<T>, "angled" | "turn">): ObjectDefinition<T> {
+export function turnable<T extends BoardObject & Turned & { x: number; y: number }>(type: Omit<ObjectDefinition<T>, "angled" | "turn" | "ownBox">): ObjectDefinition<T> {
+  const ownBox: ObjectDefinition<T>["bounds"] = (o, measure) => type.bounds(o, measure);
   const outline: ObjectDefinition<T>["outline"] = (o, measure) => {
     const angle = angleOf(o);
-    return angle ? turnedPoints(type.outline(o, measure), middleOf(o), angle) : type.outline(o, measure);
+    return angle ? turnedPoints(type.outline(o, measure), middleOf(ownBox(o, measure)), angle) : type.outline(o, measure);
   };
   return {
     ...type,
@@ -20,23 +21,26 @@ export function turnable<T extends BoardObject & Box & Turned>(type: Omit<Object
       const checked = type.check(raw);
       return checked && angle ? { ...checked, angle } : checked;
     },
-    bounds: (o, measure) => (isAskew(angleOf(o)) ? boxOf(outline(o, measure)) : quarterTurned(type.bounds(o, measure), angleOf(o))),
+    bounds: (o, measure) => (isAskew(angleOf(o)) ? boxOf(outline(o, measure)) : quarterTurned(ownBox(o, measure), angleOf(o))),
+    ownBox,
     outline,
     distance(o, px, py, measure) {
-      const { x, y } = turnedPlace({ x: px, y: py }, middleOf(o), -angleOf(o));
+      const angle = angleOf(o);
+      const { x, y } = angle ? turnedPlace({ x: px, y: py }, middleOf(ownBox(o, measure)), -angle) : { x: px, y: py };
       return type.distance(o, x, y, measure);
     },
     transform(o, t) {
-      // Only moved: what it is stays the same to the last digit.
-      if (t.sx === 1 && t.sy === 1) return type.transform(o, t);
-      return changedInOwnTerms(o, t, type.transform);
+      // Scaled alike in both directions, or only moved, it stays what it is about its middle. What always
+      // keeps its proportions is never scaled in another way, and need not hold its width and height.
+      if (t.sx === t.sy || type.keepsRatio) return type.transform(o, t);
+      return changedInOwnTerms(o as T & Box, t, (own, by) => type.transform(own, by) as T & Box);
     },
     draw(painter, o, measure, withoutText) {
       const angle = angleOf(o);
       if (!angle) type.draw(painter, o, measure, withoutText);
-      else painter.turned(angle, middleOf(o), (p) => type.draw(p, o, measure, withoutText));
+      else painter.turned(angle, middleOf(ownBox(o, measure)), (p) => type.draw(p, o, measure, withoutText));
     },
     angled: true,
-    turn: (o, about, by) => withAngle(movedAbout(o, about, by), angleOf(o) + by),
+    turn: (o, about, by, measure) => withAngle(movedAbout(o, about, by, ownBox(o, measure)), angleOf(o) + by),
   };
 }

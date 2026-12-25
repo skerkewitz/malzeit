@@ -9,7 +9,7 @@ import { drawRich, type PlacedText } from "../richText";
 import { inFont, LINE_HEIGHT, type Measure } from "../text";
 import type { ShapeObject } from "../types";
 import { boxIn, cutCodeIn, fontIn, isNumber, keptIn, lineOf, markdownIn } from "./checks";
-import type { ObjectDefinition } from "./definition";
+import { turnable } from "./turnable";
 
 /** The box of `o` with its text, which may stick out at the top and bottom and, a long word, at the
  * side. */
@@ -44,7 +44,7 @@ function drawWords(painter: Painter, o: ShapeObject, text: PlacedText | ShapeTex
   else painter.text({ lines, x: area.x + area.w / 2, top, size, family: o.font, color, centred: true });
 }
 
-export const shape: ObjectDefinition<ShapeObject> = {
+export const shape = turnable<ShapeObject>({
   /** The `rect` and `ellipse` objects of 0.2.0 and older become shapes this way (ADR-6HPC35GD),
    * and a rounded box of format 12 and older a rectangle with the radius it was drawn with
    * (ADR-6HVT8MTV). Only rectangles draw a radius; one left on another kind, as by a change of
@@ -161,4 +161,4 @@ export const shape: ObjectDefinition<ShapeObject> = {
   opens: true,
   name: (o) => shapeName(entryOf(o)),
   words: (o) => o.text ?? "",
-};
+});

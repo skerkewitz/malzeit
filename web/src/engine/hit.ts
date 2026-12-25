@@ -4,11 +4,13 @@ import { pointInLoop } from "./box";
 import { definitionOf } from "./objects";
 import { shapePolygon } from "./shapes";
 import type { Measure } from "./text";
+import { ownPlace } from "./turn";
 import type { BoardObject, ShapeObject } from "./types";
 
 /** Whether (px, py) lies inside the outline of `o`, filled or not. */
 export function insideShape(o: ShapeObject, px: number, py: number): boolean {
-  return pointInLoop(px, py, shapePolygon(o).outline);
+  const { x, y } = ownPlace({ x: px, y: py }, o);
+  return pointInLoop(x, y, shapePolygon(o).outline);
 }
 
 /** Whether (px, py) touches `o` with `reach` canvas units of tolerance beyond its line. */
