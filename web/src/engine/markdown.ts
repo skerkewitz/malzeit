@@ -26,7 +26,7 @@ const WRITTEN_ADDRESS = /(?:https?:\/\/|www\.)[^\s<>]+/iy;
 /** What may stand right before a written-out address. */
 const BEFORE_ADDRESS = /[\s([{<"'*_~]/;
 /** Punctuation that ends a sentence rather than an address written out. */
-const TRAILING = /[.,:;!?'"*_~]$/;
+const TRAILING = /[.,:;!?'"*_~]/;
 /** The only schemes a link may have: boards come from files and from other people, so nothing
  * that runs code or reaches local files ever opens (ADR-6HWPPGJK). */
 const SCHEMES = new Set(["http:", "https:", "mailto:"]);
@@ -186,7 +186,7 @@ function markerOf(mark: string, rest: string): { marker: Marker; rest: string } 
  * A mark without its partner stays as typed. */
 export function parseInline(text: string): Span[] {
   const out: Span[] = [];
-  found = new Map();
+  seen = lookOver(text);
   inline(text, 0, text.length, {}, out);
   return merged(out);
 }
@@ -195,9 +195,48 @@ export function parseInline(text: string): Span[] {
  * count as typed there. It keeps the search short on long lines of marks that never close. */
 const MAX_DEPTH = 4;
 
-/** The emphasis found at each place of the line being read, by start and end: looking for a
- * closer looks at the emphasis inside, which is then not looked for again. */
-let found = new Map<string, Emphasis | null>();
+/** What is already known of the line being read. Marks that never close are searched for up to the end
+ * of the line, so each answer is kept for every place the search came past: the next search stops at the
+ * first of them, and the time grows as the line does (issue #464). */
+interface Seen {
+  /** Where the run of equal characters that each place is in ends. */
+  runs: Int32Array;
+  /** For a backtick, where the run of as many backticks as from there starts that closes it, or NONE. */
+  code: Int32Array;
+  /** The emphasis found, by searchKey and its start. */
+  emphasis: Map<number, Map<number, Emphasis | null>>;
+  /** The closers found, by searchKey and the place where the search went on after a mark it came past. */
+  closers: Map<number, Map<number, number | null>>;
+  /** The closing brackets and parentheses, by the end. */
+  partners: Map<number, Partners>;
+}
+
+/** For each place from `from` on, where the first bracket or parenthesis is that closes one opened before
+ * that place, or NONE. */
+interface Partners {
+  from: number;
+  brackets: Int32Array;
+  parens: Int32Array;
+}
+
+const NONE = -1;
+
+let seen = lookOver("");
+
+function lookOver(text: string): Seen {
+  const runs = new Int32Array(text.length);
+  const code = new Int32Array(text.length).fill(NONE);
+  // The nearest run of backticks to the right, by its length.
+  const nearest = new Map<number, number>();
+  for (let i = text.length - 1; i >= 0; i--) {
+    runs[i] = text[i] === text[i + 1] ? runs[i + 1] : i + 1;
+    if (text[i] !== "`") continue;
+    const run = runs[i] - i;
+    code[i] = nearest.get(run) ?? NONE;
+    if (text[i - 1] !== "`") nearest.set(run, i);
+  }
+  return { runs, code, emphasis: new Map(), closers: new Map(), partners: new Map() };
+}
 
 /** Adds the spans of `text` from `start` to `end`, in `style`, to `out`. */
 function inline(text: string, start: number, end: number, style: SpanStyle, out: Span[]): void {
@@ -221,7 +260,7 @@ function inline(text: string, start: number, end: number, style: SpanStyle, out:
         if (code.text) out.push({ ...style, code: true, text: code.text });
         i = code.end;
       } else {
-        const run = runLength(text, i, end);
+        const run = runLength(i, end);
         plain += text.slice(i, i + run);
         i += run;
       }
@@ -263,30 +302,43 @@ function inline(text: string, start: number, end: number, style: SpanStyle, out:
 /** The link `[text](address)` whose bracket opens at `i`, when its address is allowed. Brackets
  * inside the text and parentheses inside the address are balanced; the address has no spaces. */
 function linkAt(text: string, i: number, end: number): { from: number; to: number; href: string; end: number } | null {
-  let depth = 0;
-  let j = i + 1;
-  for (; j < end; j++) {
-    const c = text[j];
-    if (c === "\\") j++;
-    else if (c === "`") {
-      const code = codeAt(text, j, end);
-      j = (code ? code.end : j + runLength(text, j, end)) - 1;
-    } else if (c === "[") depth++;
-    else if (c === "]" && depth-- === 0) break;
+  let known = seen.partners.get(end);
+  if (!known) {
+    // A line is read from the left, so the first bracket asked for comes before all others up to this end.
+    known = { from: i, brackets: partnersIn(text, "[", i, end), parens: partnersIn(text, "(", i, end) };
+    seen.partners.set(end, known);
   }
-  if (j >= end || j === i + 1 || text[j + 1] !== "(") return null;
-  let parens = 0;
-  let k = j + 2;
-  for (; k < end; k++) {
-    const c = text[k];
-    if (SPACE.test(c)) return null;
-    if (c === "\\") k++;
-    else if (c === "(") parens++;
-    else if (c === ")" && parens-- === 0) break;
-  }
-  if (k >= end) return null;
+  const j = known.brackets[i + 1 - known.from];
+  if (j === NONE || j === i + 1 || text[j + 1] !== "(" || j + 2 >= end) return null;
+  const k = known.parens[j + 2 - known.from];
+  if (k === NONE) return null;
   const href = allowedLink(text.slice(j + 2, k).replace(/\\(.)/g, "$1"));
   return href ? { from: i + 1, to: j, href, end: k + 1 } : null;
+}
+
+/** For each place from `from` to `end`, where the first bracket is that closes an `open` standing right before
+ * that place, or NONE. Read from the right, so that what comes after a place is known when it is reached. */
+function partnersIn(text: string, open: "[" | "(", from: number, end: number): Int32Array {
+  const close = open === "[" ? "]" : ")";
+  // Two places more than the text has, for what a backslash at its end skips.
+  const at = new Int32Array(end - from + 2).fill(NONE);
+  for (let k = end - 1; k >= from; k--) {
+    const c = text[k];
+    let next = k + 1;
+    if (c === close) {
+      at[k - from] = k;
+      continue;
+    }
+    if (c === open) {
+      const inner = at[next - from];
+      if (inner === NONE) continue;
+      next = inner + 1;
+    } else if (c === "\\") next = k + 2;
+    else if (open === "[" && c === "`") next = afterBackticks(k, end);
+    else if (open === "(" && SPACE.test(c)) continue;
+    at[k - from] = at[next - from];
+  }
+  return at;
 }
 
 /** The web address written out from `i`, without the punctuation that ends a sentence after it
@@ -295,12 +347,15 @@ function writtenAt(text: string, i: number, end: number): { href: string; end: n
   WRITTEN_ADDRESS.lastIndex = i;
   const match = WRITTEN_ADDRESS.exec(text.slice(0, end));
   if (!match) return null;
-  let address = match[0];
+  let to = match[0].length;
+  let unopened = count(match[0], ")") - count(match[0], "(");
   for (;;) {
-    if (TRAILING.test(address)) address = address.slice(0, -1);
-    else if (address.endsWith(")") && count(address, "(") < count(address, ")")) address = address.slice(0, -1);
-    else break;
+    const last = match[0][to - 1];
+    if (last === ")" && unopened > 0) unopened--;
+    else if (!TRAILING.test(last)) break;
+    to--;
   }
+  const address = match[0].slice(0, to);
   const www = /^www\./i.test(address);
   if (address.length <= (www ? 4 : address.indexOf("//") + 2)) return null;
   const href = allowedLink(www ? `https://${address}` : address);
@@ -312,31 +367,24 @@ function count(text: string, c: string): number {
 }
 
 /** How many times the character at `i` repeats from there. */
-function runLength(text: string, i: number, end: number): number {
-  let j = i;
-  while (j < end && text[j] === text[i]) j++;
-  return j - i;
+function runLength(i: number, end: number): number {
+  return Math.min(seen.runs[i], end) - i;
 }
 
 /** The code span whose backticks start at `i`: closed by a run of as many backticks. One space
  * at each end is dropped when both are there, as in CommonMark. */
 function codeAt(text: string, i: number, end: number): { text: string; end: number } | null {
-  const run = runLength(text, i, end);
-  let j = i + run;
-  while (j < end) {
-    if (text[j] !== "`") {
-      j++;
-      continue;
-    }
-    const closing = runLength(text, j, end);
-    if (closing === run) {
-      let inner = text.slice(i + run, j);
-      if (inner.length > 2 && inner.startsWith(" ") && inner.endsWith(" ") && inner.trim()) inner = inner.slice(1, -1);
-      return { text: inner, end: j + closing };
-    }
-    j += closing;
-  }
-  return null;
+  const close = seen.code[i];
+  if (close === NONE || close >= end) return null;
+  let inner = text.slice(seen.runs[i], close);
+  if (inner.length > 2 && inner.startsWith(" ") && inner.endsWith(" ") && inner.trim()) inner = inner.slice(1, -1);
+  return { text: inner, end: seen.runs[close] };
+}
+
+/** Where the text goes on after the backticks at `i`: after the code span they open, or after them. */
+function afterBackticks(i: number, end: number): number {
+  const close = seen.code[i];
+  return seen.runs[close === NONE || close >= end ? i : close];
 }
 
 /** The style each delimiter gives. */
@@ -369,21 +417,34 @@ interface Emphasis {
   end: number;
 }
 
+/** One number for the searches up to `end` at `depth`, for `delimiter` where it matters. */
+function searchKey(end: number, depth: number, delimiter = ""): number {
+  const mark = delimiter ? "*_~".indexOf(delimiter[0]) * 3 + delimiter.length : 0;
+  return (end * (MAX_DEPTH + 1) + depth) * 10 + mark;
+}
+
+/** The answers in `all` for the searches `key`, by place. */
+function answersOf<T>(all: Map<number, Map<number, T>>, key: number): Map<number, T> {
+  let answers = all.get(key);
+  if (!answers) all.set(key, (answers = new Map()));
+  return answers;
+}
+
 /** The emphasis whose opening delimiter starts at `i`, or null. A run of three tries bold and
  * italic together, then italic around bold, then bold around italic. */
 function emphasisAt(text: string, i: number, end: number, depth = 0): Emphasis | null {
-  const key = `${i}:${end}:${depth}`;
-  let match = found.get(key);
+  const answers = answersOf(seen.emphasis, searchKey(end, depth));
+  let match = answers.get(i);
   if (match === undefined) {
     match = findEmphasis(text, i, end, depth);
-    found.set(key, match);
+    answers.set(i, match);
   }
   return match;
 }
 
 function findEmphasis(text: string, i: number, end: number, depth: number): Emphasis | null {
   const c = text[i];
-  const run = runLength(text, i, end);
+  const run = runLength(i, end);
   if (c === "~") {
     if (run !== 2) return null;
     return spanOf(text, i, "~~", end, depth);
@@ -410,6 +471,10 @@ function spanOf(text: string, i: number, delimiter: string, end: number, depth: 
  * delimiter closes it with its first characters, the rest belonging to emphasis outside. */
 function closerOf(text: string, from: number, delimiter: string, end: number, depth: number): number | null {
   const c = delimiter[0];
+  const answers = answersOf(seen.closers, searchKey(end, depth, delimiter));
+  // Where this search goes on after marks it comes past: a later one that gets to such a place ends as this one does.
+  const passed: number[] = [];
+  let found: number | null = null;
   let k = from;
   while (k < end) {
     const here = text[k];
@@ -418,22 +483,31 @@ function closerOf(text: string, from: number, delimiter: string, end: number, de
       continue;
     }
     if (here === "`") {
-      const code = codeAt(text, k, end);
-      k = code ? code.end : k + runLength(text, k, end);
+      k = afterBackticks(k, end);
       continue;
     }
     if (here !== "*" && here !== "_" && here !== "~") {
       k++;
       continue;
     }
-    const run = runLength(text, k, end);
+    const run = runLength(k, end);
     const j = k + run;
-    if (here === c && run >= delimiter.length && closes(text, k, j, from, end)) return k;
+    if (here === c && run >= delimiter.length && closes(text, k, j, from, end)) {
+      found = k;
+      break;
+    }
     // Emphasis that opens here and closes before ours is passed over whole, down to MAX_DEPTH.
     const inner = depth < MAX_DEPTH ? emphasisAt(text, k, end, depth + 1) : null;
     k = inner ? inner.end : j;
+    const known = answers.get(k);
+    if (known !== undefined) {
+      found = known;
+      break;
+    }
+    passed.push(k);
   }
-  return null;
+  for (const place of passed) answers.set(place, found);
+  return found;
 }
 
 /** `spans` with neighbours of the same style joined. */
