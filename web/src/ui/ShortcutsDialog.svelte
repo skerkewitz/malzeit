@@ -21,8 +21,8 @@
   {#snippet children(answer)}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex (so that the arrow keys scroll it) -->
     <div class="list" tabindex="0" role="group" aria-label="All keys">
-      <section class="held" aria-label="Held with the mouse">
-        <h3>Held with the mouse</h3>
+      <section class="held" aria-label="While held">
+        <h3>While held</h3>
         <dl>
           {#each HELD_KEYS as { keys, does } (keys)}{@render row([keys], does)}{/each}
         </dl>

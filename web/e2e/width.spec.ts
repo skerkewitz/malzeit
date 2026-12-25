@@ -35,11 +35,11 @@ test("Click a stop: the last one makes the rectangle 24 wide", async ({ board })
   await expect(board.widthField()).toHaveValue("24");
 });
 
-test("Drag with Shift: the width lies between two stops, in tenths", async ({ board, page }) => {
+test("Drag with Ctrl: the width lies between two stops, in tenths", async ({ board, page }) => {
   const id = await rect(board);
-  await page.keyboard.down("Shift");
+  await page.keyboard.down("Control");
   await board.drag([await stop(board, 3), await stop(board, 3.5)]);
-  await page.keyboard.up("Shift");
+  await page.keyboard.up("Control");
   const w = await widthOf(board, id);
   expect(w).toBeGreaterThan(3);
   expect(w).toBeLessThan(4);
@@ -58,19 +58,81 @@ test("The wheel: two turns up go two stops, and the board does not zoom", async 
   expect(await widthOf(board, id)).toBe(3);
 });
 
-test("The wheel with Shift: one turn down takes 0.1 off", async ({ board, page }) => {
+test("Drag with Shift: only every second stop and the last, also when Shift is pressed during the drag", async ({ board, page }) => {
+  const id = await rect(board);
+  await page.mouse.move(...(await stop(board, 3)));
+  await page.mouse.down();
+  await page.mouse.move(...(await stop(board, 5.2)), { steps: 3 });
+  await expect(board.widthField()).toHaveValue("6");
+  await page.keyboard.down("Shift");
+  await expect(board.widthField()).toHaveValue("8");
+  await page.keyboard.down("Control");
+  await expect(board.widthField()).toHaveValue("6.4");
+  await page.keyboard.up("Control");
+  await page.mouse.move(...(await stop(board, 9)), { steps: 3 });
+  await expect(board.widthField()).toHaveValue("24");
+  await page.mouse.move(...(await stop(board, 2.2)), { steps: 3 });
+  await page.mouse.up();
+  await page.keyboard.up("Shift");
+  expect(await widthOf(board, id)).toBe(2);
+});
+
+test("The wheel with Ctrl: one turn down takes 0.1 off, and neither the page nor the board zooms", async ({ board, page }) => {
+  const id = await rect(board);
+  const view = await board.view();
+  // Whether the page took each turn of the wheel from the browser, which zooms with it otherwise.
+  await page.evaluate(() => {
+    const seen: boolean[] = [];
+    Object.assign(window, { wheels: seen });
+    // A task later, as a handler can keep the event from reaching the window's own listener.
+    window.addEventListener("wheel", (e) => setTimeout(() => seen.push(e.defaultPrevented)), { capture: true, passive: true });
+  });
+  const wheels = () => page.evaluate(() => (window as unknown as { wheels: boolean[] }).wheels);
+  await page.mouse.move(...(await stop(board, 3)));
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, 100);
+  await expect.poll(() => widthOf(board, id)).toBe(2.9);
+  // Beside the track, over the field, it changes nothing.
+  await board.widthField().hover();
+  await page.mouse.wheel(0, 100);
+  await expect.poll(wheels).toEqual([true, true]);
+  await page.keyboard.up("Control");
+  expect(await widthOf(board, id)).toBe(2.9);
+  expect(await board.view()).toEqual(view);
+});
+
+test("The wheel with Shift: one turn up goes two stops", async ({ board, page }) => {
   const id = await rect(board);
   await page.mouse.move(...(await stop(board, 3)));
   await page.keyboard.down("Shift");
-  await page.mouse.wheel(0, 100);
+  await page.mouse.wheel(0, -100);
   await page.keyboard.up("Shift");
-  await expect.poll(() => widthOf(board, id)).toBe(2.9);
+  await expect.poll(() => widthOf(board, id)).toBe(6);
 });
 
-test("Keys: the right arrow goes a stop, Shift with the left arrow 0.1 back", async ({ board, page }) => {
+test("The hint names the keys: the track's tooltip has Shift and Ctrl", async ({ board }) => {
+  await rect(board);
+  expect(await board.tip(track(board))).toBe("Width Shift for two stops at a time, Ctrl for steps of 0.1");
+});
+
+test("Keys with Ctrl on macOS: Command does the same, and the selection stays where it is @regression", async ({ board, page }) => {
+  const id = await rect(board);
+  const { x, y } = (await board.objects()).find((o) => o.id === id)!;
   await track(board).focus();
-  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Meta+ArrowRight");
+  await page.keyboard.press("Control+ArrowUp");
+  await expect.poll(() => widthOf(board, id)).toBe(3.2);
+  expect((await board.objects()).find((o) => o.id === id)).toMatchObject({ x, y });
+});
+
+test("Keys: the right arrow goes a stop, with Shift two, and Ctrl with the left arrow 0.1 back", async ({ board, page }) => {
+  await track(board).focus();
+  await page.keyboard.press("Shift+ArrowRight");
+  await expect(board.widthField()).toHaveValue("6");
   await page.keyboard.press("Shift+ArrowLeft");
+  await expect(board.widthField()).toHaveValue("3");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Control+ArrowLeft");
   await expect(board.widthField()).toHaveValue("3.9");
   // The keys are one change once they rest; the pen takes the width then.
   await expect.poll(() => board.tip(board.button("Pen"))).toBe("Pen [P] Black, width 3.9");
