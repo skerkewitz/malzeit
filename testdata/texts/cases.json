@@ -447,5 +447,26 @@
    "to the empty part of a pie": {"way":[508.284,511.716,530,80],"labels":{}},
    "elbow from a pie": {"way":[642.583,145,673.306,145,673.306,-23.922,934.195,-23.922,934.195,6.046],"labels":{}},
    "out of a hole": {"way":[536.569,596.569,853.334,137.604],"labels":{}}
+  }},
+ {"name": "polygons with smooth corners", "objects": [
+   {"id":"drop","type":"shape","shape":"polygon","x":0,"y":0,"w":200,"h":240,"color":"#1e1e1e","width":2,"corners":[[0.5,0],[1,1],[0,1]],"smooth":[1,2],"font":"sans","text":"The server orders the changes, and the last value of a property wins."},
+   {"id":"round","type":"shape","shape":"polygon","x":300,"y":0,"w":240,"h":160,"color":"#1e1e1e","width":2,"corners":[[0,0],[1,0],[1,1],[0,1]],"smooth":[0,1,2,3],"font":"sans","text":"The server orders the changes, and the last value of a property wins."},
+   {"id":"filter","type":"shape","shape":"polygon","x":0,"y":300,"w":400,"h":160,"color":"#1e1e1e","width":2,"corners":[[0,0.4],[0.5,0.4],[0.62,0],[0.75,0.8],[1,1],[0,1]],"smooth":[2,3],"font":"sans","text":"The server orders the changes, and the last value of a property wins."},
+   {"id":"turned","type":"shape","shape":"polygon","x":600,"y":300,"w":200,"h":240,"color":"#1e1e1e","width":2,"corners":[[0.5,0],[1,1],[0,1]],"smooth":[1,2],"font":"sans","text":"Knob","angle":120},
+   {"id":"crossing","type":"shape","shape":"polygon","x":900,"y":0,"w":200,"h":200,"color":"#1e1e1e","width":2,"corners":[[0,0],[1,1],[1,0],[0,1]],"smooth":[0,1,2,3],"font":"sans","text":"The server orders the changes, and the last value of a property wins."},
+   {"id":"beyond","type":"shape","shape":"polygon","x":1200,"y":0,"w":200,"h":200,"color":"#1e1e1e","width":2,"corners":[[0.5,0],[1,1],[0,1]],"smooth":[7],"font":"sans","text":"The server orders the changes, and the last value of a property wins."},
+   {"id":"to a bulge","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"start":{"id":"drop","fx":1,"fy":0.6},"end":{"id":"round","fx":0.5,"fy":0.5},"endHead":"arrow"},
+   {"id":"elbow from a curve","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"start":{"id":"round","fx":0.5,"fy":1},"end":{"id":"filter","fx":0.62,"fy":0.5},"route":"elbow"},
+   {"id":"to a turned drop","type":"connector","x1":0,"y1":0,"x2":0,"y2":0,"color":"#1e1e1e","width":2,"start":{"id":"filter","fx":0.9,"fy":0.95},"end":{"id":"turned","fx":0.5,"fy":0.5},"endHead":"triangle"}
+  ], "expected": {
+   "drop": {"size":16.026,"h":100.165},
+   "round": {"size":24,"h":120},
+   "filter": {"size":21.327,"h":79.977},
+   "turned": {"size":24,"h":30},
+   "crossing": {"size":8.929,"h":100.448},
+   "beyond": {"size":11.197,"h":83.979},
+   "to a bulge": {"way":[200,144,280.184,120.674],"labels":{}},
+   "elbow from a curve": {"way":[420,186.969,420,380,277.162,380],"labels":{}},
+   "to a turned drop": {"way":[362.877,451.729,541.689,434.9],"labels":{}}
   }}
 ]

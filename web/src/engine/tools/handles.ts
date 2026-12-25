@@ -5,7 +5,7 @@ import { connectorTexts, inBox } from "../connectorText";
 import { connectorGeometry, controlPoints, elbowHandles, segmentHandles, type ElbowHandle, type SegmentHandle } from "../connectorPath";
 import { outlinesIn } from "../connectors";
 import { Groups } from "../groups";
-import { cornerPoints, MAX_CORNERS } from "../polygon";
+import { cornerPoints, MAX_CORNERS, middleOfSide, type CornerPoint } from "../polygon";
 import { FONT_FAMILY, type Measure } from "../text";
 import { canRotate } from "../rotate";
 import { askewAlone } from "../dragged";
@@ -116,15 +116,15 @@ export function singlePolygon(objects: BoardObject[], selection: ReadonlySet<str
 }
 
 /** The handles of a polygon besides those of its frame: on its corners, and in the middle of each side
- * that is long enough, where a drag adds a corner after the corner `side`. A polygon smaller than a drag allows
+ * that is long enough, on its curve, where a drag adds a corner after the corner `side`. A polygon smaller than a drag allows
  * has only those of its frame, as its corners' would leave no place to take it and move it. All are where they are
  * before it turns. */
-export function polygonHandles(o: ShapeObject, zoom: number): { corners: Point[]; sides: (Point & { side: number })[] } {
+export function polygonHandles(o: ShapeObject, zoom: number): { corners: CornerPoint[]; sides: (CornerPoint & { side: number })[] } {
   if (Math.max(o.w, o.h) * zoom < MIN_SIZE) return { corners: [], sides: [] };
   const corners = cornerPoints(o);
   const sides = corners.flatMap((a, side) => {
     const b = corners[(side + 1) % corners.length];
-    return Math.hypot(b.x - a.x, b.y - a.y) * zoom >= MIN_SEGMENT_HANDLE ? [{ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, side }] : [];
+    return Math.hypot(b.x - a.x, b.y - a.y) * zoom >= MIN_SEGMENT_HANDLE ? [{ ...middleOfSide(corners, side), side }] : [];
   });
   return { corners, sides: corners.length < MAX_CORNERS ? sides : [] };
 }
@@ -252,6 +252,8 @@ export function drawSelection(
       ctx.lineTo(p.x - r, p.y);
       ctx.closePath();
     });
+  /** As large as the diamond, for a smooth corner. */
+  const smoothHandle = (p: Point) => handle(p, HANDLE_SIZE / 2 + 1, "#fff", (r) => ctx.arc(p.x, p.y, r, 0, Math.PI * 2));
   const groups = new Groups(objects);
   const boxOf = (ids: ReadonlySet<string>) => boundsOf(objects.filter((o) => ids.has(o.id)), measure);
   const dashed = (box: Box | null, gap: number) => {
@@ -314,14 +316,13 @@ export function drawSelection(
     const sides = textSides(objects, selection, measure, zoom)?.sides;
     for (const c of [...around, ...(sides ? [sides.left, sides.right] : [])]) handle(c, HANDLE_SIZE / 2, "#fff", (r) => ctx.rect(c.x - r, c.y - r, 2 * r, 2 * r));
     if (canRotate(objects, selection)) {
-      const { x, y } = rotateHandle(frame, zoom);
-      handle({ x, y }, HANDLE_SIZE / 2 + 1, "#fff", (r) => ctx.arc(x, y, r, 0, Math.PI * 2));
+      smoothHandle(rotateHandle(frame, zoom));
     }
     const polygon = singlePolygon(objects, selection);
     if (polygon) {
       const { corners, sides } = polygonHandles(polygon, zoom);
       for (const p of sides) addsHandle(boardPlace(p, polygon));
-      for (const p of corners) pointHandle(boardPlace(p, polygon));
+      for (const p of corners) (p.smooth ? smoothHandle : pointHandle)(boardPlace(p, polygon));
     }
     const arc = singleArc(objects, selection);
     if (arc) arcHandles(arc, zoom).forEach(pointHandle);

@@ -125,6 +125,16 @@ class CoverTest(AdviceCase):
         self.assertEqual(self.warned(shape("l", 0, 0, 200, 200, "polygon", corners=corner), shape("a", 100, -40, 200, 140)), [])
         self.assert_one(self.warned(shape("b", -100, 60, 150, 60)), '"l"', '"b"')
 
+    def test_a_polygon_with_curves(self):
+        # The right side of the first reaches 25 out of its box.
+        square = [[0, 0], [1, 0], [1, 1], [0, 1]]
+        near = shape("a", 201, 50, 100, 100)
+        self.assert_one(self.warned(shape("p", 0, 0, 200, 200, "polygon", corners=square, smooth=[0, 1, 2, 3]), near), '"p"', '"a"')
+
+    def test_a_polygon_without_curves_beside_another_shape(self):
+        square = [[0, 0], [1, 0], [1, 1], [0, 1]]
+        self.assertEqual(self.warned(shape("p", 0, 0, 200, 200, "polygon", corners=square), shape("a", 201, 50, 100, 100)), [])
+
     def test_a_group_that_belongs_together(self):
         self.assertEqual(self.warned(shape("a", 0, 0, groups=["icon"]), shape("b", 150, 60, groups=["icon"])), [])
         # Against what is outside it counts once.

@@ -6,6 +6,7 @@ import { hits } from "./hit";
 import { definitionOf } from "./objects";
 import { titleBox } from "./objects/frame";
 import type { Measure } from "./text";
+import { drawnBounds } from "./transform";
 import type { BoardObject, FrameObject } from "./types";
 
 /** Of an object that a frame covers in part, what is smaller than this, in canvas units, does not count as seen. */
@@ -29,8 +30,7 @@ export function hiddenByFrames(objects: readonly BoardObject[], ids: ReadonlySet
 
 /** Whether the frames `above` hide all of `o` and its `title`, if one is drawn. */
 function hides(above: readonly FrameObject[], o: BoardObject, title: Box | null, measure: Measure): boolean {
-  const definition = definitionOf(o);
-  const drawn = around(definition.bounds(o, measure), definition.halfWidth(o));
+  const drawn = around(drawnBounds(o, measure), definitionOf(o).halfWidth(o));
   const touching = above.filter((f) => overlap(drawn, f));
   if (touching.length === 0) return false;
   const left = without(drawn, touching);

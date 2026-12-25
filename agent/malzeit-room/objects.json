@@ -25,7 +25,7 @@
   "types": {
     "shape": {
       "needs": {"shape": "word shape", "x": "number", "y": "number", "w": "from 0", "h": "from 0", "color": "colour line", "width": "above 0"},
-      "can": {"text": "text", "textColor": "colour line", "textSize": "above 0", "textAlign": "word text-align", "fit": "word text-fit", "font": "word font", "markdown": "switch", "cutCode": "switch", "fill": "colour fill", "outline": "word outline", "radius": "corners", "corners": "polygon", "arcStart": "clock", "arcEnd": "clock", "hole": "hole", "ends": "word ends", "meaning": "word meaning", "keepRatio": "on", "angle": "angle"},
+      "can": {"text": "text", "textColor": "colour line", "textSize": "above 0", "textAlign": "word text-align", "fit": "word text-fit", "font": "word font", "markdown": "switch", "cutCode": "switch", "fill": "colour fill", "outline": "word outline", "radius": "corners", "corners": "polygon", "smooth": "smooth", "arcStart": "clock", "arcEnd": "clock", "hole": "hole", "ends": "word ends", "meaning": "word meaning", "keepRatio": "on", "angle": "angle"},
       "defaults": {"color": "black", "width": 2, "font": "sans"}
     },
     "connector": {

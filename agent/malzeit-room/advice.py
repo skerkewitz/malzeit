@@ -137,7 +137,13 @@ class _Look:
                 loop = _covered(obj)
                 if loop:
                     self.loops[i] = loop
-                    self.areas.add(i, box_around(loop) if obj["type"] == "text" or obj.get("angle") else (obj["x"], obj["y"], obj["w"], obj["h"]))
+                    box = (obj["x"], obj["y"], obj["w"], obj["h"]) if obj["type"] != "text" else None
+                    if box is None or obj.get("angle"):
+                        box = box_around(loop)
+                    elif obj.get("smooth"):
+                        # Its curves can run out of the box.
+                        box = box_around([*corners_of(box), *loop])
+                    self.areas.add(i, box)
         self.shifts: dict[str, Shift] = {}
         """How far the change moved each object that it did not leave where it was; None for what is new or otherwise
         different. Two that were moved alike, as a frame moves what it holds, are to each other as before."""

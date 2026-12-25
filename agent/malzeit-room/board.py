@@ -16,7 +16,7 @@ Object = dict[str, Any]
 Patch = dict[str, Any]
 Box = tuple[float, float, float, float]
 
-GEOMETRY = ("x", "y", "w", "h", "angle", "x1", "y1", "x2", "y2", "start", "end", "size", "points", "corners")
+GEOMETRY = ("x", "y", "w", "h", "angle", "x1", "y1", "x2", "y2", "start", "end", "size", "points", "corners", "smooth")
 """An object's place and size: one property as far as changes meeting go, as in web/src/engine/patch.ts."""
 PLACE = frozenset(("x", "y", "x1", "y1", "x2", "y2", "points"))
 """What of GEOMETRY is a place on the board. A connector's control points count from its ends (web/src/engine/types.ts)."""
@@ -729,7 +729,7 @@ def taking_back(board: list[Object], steps: list[Step], own: dict[str, Object] |
             back = [k for k in mine if obj.get(k) == after.get(k)]
             if any(obj.get(k) != after.get(k) for k in GEOMETRY):
                 # Moved since: it stays where it is, but what becomes a polygon again needs its corners.
-                back = [k for k in back if k not in GEOMETRY or (k == "corners" and "shape" in back)]
+                back = [k for k in back if k not in GEOMETRY or (k in ("corners", "smooth") and "shape" in back)]
             if back:
                 patches.append({"set": step.id, "props": {k: before.get(k) for k in back}})
             left += ["%s: %s changed since" % (step.id, k) for k in mine if k not in back]

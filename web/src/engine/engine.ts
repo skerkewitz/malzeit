@@ -68,7 +68,7 @@ import { definitionOf } from "./objects";
 import type { PlacedText } from "./richText";
 import type { ConnectChoice } from "./tools/dots";
 import { givingUp, shownHints, type KeyHint, type ShownHint } from "./tools/keyHints";
-import { heldBy, NONE_HELD, type Held, type Point, type Recognition, type TextTarget, type Tool, type ToolContext, type ToolName } from "./tools/tool";
+import { heldBy, NONE_HELD, type Held, type Point, type CornerTarget, type Recognition, type TextTarget, type Tool, type ToolContext, type ToolName } from "./tools/tool";
 import type { BoardEntry, BoardObject, ImageFit, ImageObject, ConnectorObject, MermaidObject, LineEnds, OutlineStyle, PaletteEntry, ShapeEntry, TextFont, TextPlace, View } from "./types";
 
 /** What the tools make that keep some of their style apart: those of objects with text, and the highlighter. */
@@ -153,10 +153,10 @@ export interface EngineState {
   connecting: Point | null;
 }
 
-/** What Ctrl+click acts on under the pointer, a link or a box of a checklist, and where it is in
- * the page. */
+/** What a click with a key acts on under the pointer, a link, a box of a checklist or a corner of a polygon, and where it
+ * is in the page. */
 export interface TargetHover {
-  target: TextTarget;
+  target: TextTarget | CornerTarget;
   rect: Box;
 }
 
@@ -865,7 +865,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   function dragAgain(): void {
     if (gesture.kind !== "tool" || !tool.readsKeys) return;
     const [x, y] = toCanvas(view, gesture.x, gesture.y);
-    tool.move([{ x, y }], { shiftKey: held.shift, ctrlKey: held.ctrl, metaKey: false });
+    tool.move([{ x, y }], { shiftKey: held.shift, ctrlKey: held.ctrl, metaKey: false, altKey: held.alt === true });
   }
 
   /** The keys that change what is going on now. A press that has not moved is not a drag yet: a click would
@@ -1888,7 +1888,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     viewOnly: () => viewOnly,
     dragging: () => gesture.kind !== "none",
     heldChanged(now) {
-      const same = now.shift === held.shift && now.ctrl === held.ctrl;
+      const same = now.shift === held.shift && now.ctrl === held.ctrl && !!now.alt === !!held.alt;
       held = now;
       // A key held down repeats.
       if (!same) dragAgain();

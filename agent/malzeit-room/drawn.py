@@ -78,21 +78,69 @@ def _person(w: float, h: float) -> tuple[float, float, float, float]:
     return r, top, neck, max(0, min(w / 2 - neck, (h - top) / 2, 1.4 * r))
 
 
+def _curve_through(a: Point, b: Point, c: Point, d: Point) -> Loop:
+    """The step from b to c of the smooth line through all four, without b: a centripetal Catmull-Rom curve written as a cubic one
+    (web/src/engine/curve.ts)."""
+    k1, k2, k3 = (max(math.sqrt(math.dist(p, q)), 1e-6) for p, q in ((a, b), (b, c), (c, d)))
+    p1 = [b[i] + (k1 * k1 * (c[i] - b[i]) + k2 * k2 * (b[i] - a[i])) / (3 * k1 * (k1 + k2)) for i in (0, 1)]
+    p2 = [c[i] + (k3 * k3 * (b[i] - c[i]) + k2 * k2 * (c[i] - d[i])) / (3 * k3 * (k3 + k2)) for i in (0, 1)]
+    out = []
+    for step in range(1, STEPS + 1):
+        t = step / STEPS
+        s = 1 - t
+        x, y = (s * s * s * b[i] + 3 * s * s * t * p1[i] + 3 * s * t * t * p2[i] + t * t * t * c[i] for i in (0, 1))
+        out.append((x, y))
+    return out
+
+
+def _smooth(obj: Object) -> set[int]:
+    """The places of the smooth corners of a polygon (ADR-6J4ZK2WZ)."""
+    return {i for i in obj.get("smooth") or [] if i < len(obj["corners"])}
+
+
+def _polygon(obj: Object) -> Loop:
+    """The outline of a polygon: through its smooth corners as a curve, and straight between two sharp ones."""
+    points = [(obj["x"] + fx * obj["w"], obj["y"] + fy * obj["h"]) for fx, fy in obj["corners"]]
+    smooth = _smooth(obj)
+    if not smooth:
+        return points
+    n = len(points)
+    out = [points[0]]
+    for i in range(n):
+        b, c = points[i], points[(i + 1) % n]
+        if i not in smooth and (i + 1) % n not in smooth:
+            out.append(c)
+            continue
+        before = points[i - 1] if i in smooth else (2 * b[0] - c[0], 2 * b[1] - c[1])
+        after = points[(i + 2) % n] if (i + 1) % n in smooth else (2 * c[0] - b[0], 2 * c[1] - b[1])
+        out += _curve_through(before, b, c, after)
+    return out[:-1]
+
+
 @lru_cache(maxsize=2000)
-def _room(corners: tuple[Point, ...]) -> Box | None:
-    """The largest rectangle between the sides of a polygon, all in shares of its box (web/src/engine/polygon.ts)."""
-    even = [i / ROOM_STEPS for i in range(ROOM_STEPS + 1)]
-    xs, ys = (sorted({*even, *(c[i] for c in corners)}) for i in (0, 1))
+def _room(loop: tuple[Point, ...], sharp: tuple[Point, ...]) -> Box | None:
+    """The largest rectangle inside the outline `loop` of a polygon with the sharp corners `sharp`, all in shares of its box
+    (web/src/engine/polygon.ts)."""
+
+    def lines(axis: int) -> list[float]:
+        low, high = min(0, *(p[axis] for p in loop)), max(1, *(p[axis] for p in loop))
+        return sorted({*(low + (high - low) * i / ROOM_STEPS for i in range(ROOM_STEPS + 1)), *(c[axis] for c in sharp)})
+
+    xs, ys = lines(0), lines(1)
     best, most = None, 0.0
     tops = [0] * (len(xs) - 1)
     for row, (y0, y1) in enumerate(zip(ys, ys[1:])):
-        sides = []
-        for (ax, ay), (bx, by) in zip(corners, corners[1:] + corners[:1]):
-            if min(ay, by) <= y0 and max(ay, by) >= y1:
-                a, b = (ax + (bx - ax) * (y - ay) / (by - ay) for y in (y0, y1))
-                sides.append(((a + b) / 2, min(a, b) + 1e-9, max(a, b) - 1e-9))
+        middle = (y0 + y1) / 2
+        sides, crossings = [], []
+        for (ax, ay), (bx, by) in zip(loop, loop[1:] + loop[:1]):
+            if max(ay, by) <= y0 + 1e-9 or min(ay, by) >= y1 - 1e-9:
+                continue
+            a, b = (ax, bx) if ay == by else (ax + (bx - ax) * (y - ay) / (by - ay) for y in (max(y0, min(ay, by)), min(y1, max(ay, by))))
+            sides.append((min(a, b) + 1e-9, max(a, b) - 1e-9))
+            if (ay <= middle) != (by <= middle):
+                crossings.append(ax + (bx - ax) * (middle - ay) / (by - ay))
         inside = [
-            not any(right > low and left < high for _, low, high in sides) and sum(middle < (left + right) / 2 for middle, _, _ in sides) % 2 == 1
+            not any(right > low and left < high for low, high in sides) and sum(x < (left + right) / 2 for x in crossings) % 2 == 1
             for left, right in zip(xs, xs[1:])
         ]
         tops = [top if free else row + 1 for top, free in zip(tops, inside)]
@@ -109,7 +157,15 @@ def _room(corners: tuple[Point, ...]) -> Box | None:
 
 def room_in(obj: Object) -> Box | None:
     """The largest rectangle inside a polygon on the board, before that turns."""
-    room = _room(tuple((x, y) for x, y in obj["corners"]))
+    corners = tuple((x, y) for x, y in obj["corners"])
+    smooth = _smooth(obj)
+    if not smooth:
+        room = _room(corners, corners)
+    elif obj["w"] <= 0 or obj["h"] <= 0:
+        return None
+    else:
+        loop = _polygon({**obj, "x": 0, "y": 0})
+        room = _room(tuple((x / obj["w"], y / obj["h"]) for x, y in loop), tuple(c for i, c in enumerate(corners) if i not in smooth))
     return room and (obj["x"] + room[0] * obj["w"], obj["y"] + room[1] * obj["h"], room[2] * obj["w"], room[3] * obj["h"])
 
 
@@ -206,7 +262,7 @@ def _upright(obj: Object) -> Loop | None:
     if kind == "arc":
         return _arc_outline(obj)
     if kind == "polygon":
-        return [(x + fx * w, y + fy * h) for fx, fy in obj["corners"]]
+        return _polygon(obj)
     right, bottom = x + w, y + h
     return {
         "diamond": [(cx, y), (right, cy), (cx, bottom), (x, cy)],

@@ -19,6 +19,7 @@
   import FontControl from "./FontControl.svelte";
   import FontMenu from "./FontMenu.svelte";
   import Icon from "./Icon.svelte";
+  import { keyLabel } from "./keys";
   import NumberField from "./NumberField.svelte";
   import type { StyleChoice } from "./styleChoice";
   import StyleGroups from "./StyleGroups.svelte";
@@ -82,6 +83,11 @@
     { value: "cut", name: "Cut off", detail: "Long lines of code end at the edge" },
   ];
 
+  const BENDS: Choice[] = [
+    { value: "sharp", name: "Sharp", detail: `All corners. ${keyLabel("Alt+click")} on a corner switches that one`, spoken: "All corners sharp" },
+    { value: "smooth", name: "Smooth", detail: `The outline curves through all corners. ${keyLabel("Alt+click")} on a corner switches that one`, spoken: "All corners smooth" },
+  ];
+
   /** Where the line stops at an object that its start or end sticks to. */
   const placesOf = (end: "Start" | "End"): Choice[] => [
     { value: "edge", name: "At the edge", detail: "The line stops at the object's outline", spoken: `${end} at the edge` },
@@ -124,6 +130,7 @@
       { group: "shape", label: "More", control: further },
       ...when(s.arc, (a): StyleRow[] => [{ group: "shape", label: "Angles", control: arcAngles, says: `from ${degrees(a.start)} to ${degrees(a.end)}` }]),
       ...when(s.arc?.hole, (h): StyleRow[] => [{ group: "shape", label: "Hole", control: arcHole, says: h.share === null ? "hole mixed" : `hole ${inPercent(h.share)}%` }]),
+      ...when(s.bends, (b): StyleRow[] => [{ group: "shape", label: "Corners", control: bends, says: `corners ${b.value ?? "mixed"}` }]),
       ...when(s.corners, (c): StyleRow[] => [{ group: "shape", label: "Corners", control: cornerField, says: `corners ${allCorners(c) ?? "mixed"}` }]),
       ...when(s.corners && eachCorner, (): StyleRow[] => [{ group: "shape", label: "", control: cornerFields }]),
     ]),
@@ -226,6 +233,8 @@
 {#snippet arcHole()}
   <NumberField label="Hole" detail="How much of the radius is empty, in percent" value={inPercent(shape!.arc!.hole!.share)} max={MAX_HOLE * 100} ontake={(percent) => onchange({ hole: percent / 100 })} />
 {/snippet}
+
+{#snippet bends()}<ChoiceRow label="Corners of the polygon" items={BENDS} selected={shape!.bends!.value} onpick={(v) => onchange({ smooth: v === "smooth" })} />{/snippet}
 
 {#snippet cornerField()}
   {const all = $derived(shape?.corners ? allCorners(shape.corners) : null)}

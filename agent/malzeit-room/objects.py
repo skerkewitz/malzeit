@@ -145,6 +145,12 @@ def _is_polygon(v: Any) -> bool:
     return all(isinstance(c, list) and len(c) == 2 and all(between(at, 0, 1) for at in c) for c in v)
 
 
+def _are_smooth(v: Any) -> bool:
+    if not isinstance(v, list) or not all(between(i, 0, LIMITS["polygon"] - 1) and i == int(i) for i in v):
+        return False
+    return all(a < b for a, b in zip(v, v[1:]))
+
+
 def _are_points(v: Any) -> bool:
     if isinstance(v, str):
         v = decode_points(v)
@@ -209,6 +215,7 @@ KINDS: dict[str, tuple[Check, str]] = {
     "legs": (_are_legs, "a list of at most %d {axis, t, d} whose axes x and y take turns" % LIMITS["legs"]),
     "corners": (_are_corners, "a number from 0 to %d, or four of them" % LIMITS["radius"]),
     "polygon": (_is_polygon, "a list of 3 to %d corners [x, y], as shares of the box from 0 to 1" % LIMITS["polygon"]),
+    "smooth": (_are_smooth, "a list of the places in corners of the smooth ones, counted from 0 and in ascending order, as [0, 2]"),
     "points": (_are_points, "a flat list x0, y0, x1, y1, ..."),
     "groups": (_are_groups, "a list of different names, the innermost group first"),
     "order": (_is_order, "an order key; leave it out to lie on top"),

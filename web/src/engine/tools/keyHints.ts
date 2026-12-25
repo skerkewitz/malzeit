@@ -5,7 +5,7 @@ import { snapsAt, type SnapTargets } from "../snap";
 import type { Held, Point } from "./tool";
 
 /** A key as a hint names it; ctrl is Command on macOS. A double-click stands beside the key that does the same. */
-export type HintKey = "shift" | "ctrl" | "enter" | "escape" | "backspace" | "undo" | "double-click";
+export type HintKey = "shift" | "ctrl" | "alt" | "enter" | "escape" | "backspace" | "undo" | "double-click";
 
 export interface KeyHint {
   /** Each of them does it. */
@@ -38,5 +38,5 @@ export function givingUp(hints: readonly KeyHint[]): KeyHint[] {
 
 /** `hints` with whether a key of each is `held`. */
 export function shownHints(hints: readonly KeyHint[], held: Held): ShownHint[] {
-  return hints.map((hint) => ({ ...hint, held: hint.keys.some((key) => (key === "shift" && held.shift) || (key === "ctrl" && held.ctrl)) }));
+  return hints.map((hint) => ({ ...hint, held: hint.keys.some((key) => (key === "shift" && held.shift) || (key === "ctrl" && held.ctrl) || (key === "alt" && held.alt === true)) }));
 }

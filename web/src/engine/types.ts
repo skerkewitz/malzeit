@@ -181,6 +181,8 @@ export interface ShapeObject extends Arranged, Turned {
   radius?: Corners;
   /** The corners of a polygon in their order, which has at least three; other kinds do not draw them. */
   corners?: PolygonCorner[];
+  /** The places in `corners` of the smooth ones, in ascending order; left out when all are sharp (ADR-6J4ZK2WZ). */
+  smooth?: number[];
   /** Where an arc starts and ends, in degrees from the top, clockwise, from 0 to below 360; left out at ARC_START
    * and ARC_END (arc.ts). It is a full ring when both are the same. Other kinds do not draw them. */
   arcStart?: number;
