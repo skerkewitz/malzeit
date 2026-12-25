@@ -3,13 +3,13 @@
 import { toScreen } from "../camera";
 import { newId } from "../ids";
 import { newTextIn, type NewText } from "../style";
-import { familyOf, inFont, LINE_HEIGHT } from "../text";
+import { faceOf, LINE_HEIGHT, measureIn } from "../text";
 import { typedLines } from "../textObject";
 import { keptInPlace, ownBox } from "../transform";
 import { angleOf, middleOf } from "../turn";
 import type { TextObject } from "../types";
 import { ERASER_REACH } from "./eraser";
-import { EditField } from "./field";
+import { EditField, lettering } from "./field";
 import { NEW_TEXT } from "./pointers";
 import { TextWatch } from "./textWatch";
 import type { Point } from "./tool";
@@ -27,7 +27,7 @@ interface Editing {
   /** The width of a text that has one; a new one never does. */
   w: number | undefined;
   color: string;
-  /** Whether the text is Markdown, the field showing its source either way, and its font. */
+  /** Whether the text is Markdown, the field showing its source either way, and how its letters are set. */
   look: NewText;
 }
 
@@ -129,10 +129,11 @@ export class TextTool extends WritingTool {
   }
 
   /** The size of `text` as typed, in the look of the text being written. */
-  private typedSize(look: Pick<TextObject, "size" | "w" | "font">, text: string): { w: number; h: number } {
+  private typedSize(look: Pick<TextObject, "size" | "w" | "font" | "weight" | "letterSpacing">, text: string): { w: number; h: number } {
     const { measure } = this.ctx;
     const lines = typedLines(text, look, measure);
-    return { w: look.w ?? Math.max(0, ...lines.map((line) => inFont(measure, look.font)(line, look.size))), h: lines.length * LINE_HEIGHT * look.size };
+    const inIt = measureIn(measure, faceOf(look, text));
+    return { w: look.w ?? Math.max(0, ...lines.map((line) => inIt(line, look.size))), h: lines.length * LINE_HEIGHT * look.size };
   }
 
   /** Puts the field over the text's place on the canvas, at the zoomed size. */
@@ -142,15 +143,17 @@ export class TextTool extends WritingTool {
     const view = this.ctx.view();
     const [sx, sy] = toScreen(view, x, y);
     const fontSize = size * view.zoom;
-    const typed = this.typedSize({ size, ...(w !== undefined && { w }), ...(look.font && { font: look.font }) }, field.value);
+    const { font, weight, letterSpacing } = look;
+    const typed = this.typedSize({ size, ...(w !== undefined && { w }), ...(font && { font }), ...(weight && { weight }), ...(letterSpacing && { letterSpacing }) }, field.value);
+    const { room, style } = lettering(faceOf(look, field.value), fontSize);
     // As wide as the lines, with room for the caret after the last character; with a width that one exactly,
     // so that the field wraps where the board does.
-    const width = w === undefined ? Math.ceil((typed.w + size * 0.5) * view.zoom) : w * view.zoom;
+    const width = (w === undefined ? Math.ceil((typed.w + size * 0.5) * view.zoom) : w * view.zoom) + room;
     Object.assign(field.element.style, {
       left: `${sx}px`,
       top: `${sy}px`,
       fontSize: `${fontSize}px`,
-      fontFamily: familyOf({ family: look.font }),
+      ...style,
       color,
       width: `${width}px`,
       height: `${Math.ceil(typed.h * view.zoom)}px`,

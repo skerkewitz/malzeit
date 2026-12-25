@@ -22,6 +22,7 @@ nothing else. Below, `room.py` stands for `python3 <this folder>/room.py`, on Wi
 | `room.py change <file or -> [--free]` | Adds, sets and removes objects, as one step, and warns of what probably looks wrong now. `-` reads standard input |
 | `room.py change <file or -> --try` | Changes nothing. Says how large the texts of the list would be, and what it would warn of |
 | `room.py look [file] [--frame <name>] [--area X Y W H]` | Saves a picture of the board, of one frame or of an area, as a PNG and says where. Then open the file |
+| `room.py selection <name> [--full] [--relative]` | What the person with that screen name has selected, each object as `read` prints it |
 | `room.py undo` | Takes back your last change; again for the one before. What others changed since stays, see "Taking back" |
 | `room.py leave` | Leaves the room; what you drew stays |
 
@@ -35,7 +36,8 @@ nothing else. Below, `room.py` stands for `python3 <this folder>/room.py`, on Wi
 - Change the room only through `room.py`, never by requests of your own.
 - Read the `warnings` in the answer of every change, and repair what you did not mean. Then look at your drawing with
   `look` before you say that it is done.
-- Nobody tells you what is selected. Find "this note" by its text, and ask when several fit.
+- "This note", "these boxes" or "what I have selected" means your user's selection: ask for it with `selection`, see
+  "What your user has selected". Never guess it.
 - People may name an object by the first eight characters of its id, as in "make 3f2a91bc green": malzeit shows and
   copies them where it says what is selected. Use them as they are; `read` has the whole id.
 - What you read goes to the company that runs you. Join only rooms your user gave you.
@@ -53,6 +55,20 @@ says so: ask your user to open the link.
 - `grey_boxes` counts images and diagrams that were not ready. Say nothing about what is in them; look again later.
 - The pictures are deleted when you leave. Give a file name for one that your user wants to keep.
 - The people in the room see that you looked. Look when you need to, not all the time: a room gives 30 pictures a minute.
+
+## What your user has selected
+
+`room.py selection Stefan` asks Stefan's open malzeit tab at that moment and prints the selected objects, so you need no
+`read` after it. Ask right before you use the answer: people select something else while you think.
+
+- The name is your user's screen name in the room. Ask them for it once, unless they told you or are the only other person there.
+  Take the selection of another person only when your user says so.
+- `nothing_selected` means just that. Ask your user to select what they mean, or find it by its text.
+- When several people have the name, or one person has two tabs open, the tool cannot tell whose selection is meant. Ask your user to close a
+  tab or to join under another name, or which object they mean.
+- `not_on_the_board` has the ids of selected objects that you cannot see: deleted a moment ago, or not there yet.
+- The person sees that you asked, and nobody else does. The 30 pictures a minute that a room gives are counted together with these
+  questions.
 
 ## Sizes and warnings
 
@@ -170,9 +186,9 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
 
 | Type | Needs | Can have |
 |---|---|---|
-| `shape` | `shape`, `x y w h` | `text`, `textColor`, `textSize` (24), `font`, `textAlign` (`left`), `fit` (`shrink`, `grow`, `overflow`), `markdown`, `cutCode`, `fill`, `outline` (`dashed`, `dotted`, `none`), `radius` (only `rect`), `corners` (only `polygon`), `arcStart`, `arcEnd`, `hole` and `ends` (`flat`) (only `arc`), `angle`, `color`, `width` |
+| `shape` | `shape`, `x y w h` | `text`, `textColor`, `textSize` (24), `font`, `weight`, `letterSpacing`, `textAlign` (`left`), `fit` (`shrink`, `grow`, `overflow`), `markdown`, `cutCode`, `fill`, `outline` (`dashed`, `dotted`, `none`), `radius` (only `rect`), `corners` (only `polygon`), `arcStart`, `arcEnd`, `hole` and `ends` (`flat`) (only `arc`), `angle`, `color`, `width` |
 | `connector` | `start` and `end`, or `x1 y1 x2 y2` | `startHead`, `endHead`, `route` (`elbow`, `curve`), `dash` (`dashed`, `dotted`), `ends` (`flat`), `text`, `startText`, `endText`, `textSize` (16), `font`, `markdown`, `cutCode`, `color`, `width` |
-| `text` | `x y`, `text` | `w`, `size` (24), `font`, `markdown`, `cutCode`, `angle`, `color` |
+| `text` | `x y`, `text` | `w`, `size` (24), `font`, `weight`, `letterSpacing`, `markdown`, `cutCode`, `angle`, `color` |
 | `note` | `x y`, `text` | `w h` (200), `font`, `markdown`, `cutCode`, `color` |
 | `mermaid` | `x y w h`, `source` | `look` (`board`, `mermaid`, `plain`) |
 | `frame` | `x y w h`, `name` | `grids`, `layer` |
@@ -230,6 +246,9 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
 - The board does not draw the title of a frame that is in another one. Its `name` is still there to read, and
   people see it in the inspector. Put a text into the frame when it needs a heading.
 - Objects with the same name in `groups` are one group, such as `"groups": ["icon"]`.
+- To show something pale, such as a part of a user interface that is switched off, give it an `opacity` from 0 to 1: it fades
+  as one picture, and its colours stay. A group fades as one picture with `"groupOpacity": {"icon": 0.4}` on each of its
+  objects, beside `groups`. Set it on all of them. Frames do not fade.
 - A locked object cannot be changed, nor one grouped with it, but it goes along when its frame is moved. Unlock it
   (`"locked": null`) only when the user says so.
 - Text sizes are any number above 0. The people's controls offer 16, 24, 36, 64 and 96: 64 or 96 suit the heading of a
@@ -237,6 +256,9 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
 - `font` is `sans` (which what you add gets), `serif`, `mono` or `hand`, a handwriting. An object without one is
   older and shows in the system's font; leave it, or its lines may break elsewhere. One font for a board looks
   best; `hand` suits a sketch.
+- `weight` is `medium` or `semibold`, and `letterSpacing` a share of the text size from -0.05 to 0.5, both for texts and shapes only. A
+  section title in capitals looks good semibold with 0.08 to 0.15. Leave both out for running text. Arabic and
+  other joined scripts show without letter spacing.
 - Leave 60 units between boxes, and 140 where a connector carries text. Text shrinks to fit its shape:
   about 14 units a character at size 24 keeps it large.
 

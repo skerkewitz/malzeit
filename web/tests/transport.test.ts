@@ -121,12 +121,12 @@ describe("SseTransport", () => {
     return { t, source: FakeEventSource.all[0]! };
   }
 
-  it("opens the event stream after the listeners are in place, saying who, which version and that it draws", async () => {
+  it("opens the event stream after the listeners are in place, saying who, which version, that it draws and that it tells its selection", async () => {
     const { source } = await connected();
     expect(FakeEventSource.all).toHaveLength(1);
     const url = new URL(source.url, "http://host");
     expect(url.pathname).toBe("/api/rooms/r1/events");
-    expect(Object.fromEntries(url.searchParams)).toEqual({ client: "c1", name: "Anna Ö", version: "4", draws: "1" });
+    expect(Object.fromEntries(url.searchParams)).toEqual({ client: "c1", name: "Anna Ö", version: "4", draws: "1", selects: "1" });
     expect(states).toEqual(["connecting"]);
     source.open();
     expect(states).toEqual(["connecting", "open"]);

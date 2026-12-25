@@ -13,7 +13,7 @@ const FRAME = {
 const get = async (board: Board, id: string) => (await board.objects()).find((o) => o.id === id) as BoardObject & Record<"x" | "y" | "w" | "h", number>;
 
 async function open(board: Board, ...objects: object[]): Promise<void> {
-  await openFile(board, "b.malzeit", JSON.stringify({ malzeit: 19, objects }));
+  await openFile(board, "b.malzeit", JSON.stringify({ malzeit: 20, objects }));
   await expect.poll(async () => (await board.objects()).length).toBe(objects.length);
   await board.press("v");
 }
@@ -251,4 +251,18 @@ test("Scale with the arrow keys: a step of 1, with Shift 10, shown at once @regr
   await expect.poll(() => board.ink(...edge)).toBeGreaterThan(0);
   await page.keyboard.press("Escape");
   expect(await get(board, "a")).toMatchObject({ w: 100 });
+});
+
+test("Scale something faded: the opacity stays, in the preview too @regression", async ({ board, page }) => {
+  await open(board, rect("a", 500, 400, 100, 100, { fill: "#e03131", opacity: 0.5 }));
+  await board.press("Control+a");
+  const [inside, beside] = [await onPage(board, 530, 430), await onPage(board, 470, 420)];
+  const faded = await board.colorAt(...inside);
+  await openScale(board);
+  await page.keyboard.type("200");
+  await expect.poll(() => board.colorAt(...beside)).toBe(faded);
+  await page.keyboard.press("Enter");
+  await expect.poll(async () => (await get(board, "a")).w).toBe(200);
+  expect(await get(board, "a")).toMatchObject({ width: 4, opacity: 0.5 });
+  await expect.poll(() => board.colorAt(...beside)).toBe(faded);
 });

@@ -16,6 +16,10 @@
   const initial = (name: string) => [...name.trim()][0]?.toUpperCase() ?? "?";
   /** Starts the eye's fading at `since`, once: people who come and go meanwhile do not move it. */
   const goOn = (eye: HTMLElement, since = 0) => void (eye.style.animationDelay = `${since - Date.now()}ms`);
+  /** When an agent last learned something from an open page: a picture of the board, or what the user has selected. */
+  const seen = (p: Person) => Math.max(p.looked ?? 0, p.sawSelection ?? 0);
+  const sightings = (p: Person) =>
+    [p.looked && `Looked at a picture of the board at ${clock(p.looked)}`, p.sawSelection && `Saw what you have selected at ${clock(p.sawSelection)}`].filter(Boolean).join(". ") || undefined;
   const clock = (time: number) => new Date(time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 </script>
 
@@ -31,15 +35,15 @@
         class={["person", { followed: following === person.client }]}
         aria-pressed={following === person.client}
         aria-label={person.name}
-        {@attach tooltip(() => ({ label: following === person.client ? `Stop following ${person.name}` : `Follow ${person.name}`, detail: person.looked === undefined ? undefined : `Looked at a picture of the board at ${clock(person.looked)}` }))}
+        {@attach tooltip(() => ({ label: following === person.client ? `Stop following ${person.name}` : `Follow ${person.name}`, detail: sightings(person) }))}
         style:background={person.colour}
         onclick={() => onfollow(following === person.client ? null : person.client)}
       >
         {initial(person.name)}
-        {#if person.looked}
-          {#key person.looked}
+        {#if seen(person)}
+          {#key seen(person)}
             <!-- It fades by itself; a row that is shown anew goes on from where the time is. -->
-            <span class="looked" {@attach (el) => untrack(() => goOn(el, person.looked))}><Icon name="eye" size={10} /></span>
+            <span class="looked" {@attach (el) => untrack(() => goOn(el, seen(person)))}><Icon name="eye" size={10} /></span>
           {/key}
         {/if}
       </button>
@@ -81,7 +85,8 @@
     transform: translateY(-1px);
   }
 
-  /* An agent looked at a picture of the board (presence spec, "Who looked at a picture"). */
+  /* An agent looked at a picture of the board, or saw what the user has selected (presence spec, "Who looked at a
+     picture" and "Who asked for your selection"). */
   .looked {
     position: absolute;
     right: -5px;

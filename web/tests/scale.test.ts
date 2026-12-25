@@ -52,6 +52,13 @@ describe("what scaling changes", () => {
     expect(one(arc, 3)).toMatchObject({ arcStart: 225, arcEnd: 135, hole: 0.7, width: 12 });
   });
 
+  it("opacity, weight and letter spacing are no lengths and stay", () => {
+    const look = { opacity: 0.4, groups: ["g"], groupOpacity: { g: 0.5 }, weight: "semibold", letterSpacing: 0.1 } as const;
+    const same = { ...look, groups: ["g"] };
+    expect(one(shape("a", { ...same, text: "Gain" }), 2)).toMatchObject({ ...same, textSize: 48 });
+    expect(one(text(same), 2)).toMatchObject({ ...same, size: 48 });
+  });
+
   it("a text: its size and its width", () => {
     expect(one(text({ w: 120 }), 2)).toMatchObject({ x: 20, y: 40, size: 48, w: 240 });
   });

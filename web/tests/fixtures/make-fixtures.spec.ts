@@ -418,6 +418,22 @@ test("make the fixtures of this version", async ({ page }) => {
     await press(page, "Flat ends");
     await drag(page, [[640, 560], [680, 600]]);
   }
+  // And a semibold title with a letter spacing. Only a version that has them shows the field for a selected text.
+  await page.keyboard.press("v");
+  await page.keyboard.press("Escape");
+  await page.mouse.click(650, 635);
+  const letterSpacing = inspector.getByRole("spinbutton", { name: "Letter spacing" });
+  const hasSpacing = await letterSpacing.isVisible();
+  await page.keyboard.press("Escape");
+  if (hasSpacing) {
+    await write(page, "t", 760, 560, "TITLE");
+    await page.keyboard.press("v");
+    await page.mouse.click(770, 575);
+    await press(page, "Semibold weight");
+    await letterSpacing.fill("50");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Escape");
+  }
   await page.keyboard.press("v");
   // From format 20: the image at an angle, and later the polygon and the text that wraps. Only a version that has the
   // field for one of them shows it when that is selected.
@@ -437,6 +453,23 @@ test("make the fixtures of this version", async ({ page }) => {
   if (picture) await turn(picture.x + picture.w / 2, picture.y + picture.h / 2, 30);
   if ((await objects(page)).some((o) => (o as { shape?: string }).shape === "polygon")) await turn(360, 560, 45);
   if (hasWidth) await turn(850, 435, 270);
+  // And the group of the text and the note at 80%, the rectangle without an outline at 70%, where the version has an opacity.
+  const fade = async (o: Record<string, unknown> | undefined, percent: string) => {
+    if (!o) return;
+    const { x, y, w, h } = o as { x: number; y: number; w: number; h: number };
+    await page.mouse.click(x + w / 4, y + h / 2);
+    await frame(page);
+    const opacity = inspector.getByRole("spinbutton", { name: "Opacity in percent" });
+    if (await opacity.isVisible()) {
+      await opacity.fill(percent);
+      await page.keyboard.press("Enter");
+    }
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+  };
+  const now = (await objects(page)) as Record<string, unknown>[];
+  await fade(now.find((o) => o.type === "note" && o.groups), "80");
+  await fade(now.find((o) => o.outline === "none"), "70");
   await frame(page);
 
   const held = await objects(page);

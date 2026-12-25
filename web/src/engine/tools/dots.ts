@@ -250,10 +250,12 @@ export function connectorLike(look: ConnectorObject | null, style: Style, id: st
   return { ...(reconnected(line, how) as ConnectorObject), ...newEndsIn({ ends: look ? endsOf(look) : style.ends }, line) };
 }
 
-/** An empty shape or note that looks like `o`, on its own, with its top left corner at (x, y). */
+/** An empty shape or note that looks like `o`, on its own and not faded, with its top left corner at (x, y). */
 function blank(o: Source, x: number, y: number): Source {
   const next = { ...o, id: newId(), x, y };
   delete next.groups;
+  delete next.opacity;
+  delete next.groupOpacity;
   delete next.locked;
   delete next.frame;
   delete next.order;

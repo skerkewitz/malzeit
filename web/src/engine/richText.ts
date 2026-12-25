@@ -7,9 +7,9 @@ import { opacityOf, withOpacity } from "./color";
 import { layoutTable, type CellAlign } from "./markdownTable";
 import type { Painter, TextRun } from "./painter";
 import { polySegs } from "./path";
-import { LINE_HEIGHT, type FontStyle, type Measure } from "./text";
+import { inFace, LINE_HEIGHT, type Face, type FontStyle, type Measure } from "./text";
 import { breakable } from "./textLayout";
-import type { TextFit, TextFont, TextPlace } from "./types";
+import type { TextFit, TextPlace } from "./types";
 
 /** How a span looks; each flag is left out when off. */
 export interface SpanStyle {
@@ -123,12 +123,10 @@ export interface RichLayout {
   height: number;
 }
 
-/** The formatted text of an object where it lies on the board: the left edge of its area, the top
- * of its first line, and the box it is cut to, if any. */
-export interface PlacedText {
+/** The formatted text of an object where it lies on the board, with the face it was laid out in: the left edge of
+ * its area, the top of its first line, and the box it is cut to, if any. */
+export interface PlacedText extends Face {
   layout: RichLayout;
-  /** The font it was laid out in; undefined for the system's. */
-  family: TextFont | undefined;
   x: number;
   top: number;
   within?: Box;
@@ -146,7 +144,9 @@ interface Piece {
   text: string;
   font: FontStyle;
   span: SpanStyle;
+  /** With the room after its last letter, `after`, which does not count at the end of a line. */
   width: number;
+  after: number;
 }
 
 /** The font of a span in a line whose text is set in `base`. */
@@ -156,6 +156,12 @@ function fontOf(style: SpanStyle, base: FontStyle): FontStyle {
   if (style.italic) font.italic = true;
   if (style.code) font.mono = true;
   return font;
+}
+
+/** `text` in one style as a piece. */
+function pieceOf(text: string, font: FontStyle, span: SpanStyle, size: number, measure: Measure): Piece {
+  const after = font.mono ? 0 : (measure.spacing ?? 0) * size;
+  return { text, font, span, width: measure(text, size, font) + after, after };
 }
 
 /** The words of `spans`, each a list of pieces, with the spaces between them as words of their
@@ -168,10 +174,9 @@ function wordsOf(spans: readonly Span[], base: FontStyle, size: number, measure:
     const font = fontOf(span, base);
     for (const part of span.text.split(/( +)/)) {
       if (part === "") continue;
-      const pieceOf = (text: string): Piece => ({ text, font, span, width: measure(text, size, font) });
       if (part.startsWith(" ")) {
         if (word.length) words.push(word);
-        words.push([pieceOf(part)]);
+        words.push([pieceOf(part, font, span, size, measure)]);
         word = [];
         continue;
       }
@@ -180,7 +185,7 @@ function wordsOf(spans: readonly Span[], base: FontStyle, size: number, measure:
           words.push(word);
           word = [];
         }
-        word.push(pieceOf(text));
+        word.push(pieceOf(text, font, span, size, measure));
       });
     }
   }
@@ -189,6 +194,10 @@ function wordsOf(spans: readonly Span[], base: FontStyle, size: number, measure:
 }
 
 const widthOf = (word: readonly Piece[]) => word.reduce((sum, p) => sum + p.width, 0);
+/** The room after the last letter of `pieces`. */
+const afterOf = (pieces: readonly Piece[]) => pieces[pieces.length - 1]?.after ?? 0;
+/** How wide `pieces` are on a line of their own. */
+const lineWidth = (pieces: readonly Piece[]) => widthOf(pieces) - afterOf(pieces);
 const isSpace = (word: readonly Piece[]) => word.length === 1 && word[0].text.startsWith(" ");
 
 /** The lines `spans` wrap into at `width`: they break at spaces, a space at the start of a line
@@ -214,12 +223,13 @@ function wrapPieces(spans: readonly Span[], full: number, base: FontStyle, size:
       continue;
     }
     const w = widthOf(word);
-    if (line.some((p) => !p.text.startsWith(" ")) && used + w > width) {
+    const after = afterOf(word);
+    if (line.some((p) => !p.text.startsWith(" ")) && used + w - after > width) {
       // The spaces before the break stay out of the line's width.
       while (line.length && isSpace([line[line.length - 1]])) line.pop();
       breakLine();
     }
-    if (w <= width - used) {
+    if (w - after <= width - used) {
       // One by one: a long line of code without a blank is a word of more pieces than a call takes.
       for (const piece of word) line.push(piece);
       used += w;
@@ -228,10 +238,10 @@ function wrapPieces(spans: readonly Span[], full: number, base: FontStyle, size:
     // A word wider than a line: character by character.
     for (const piece of word) {
       for (const ch of piece.text) {
-        const cw = measure(ch, size, piece.font);
-        if (used + cw > width && line.length) breakLine();
-        line.push({ ...piece, text: ch, width: cw });
-        used += cw;
+        const letter = pieceOf(ch, piece.font, piece.span, size, measure);
+        if (used + letter.width - letter.after > width && line.length) breakLine();
+        line.push(letter);
+        used += letter.width;
       }
     }
   }
@@ -248,9 +258,9 @@ function runsOf(pieces: readonly Piece[], x: number): LaidRun[] {
     const prev = runs[runs.length - 1];
     if (prev && last && last.span === p.span && last.font === p.font) {
       prev.text += p.text;
-      prev.width += p.width;
+      prev.width += p.width + last.after - p.after;
     } else {
-      const run: LaidRun = { text: p.text, x: at, width: p.width, font: p.font };
+      const run: LaidRun = { text: p.text, x: at, width: p.width - p.after, font: p.font };
       if (p.span.strike) run.strike = true;
       if (p.span.code) run.code = true;
       if (p.span.link) run.link = p.span.link;
@@ -304,7 +314,7 @@ function layoutAt(text: RichText, width: number, size: number, align: RichAlign,
     if (block.kind === "table") {
       if (block !== text.blocks[0]) top += TABLE_GAP * size;
       const table = layoutTable(block.rows, block.aligns, width, size, (spans, room, bold) =>
-        wrapPieces(spans, room, bold ? { bold: true } : {}, size, measure).map((pieces) => ({ runs: runsOf(pieces, 0), width: widthOf(pieces) })),
+        wrapPieces(spans, room, bold ? { bold: true } : {}, size, measure).map((pieces) => ({ runs: runsOf(pieces, 0), width: lineWidth(pieces) })),
       );
       const left = align === "center" ? (width - table.width) / 2 : 0;
       const laid = table.lines.map((line): LaidLine => ({ top: top + line.top, height: LINE_HEIGHT * size, size, runs: line.runs }));
@@ -337,7 +347,7 @@ function layoutAt(text: RichText, width: number, size: number, align: RichAlign,
     wrapPieces(block.spans, Math.max(1, width - indent), heading ? { bold: true } : {}, lineSize, measure, 0, inWords).forEach((pieces, i) => {
       const line: LaidLine = { top, height, size: lineSize, runs: runsOf(pieces, indent) };
       if (i === 0 && marker) line.marker = marker;
-      const right = indent + widthOf(pieces);
+      const right = indent + lineWidth(pieces);
       if (block.kind === "item") {
         list.push(line);
         listWidth = Math.max(listWidth, right);
@@ -387,7 +397,7 @@ function codeAt(block: CodeBlock, top: number, width: number, size: number, meas
     wrapPieces(coloured?.[n] ?? [{ text }], cut ? Infinity : room, font, codeSize, measure, hang).forEach((pieces, i) => {
       const x = i ? hang : 0;
       const line: LaidLine = { top: y, height, size: codeSize, runs: runsOf(pieces, padding + x) };
-      const right = x + widthOf(pieces);
+      const right = x + lineWidth(pieces);
       if (cut && padding + right > width) line.cut = true;
       lines.push(line);
       widest = Math.max(widest, right);
@@ -431,7 +441,8 @@ const codeBackground = (color: string): string => (color === "#ffffff" ? CODE_BA
  * Draws a placed text in `color`. Text sticking out of `within` is cut off; markers, boxes and
  * lines of lines below it are left out. Without `within`, everything shows.
  */
-export function drawRich(painter: Painter, { layout, family, x, top, within }: PlacedText, color: string): void {
+export function drawRich(painter: Painter, placed: PlacedText, color: string): void {
+  const { layout, family, weight, spacing, x, top, within } = placed;
   const runs: TextRun[] = [];
   const cut: TextRun[] = [];
   const bottom = within ? within.y + within.h : Infinity;
@@ -459,10 +470,10 @@ export function drawRich(painter: Painter, { layout, family, x, top, within }: P
       if (run.link && shown) underline(painter, x + run.x, y, run.width, size, UNDERLINE_AT, color);
     }
   }
-  const inFamily = (list: TextRun[]) => (family ? list.map((run) => ({ ...run, font: { ...run.font, family } })) : list);
-  painter.runs(inFamily(runs), color, within);
+  const inItsFace = (list: TextRun[]) => (family || weight || spacing ? list.map((run) => ({ ...run, font: inFace(run.font, placed) })) : list);
+  painter.runs(inItsFace(runs), color, within);
   // Every panel ends where the area does.
-  if (cut.length) painter.runs(inFamily(cut), color, { x, y: top, w: layout.panels[0].w, h: Math.min(layout.height, bottom - top) });
+  if (cut.length) painter.runs(inItsFace(cut), color, { x, y: top, w: layout.panels[0].w, h: Math.min(layout.height, bottom - top) });
 }
 
 /** Where a strikethrough line and a link's underline lie below the top of the glyphs, in font

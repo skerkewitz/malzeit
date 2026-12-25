@@ -24,6 +24,8 @@ test("The estimate and the app: the width and height of texts in every font, at 
       ...PLAIN.map((text) => ({ text, size, font })),
       ...[MARKED, CODE].map((text) => ({ text, size, font, markdown: true })),
       ...[PARAGRAPH, MARKED, CODE].map((text) => ({ text, size, font, markdown: true, w: 17 * size })),
+      { text: "SECTION TITLE", size, font, weight: "semibold", letterSpacing: 0.12 },
+      { text: MARKED, size, font, weight: "medium", letterSpacing: 0.05, markdown: true, w: 17 * size },
     ]),
   );
   const { added } = await agent.run<Changed>(["change", "-", "--no-warnings"], texts.map((t, i) => ({ add: { id: `t${i}`, type: "text", x: 0, y: 200 * i, ...t } })));

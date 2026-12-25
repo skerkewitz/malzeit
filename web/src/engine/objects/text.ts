@@ -4,17 +4,17 @@ import { kindName } from "../kindNames";
 import { readable } from "../markdown";
 import { drawRich } from "../richText";
 import type { TypedLines } from "../search";
-import type { Measure } from "../text";
 import { MAX_TEXT_SIZE, MIN_TEXT_SIZE } from "../shapes";
+import { faceOf, type Measure } from "../text";
 import { MAX_TEXT_WIDTH, textBox, textFormatted, textLines } from "../textObject";
 import type { TextObject } from "../types";
 import { colorIn, opacityOf, opaque } from "../color";
-import { cutCodeIn, fontIn, isNumber, markdownIn, numbers } from "./checks";
+import { cutCodeIn, fontIn, isNumber, letteredIn, markdownIn, numbers } from "./checks";
 import { within } from "./lengths";
 import { turnable } from "./turnable";
 
 /** The lines of a text that shows as typed. */
-const typedLines = (o: TextObject, measure: Measure): TypedLines => ({ lines: textLines(o, measure), x: o.x, top: o.y, size: o.size, family: o.font });
+const typedLines = (o: TextObject, measure: Measure): TypedLines => ({ lines: textLines(o, measure), x: o.x, top: o.y, size: o.size, ...faceOf(o, o.text) });
 
 export const text = turnable<TextObject>({
   check(raw) {
@@ -23,9 +23,10 @@ export const text = turnable<TextObject>({
     const marked = markdownIn(raw);
     const cut = cutCodeIn(raw);
     const font = fontIn(raw);
+    const lettered = letteredIn(raw);
     if (w !== undefined && !(isNumber(w) && w > 0)) return null;
-    if (!marked || !cut || !font || !color || typeof text !== "string" || !numbers(raw, ["x", "y", "size"]) || raw.size <= 0) return null;
-    return { id, type: "text", x: raw.x, y: raw.y, ...(w !== undefined && { w }), text, size: raw.size, color, ...marked, ...cut, ...font };
+    if (!marked || !cut || !font || !lettered || !color || typeof text !== "string" || !numbers(raw, ["x", "y", "size"]) || raw.size <= 0) return null;
+    return { id, type: "text", x: raw.x, y: raw.y, ...(w !== undefined && { w }), text, size: raw.size, color, ...marked, ...cut, ...font, ...lettered };
   },
   bounds: (o, measure) => textBox(o, measure),
   outline: (o, measure) => corners(textBox(o, measure)),

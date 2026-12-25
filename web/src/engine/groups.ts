@@ -109,6 +109,19 @@ export class Groups {
     return out;
   }
 
+  /** How many objects the group `id` has. */
+  sizeOf(id: string): number {
+    return this.members.get(id)?.size ?? 0;
+  }
+
+  /** Those groups of `o` that have the same members as `unit`, which holds it: a group or a single object as
+   * `units` gives them. Of a unit that is several groups which cross, the outermost one `o` is in. */
+  idsOf(o: BoardObject, unit: Ids): string[] {
+    const inside = (o.groups ?? []).filter((g) => this.sizeOf(g) <= unit.size);
+    const size = inside.length ? this.sizeOf(inside[inside.length - 1]) : 0;
+    return inside.filter((g) => this.sizeOf(g) === size);
+  }
+
   /** The groups of `o` with the group `id` around what it is in the group `context`. */
   grouped(o: BoardObject, id: string, context: Ids | null): string[] {
     const groups = o.groups ?? [];
@@ -138,10 +151,13 @@ function same(a: Ids, b: Ids): boolean {
   return a === b || (a.size === b.size && [...a].every((id) => b.has(id)));
 }
 
-/** `o` in the groups `groups`; without the property for none. */
+/** `o` in the groups `groups`; without the property for none. It keeps the opacity only of those (fades.ts). */
 export function withGroups(o: BoardObject, groups: string[]): BoardObject {
   const next = { ...o };
   if (groups.length) next.groups = groups;
   else delete next.groups;
+  const opacity = Object.entries(o.groupOpacity ?? {}).filter(([g]) => groups.includes(g));
+  if (opacity.length) next.groupOpacity = Object.fromEntries(opacity);
+  else delete next.groupOpacity;
   return next;
 }

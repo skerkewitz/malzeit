@@ -5,15 +5,16 @@
 import type { Change, Op } from "./board";
 import { connectorTextSize } from "./connectorText";
 import { headsOf, routeOf } from "./connectorPath";
+import { opacitiesOf, refaded } from "./fades";
 import { Groups } from "./groups";
 import { endsOf, holdsEnds, showsEnds, withEnds } from "./lineEnds";
 import { lookOf, withLook, type Look } from "./diagramLooks";
 import { definitionOf } from "./objects";
 import { canLackOutline, cornersOf, grown, meaningOf, outlineOf, textSizeOf } from "./shapes";
-import { reconnected, recoloured, refilled, refonted, reoutlined, repapered, reradiused, retextSizedTo, retextWidened, rewidened, rewritten } from "./style";
+import { reconnected, recoloured, refilled, refonted, reoutlined, repapered, reradiused, respaced, retextSizedTo, retextWidened, reweighted, rewidened, rewritten } from "./style";
 import type { Measure } from "./text";
 import { keptInPlace } from "./transform";
-import type { BoardObject, HeadShape, LineEnds, MermaidObject, OutlineStyle, Route, ShapeObject, TextFont } from "./types";
+import type { BoardObject, HeadShape, LineEnds, MermaidObject, OutlineStyle, Route, ShapeObject, TextFont, TextWeight } from "./types";
 
 /** What a style can hold; the values as the objects keep them, with "no fill", a text in the
  * colour of the outline and the system's font as null. */
@@ -34,16 +35,23 @@ export interface CopiedStyle {
   textWidth?: number;
   /** One of malzeit's fonts; null for the system's. */
   font?: TextFont | null;
+  /** The weight and the letter spacing of a text or of the text in a shape. */
+  weight?: TextWeight | "regular";
+  letterSpacing?: number;
   /** The colour of the text in a shape. */
   textColor?: string | null;
   noteColor?: string;
   /** The look of a whole diagram. */
   look?: Look;
+  /** How much shows of an object or a group as a whole, from 0 to 1. */
+  opacity?: number;
 }
 export type StyleAttribute = keyof CopiedStyle;
+/** The attributes an object has by itself; the opacity can be that of its group (fades.ts). */
+type OwnAttribute = Exclude<StyleAttribute, "opacity">;
 
-type Value<K extends StyleAttribute> = NonNullable<CopiedStyle[K]> | (K extends "fill" | "textColor" | "font" ? null : never);
-interface Attribute<K extends StyleAttribute> {
+type Value<K extends OwnAttribute> = NonNullable<CopiedStyle[K]> | (K extends "fill" | "textColor" | "font" ? null : never);
+interface Attribute<K extends OwnAttribute> {
   /** The value `o` has, or undefined when it has no such attribute. */
   of(o: BoardObject): Value<K> | undefined;
   /** `o` with the value; only for objects that have the attribute. */
@@ -65,7 +73,7 @@ function ended(o: BoardObject, { fill, dash, startHead, endHead }: CopiedStyle):
 
 /** Every attribute, in the order they are listed in. Markdown, the kind of a shape and Keep proportions
  * are no part of the look. */
-const ATTRIBUTES: { [K in StyleAttribute]-?: Attribute<K> } = {
+const ATTRIBUTES: { [K in OwnAttribute]: Attribute<K> } = {
   color: { of: (o) => (isLine(o) && "color" in o ? o.color : undefined), on: recoloured },
   width: { of: (o) => (isLine(o) && "width" in o ? o.width : undefined), on: rewidened },
   dash: {
@@ -98,34 +106,41 @@ const ATTRIBUTES: { [K in StyleAttribute]-?: Attribute<K> } = {
   },
   textWidth: { of: (o) => (o.type === "text" ? o.w : undefined), on: retextWidened },
   font: { of: (o) => (o.type === "note" || o.type === "shape" || o.type === "connector" || o.type === "text" ? (o.font ?? null) : undefined), on: refonted },
+  weight: { of: (o) => (o.type === "shape" || o.type === "text" ? (o.weight ?? "regular") : undefined), on: reweighted },
+  letterSpacing: { of: (o) => (o.type === "shape" || o.type === "text" ? (o.letterSpacing ?? 0) : undefined), on: respaced },
   textColor: { of: (o) => (o.type === "shape" ? (o.textColor ?? null) : undefined), on: rewritten },
   noteColor: { of: (o) => (o.type === "note" ? o.color : undefined), on: repapered },
   look: { of: (o) => (o.type === "mermaid" ? lookOf(o) : undefined), on: (o, look) => (o.type === "mermaid" ? withLook(o, look) : o) },
 };
-const NAMES = Object.keys(ATTRIBUTES) as StyleAttribute[];
+const OWN = Object.keys(ATTRIBUTES) as OwnAttribute[];
+const NAMES: readonly StyleAttribute[] = [...OWN, "opacity"];
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-const valueOf = (o: BoardObject, name: StyleAttribute) => ATTRIBUTES[name].of(o);
+const valueOf = (o: BoardObject, name: OwnAttribute) => ATTRIBUTES[name].of(o);
 
-/** Whether `o` has a style to copy or change: images and frames have none. */
-export const hasStyle = (o: BoardObject): boolean => NAMES.some((name) => valueOf(o, name) !== undefined);
+/** Whether `o` has a style to copy or change: frames have none, and images only when they are faded. */
+export const hasStyle = (o: BoardObject): boolean => OWN.some((name) => valueOf(o, name) !== undefined) || o.opacity !== undefined || o.groupOpacity !== undefined;
 
-/** The style of `objects`: each attribute that all of them that have it share; null for none. */
-export function styleOf(objects: readonly BoardObject[]): CopiedStyle | null {
+/** The style of `objects`: each attribute that all of them that have it share; null for none. `opacities` are
+ * those of the groups and single objects they are (opacitiesOf in fades.ts). */
+export function styleOf(objects: readonly BoardObject[], opacities: readonly number[] = []): CopiedStyle | null {
   const out: Record<string, unknown> = {};
-  for (const name of NAMES) {
+  for (const name of OWN) {
     const values = objects.map((o) => (ATTRIBUTES[name].shows?.(o) === false ? undefined : valueOf(o, name))).filter((v) => v !== undefined);
     if (values.length && values.every((v) => same(v, values[0]))) out[name] = values[0];
   }
+  const [opacity] = opacities;
+  const faded = opacities.some((v) => v < 1);
+  if (opacity !== undefined && opacities.every((v) => v === opacity) && (faded || Object.keys(out).length)) out.opacity = opacity;
   return Object.keys(out).length ? (out as CopiedStyle) : null;
 }
 
 /** Whether `o` takes the attribute `name` of `style`. */
-function takes(o: BoardObject, style: CopiedStyle, name: StyleAttribute): boolean {
+function takes(o: BoardObject, style: CopiedStyle, name: OwnAttribute): boolean {
   return style[name] !== undefined && valueOf(o, name) !== undefined && !ATTRIBUTES[name].keeps?.(o, style);
 }
 
-function withAttribute<K extends StyleAttribute>(o: BoardObject, style: CopiedStyle, name: K): BoardObject {
+function withAttribute<K extends OwnAttribute>(o: BoardObject, style: CopiedStyle, name: K): BoardObject {
   return (ATTRIBUTES[name] as Attribute<K>).on(o, style[name] as Value<K>);
 }
 
@@ -144,11 +159,17 @@ export function differences(objects: readonly BoardObject[], ids: ReadonlySet<st
   const targets = objects.filter((o) => free.has(o.id));
   let fits = false;
   const changes: StyleDifference[] = [];
-  for (const name of NAMES) {
+  for (const name of OWN) {
     const values = targets.filter((o) => takes(o, style, name)).map((o) => valueOf(o, name));
     if (values.length) fits = true;
     if (values.every((v) => same(v, style[name]))) continue;
     changes.push({ name, from: values.every((v) => same(v, values[0])) ? values[0] : "mixed", to: style[name] });
+  }
+  // Every object can fade, so an opacity they have already does not make a style fit.
+  const now = style.opacity === undefined ? [] : opacitiesOf(objects, free);
+  if (now.some((v) => v !== style.opacity)) {
+    fits = true;
+    changes.push({ name: "opacity", from: now.every((v) => v === now[0]) ? now[0] : "mixed", to: style.opacity });
   }
   return { fits, changes };
 }
@@ -163,12 +184,16 @@ export interface PasteContext {
 export function pasteStyle(objects: readonly BoardObject[], ids: ReadonlySet<string>, style: CopiedStyle, { measure, resized }: PasteContext, only: readonly StyleAttribute[] = NAMES): Op | null {
   const free = new Groups(objects).free(ids);
   // What an object keeps depends on what else it is given.
-  const picked = Object.fromEntries(only.map((name) => [name, style[name]])) as CopiedStyle;
+  const own = OWN.filter((name) => only.includes(name));
+  const fade = only.includes("opacity") && style.opacity !== undefined ? refaded(objects, free, style.opacity) : null;
+  const picked = Object.fromEntries(own.map((name) => [name, style[name]])) as CopiedStyle;
   const items: Change[] = [];
   for (const before of objects) {
     if (!free.has(before.id)) continue;
     let after = before;
-    for (const name of only) if (takes(before, picked, name) && !same(valueOf(after, name), style[name])) after = withAttribute(after, style, name);
+    for (const name of own) if (takes(before, picked, name) && !same(valueOf(after, name), style[name])) after = withAttribute(after, style, name);
+    const faded = fade?.(after) ?? after;
+    if (!same(faded, after)) after = faded;
     if (after === before) continue;
     after = keptInPlace(before, after, measure);
     // A shape that grows stays as tall as its text needs, as after any change of style.
