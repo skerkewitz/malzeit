@@ -92,14 +92,16 @@ test.describe("The menu", () => {
     expect(await board.objects()).toHaveLength(1);
   });
 
-  test("Nothing is asked for before the click: the menu names the user guide and asks its site for nothing", async ({ page, context }) => {
+  test("Nothing is asked for before the click: the menu names the user guide and asks its site for nothing", async ({ board, page, context }) => {
     const asked: string[] = [];
     context.on("request", (r) => asked.push(new URL(r.url()).origin));
+    await page.reload();
+    await board.frame();
     await page.getByRole("button", { name: "Main menu" }).click();
     await expect(page.getByRole("menuitem", { name: "User guide" })).toHaveAttribute("href", "https://skerkewitz.github.io/malzeit/");
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menu")).toHaveCount(0);
-    expect(asked.filter((origin) => origin !== new URL(page.url()).origin)).toEqual([]);
+    expect([...new Set(asked)]).toEqual([new URL(page.url()).origin]);
   });
 
   test("Click the menu button: nothing is drawn and the menu opens", async ({ board, page }) => {
