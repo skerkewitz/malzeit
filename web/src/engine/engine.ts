@@ -4,7 +4,7 @@ import { applyOp, Board, touchedIds, type Change, type Op, type Step } from "./b
 import { align, alignable, type AlignCommand } from "./align";
 import { arrange, framesLeftOut, type ArrangeCommand } from "./arrange";
 import { createArrivals } from "./arrivals";
-import { add, type FrameChanges, label, reframe, regrow, remove, replaceAll, reframed, restyle, restyledObject, styleAfter, styledKind, type StyleChanges, type StyledKind } from "./commands";
+import { add, type FrameChanges, label, reframe, regrow, remove, replaceAll, reframed, restyle, restyledInPlace, styleAfter, styledKind, type StyleChanges, type StyledKind } from "./commands";
 import { connectorTexts, type ConnectorLabel } from "./connectorText";
 import { createBoardClipboard } from "./boardClipboard";
 import { differences, pasteStyle, styleOf, type CopiedStyle, type StyleAttribute, type StyleDifference } from "./copiedStyle";
@@ -57,7 +57,7 @@ import { ShapeTool, stuckAsDrawn } from "./tools/shape";
 import { ConnectorWriter } from "./tools/connectorText";
 import { ShapeWriter } from "./tools/shapeText";
 import { TextTool } from "./tools/text";
-import { bounds, boundsOf, transform, translation, type Box } from "./transform";
+import { bounds, boundsOf, ownBox, transform, translation, type Box } from "./transform";
 import { resolvedText, type TextConflict } from "./tools/textWatch";
 import { drawBoardPicture, type BoardPicture } from "./boardPicture";
 import { drawPng, toSvg, type Ascent, type Background, type Shown } from "./export";
@@ -1967,7 +1967,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       if (copiedStyle) void giveStyle(ids, copiedStyle, only);
     },
     previewStyle(changes, ids) {
-      layers.showAs(changes && ((o) => restyledObject(o, changes)), ids ?? (selection.size ? selection : editing));
+      layers.showAs(changes && ((o) => restyledInPlace(o, changes, measure)), ids ?? (selection.size ? selection : editing));
       // The controls show the style the objects have now.
       emitState();
     },
@@ -2079,7 +2079,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       const o = objectById(id);
       if (o?.type !== "text" && o?.type !== "note" && o?.type !== "shape") return null;
       const formatted = definitionOf(o).formatted?.(o, measure)[0]?.layout;
-      if (o.type === "text") return { size: o.size, w: bounds(o, measure).w, h: bounds(o, measure).h };
+      if (o.type === "text") return { size: o.size, w: ownBox(o, measure).w, h: ownBox(o, measure).h };
       if (formatted) return { size: formatted.size, w: formatted.width, h: formatted.height };
       const { size, lines } = o.type === "note" ? noteLayout(o, measure) : shapeTextLayout(o, measure);
       return { size, w: Math.max(...lines.map((line) => measure(line, size, { family: o.font }))), h: blockHeight(lines.length, size) };

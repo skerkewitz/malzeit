@@ -148,7 +148,7 @@ export type TextAlign = "center" | "left";
  * w and h >= 0. Properties at their default are left out: no fill, a solid outline, no text,
  * text size 24, text that shrinks, centred and shown as typed (design of add-shapes,
  * ADR-6HPC35GD, ADR-6HWXVPPZ). */
-export interface ShapeObject extends Arranged {
+export interface ShapeObject extends Arranged, Turned {
   id: string;
   type: "shape";
   shape: ShapeKind;
@@ -196,7 +196,7 @@ export type TextFont = "sans" | "serif" | "mono" | "hand";
 
 /** (x, y) is the top left corner of the first line; `size` is the font size, of body text when
  * `markdown` has its text read as Markdown (text-tool spec). */
-export interface TextObject extends Arranged {
+export interface TextObject extends Arranged, Turned {
   id: string;
   type: "text";
   x: number;

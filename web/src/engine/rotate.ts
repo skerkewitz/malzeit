@@ -30,6 +30,6 @@ export function pivotOf(selected: BoardObject[], measure: Measure): { x: number;
 export function rotate(command: RotateCommand, objects: readonly BoardObject[], ids: ReadonlySet<string>, measure: Measure): Op | null {
   if (!canRotate(objects, ids)) return null;
   const selected = objects.filter((o) => ids.has(o.id));
-  const after = turnedBy(selected, pivotOf(selected, measure), command === "right" ? 90 : -90);
+  const after = turnedBy(selected, pivotOf(selected, measure), command === "right" ? 90 : -90, measure);
   return { kind: "update", items: selected.map((before, i) => ({ before, after: after[i] })) };
 }
