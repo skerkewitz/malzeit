@@ -79,10 +79,10 @@ class ReleaseZipTest(unittest.TestCase):
             "web/dist/assets/app.js",
         ]:
             self.assertIn("%s/%s" % (self.folder, name), names)
-        # One folder, without the tests, caches, sources of the browser app or development files.
+        # One folder, without the tests, caches, sources of the browser app, user guide or development files.
         self.assertTrue(all(n.startswith(self.folder + "/") for n in names))
         self.assertNotIn(self.folder + "/web/dist/packages.json", names)
-        for part in ["/tests/", "__pycache__", "/web/src/", "/node_modules/", "/dev/", "/openspec/", ".pyc"]:
+        for part in ["/tests/", "__pycache__", "/web/src/", "/node_modules/", "/dev/", "/openspec/", "/guide/", ".pyc"]:
             self.assertFalse([n for n in names if part in n], part)
 
     def test_start_script_stays_executable(self):

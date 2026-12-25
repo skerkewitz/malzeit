@@ -1,4 +1,4 @@
-// The built app loads nothing from other hosts (ADR-6HK9Y204). Runs after `npm run build`.
+// The built app loads nothing from other hosts (ADR-6J5CE00M). Runs after `npm run build`.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -18,6 +18,14 @@ describe.skipIf(!built)("built app", () => {
     const refs = [...html.matchAll(/\b(?:src|href)\s*=\s*["']([^"']+)["']/g)].map((m) => m[1]);
     expect(refs.length).toBeGreaterThan(0);
     for (const ref of refs) expect(sameServer(ref), ref).toBe(true);
+  });
+
+  it("holds nothing of the user guide: one page, and only packages of web/ (ADR-6J5DG0ZB)", () => {
+    const files = readdirSync(dist, { recursive: true, encoding: "utf8" });
+    expect(files.filter((f) => f.endsWith(".html"))).toEqual(["index.html"]);
+    const packages = JSON.parse(readFileSync(`${dist}packages.json`, "utf8")) as string[];
+    expect(packages.length).toBeGreaterThan(0);
+    expect(packages.filter((p) => !p.startsWith("node_modules/") || /\/(vitepress|vue)$/.test(p))).toEqual([]);
   });
 
   it("scripts and styles import nothing from other hosts", () => {

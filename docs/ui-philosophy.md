@@ -15,7 +15,7 @@ about 95% of the time.
 |                   | quick bar           |                    |-----------|
 |                   +---------------------+                    |  style    |
 |                      [ selection ]  [ popover ]              |  details  |
-|                                                              |  room     |
+| [ hierarchy panel, or its button at the edge ]               |  room     |
 |                         [ a notice ]                         |           |
 |                   [ the hint bar ]                           |           |
 | [zen] [- 100% + all sel map] [undo redo]    [ overview map ] |  hint     |
@@ -39,8 +39,8 @@ the keys that are held, and "move" only where the whole object moves; the handle
 **Place a control by how often it is used.** What is used all the time is closest to the work:
 the tools at the top centre, the quick bar at the selection itself. What is used now and then
 sits at the edge: Zen Mode, zoom, the whole board, the selection and undo at the bottom left, the inspector on the right. What is used a
-few times a session goes into the menu at the top left: open, save, export, find, a legend, a new board or room, and
-the help on what shapes mean. The switch for the key hints is there too.
+few times a session goes into the menu at the top left: open, save, export, find, a legend, a new board or room, the
+user guide, which opens on the web, and the help on what shapes mean. The switch for the key hints is there too.
 The version is the menu's last item, with the longer one on the server's page `/info`.
 
 **One button for a family of tools.** All shapes share one toolbar button with one key,
@@ -91,7 +91,7 @@ puts a word on the arrow drawn last. They are there only while the tool selectio
 selected, and its quick bar has them under Word. They are grey while there is none, so that nothing moves when they
 can be used, and grey words still have a tooltip, which says what to do first. They stand there and
 not beside the arrow, where they would lie over the drawing and in the way of the next arrow
-(ADR-6HXDHHVG). They are not in the inspector's tool section. An offer that follows an action goes into a
+(ADR-6J5CE17W). They are not in the inspector's tool section. An offer that follows an action goes into a
 fixed place like this one, and never takes a press or a letter key from the next action.
 
 The Mermaid button is no tool, but the bar serves it too, with the six diagram types to start from. They take
@@ -110,8 +110,8 @@ the fill, whose button shows a filled square, so the two are told apart at a gla
 tool option bar keeps its six colours side by side, since it is there to show all choices at once, and a
 note's quick bar keeps the note colours side by side too: that bar is short, and a note's colour
 is what is changed most often. The width is a button too, showing
-the width as a line; it opens the width control, a track of ten stops with the exact width beside
-it, which stays open for several tries and closes on Escape or a press elsewhere. The inspector shows
+the width as a line; it opens the width control, a track of stops with the exact width beside
+it, ten for lines and eight for the highlighter that fit the text sizes, which stays open for several tries and closes on Escape or a press elsewhere. The inspector shows
 the same control in its Width row, so one control sets a width everywhere. The text size works the same way:
 its button shows the number, and its control has five sizes and a field for any other. Sizes are called by
 their number, since one between the five has no name. For the shape and the connector tool the inspector shows the
@@ -169,6 +169,12 @@ toolbar, since it is used now and then and its key is known from everywhere. The
 quick bar covers the text and the others in the room see nothing of it. The view stays wherever it can. Escape selects the present hit, so the next key can work on it
 (ADR-6J43QH7Q).
 
+**The hierarchy shows what belongs to what, and is closed until somebody wants it.** A button in the middle of the left edge opens the board as a tree of frames, groups and objects.
+It has no key and is closed on each visit, so that a small sketch stays as simple as it is. The panel is docked at the left, between the menu and the bottom bar, or floats where it is
+put; its switch changes that. A click selects an object and moves the view only when it is not in sight. Dragging changes the frame, the group and the drawing order, the words at the pointer say
+what a drop does or why it cannot be, and what goes into another frame moves there on the board too (ADR-6J5SPK5X). Many loose objects beside frames are one row, and the
+frames around what is in sight stay at the top of the list, so that one always sees where one is.
+
 **Zen Mode leaves only the board.** For showing a board in a call, `Z` or the button in the bottom left corner takes every control away and
 makes the board read-only for this person (ADR-6J3F3EKB). The button that leaves it is at the same place, so a second click undoes the first. It is faint, so
 that it does not disturb what is shown, and says "Leave Zen Mode" with its key once the pointer or the keyboard focus is on it. That stands in the place
@@ -179,6 +185,8 @@ The laser pointer works there with its key too, as its trail is not on the board
 **Typing ends the same way everywhere.** What was typed goes to the object it was typed for, also when the next press is on
 another one. Enter takes it, and Escape leaves the field: a text is kept, a number dropped (ADR-6J34TPM6). Then the keys are the
 board's again, so that Delete after Enter deletes the object and not a letter. Every field of the inspector gets this from `typedField.ts`.
+While a number is typed, the board shows it already, on the page of the person who types alone (ADR-6J5PDGMN), and no control moves meanwhile.
+Escape in a control of the quick bar closes it and drops the half-typed number.
 
 **Never cover what is being edited.** The quick bar goes above the selection, below it when
 there is no room above, and inside the board in any case. Popovers and the Mermaid source
@@ -207,7 +215,9 @@ minutes, so unlike a notice it goes back as soon as it can. Presses go through i
 anything. The
 overview map stays in its corner, and the others keep clear of it: the hint bar goes above it where the two would touch, the quick bar goes to its left, a popover above it. The map
 itself goes above the bottom bar where there is no room beside it, and where there is none at all it does not show, and its button says so. The
-search panel goes below the tool option bar where that reaches it, and a quick bar or popover at the selection goes below the panel. A new bar over the board reports its place with `takesPlace` (`overBoard.svelte.ts`), and one more control at the top
+search panel goes below the tool option bar where that reaches it, and a quick bar or popover at the selection goes below the panel. The
+docked hierarchy panel begins below the search panel and ends above the bottom bar, and what is placed at the selection or in the middle goes beside it (`middleOf` in `placement.ts`); the floating one is put
+where the user wants it, so the others may lie over it. A new bar over the board reports its place with `takesPlace` (`overBoard.svelte.ts`), and one more control at the top
 goes into `topPlace` (`placement.ts`).
 
 **Keep the frame quiet.** The board is a light neutral grey and is the page: grey sets it apart from
@@ -230,7 +240,7 @@ are also in the inspector, where a connector's nine heads stand in rows of five 
 the bar; each item of the More menu is also a key, a button on the bar or in the inspector, or a double-click on the object, except Convert to Mermaid, which is used seldom and only in the menu. A shape's outline style, a connector's line style, the text size and font of both, a note's font and a shape's text fit are changed less
 often and are only in the inspector. The inspector's Corners row, below the shapes, holds the
 exact radius for all corners and a button that opens a field for each corner; the quick bar has
-only four steps. Select connected is in More and, under the same condition, in the inspector after Align; it has no key. The inspector's shapes stand in four groups, one below the other: Happens, Exists, Plain and More.
+only four steps. Select connected is in More and, under the same condition, in the inspector after Align; it has no key. Swap heads is in both under one condition too, in the inspector between Start and End, the two it swaps, and has no key either. The inspector's shapes stand in four groups, one below the other: Happens, Exists, Plain and More.
 A diagram's look, three buttons at the top of the inspector's Diagram section, is set seldom and is only there; it shows for any selection with a diagram in it.
 The position and size, X, Y, W and H, stand at the top of the settings, since every object has them; they are only in the inspector, because
 exact numbers are typed seldom and the hand does the rest. Keep proportions is a lock beside W and H, the two it is about. The Markdown switch,
@@ -251,7 +261,7 @@ selection and every tool, so that a setting is always looked for in the same pla
 |---|---|
 | Shape | The kinds of shapes, the corners |
 | Fill | The fill, plain or a gradient, with a gradient's second colour and its place; or a note's colour |
-| Outline, for connectors and pen strokes Line | Colour, width, style; for connectors route and heads, and under the heads of an end that sticks whether it stops at the edge or at its place |
+| Outline, for connectors and pen strokes Line | Colour, width, style; for connectors route and heads, between the two heads Swap heads, and under the heads of an end that sticks whether it stops at the edge or at its place |
 | Shadow | None, Raised, Sunken or Custom, and what a custom one is made of; for images too |
 | Text | Colour, size, font, weight, letter spacing, the width of texts, alignment, fit, Markdown or plain, long lines of code |
 
@@ -291,7 +301,7 @@ at that end, where the hand is, and it goes away with Escape or a press beside i
 
 **Actions on a selection go into the quick bar's More menu.** More (⋮), at the end of the quick
 bar before the pin, lists everything that can be done with the bar's objects, each with its key:
-clipboard actions first (Copy, Cut, Duplicate, Copy style, and Paste style and Paste parts of style… once a style is copied), then editing (Edit text, for a connector also Edit text at start and Edit text at end, Edit mind map, Edit source, Convert to shapes for a flowchart, Rename), then
+clipboard actions first (Copy, Cut, Duplicate, Copy style, and Paste style and Paste parts of style… once a style is copied), then editing (Edit text, for a connector also Edit text at start and Edit text at end, Swap heads when two heads of a connector differ, Edit mind map, Edit source, Convert to shapes for a flowchart, Rename), then
 arranging (Select connected when lines or arrows lead to more, Group, Ungroup or Remove frame, Rotate right and Rotate left, Scale…, the drawing order, Lock), then what makes something else of the objects and leaves them as they are (Convert to Mermaid, Export…), and Delete last. A new action
 on a selection
 joins the group it belongs to there; only one used very often also gets a button on the bar, as

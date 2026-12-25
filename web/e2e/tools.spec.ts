@@ -6,7 +6,7 @@ const TOOLS = ["Select", "Lasso", "Pen", "Highlighter", "Shape", "Connector", "T
 test("Toolbar on load: the eleven tools with their keys, the shape button showing a rectangle, the connector button an arrow, the pen pressed", async ({ board }) => {
   for (const [name, key] of TOOLS.map((t, i) => [t, "VSPHRATNFEK"[i]])) {
     // The second line says what the tool draws next.
-    const setting = { Pen: " Black, width 3", Highlighter: " Yellow, width 24", Shape: " Rectangle", Connector: " Arrow", Text: " Black, size 24", Note: " Yellow", "Laser pointer": " Its trail fades by itself and is never on the board" }[name] ?? "";
+    const setting = { Pen: " Black, width 3", Highlighter: " Yellow, width 30", Shape: " Rectangle", Connector: " Arrow", Text: " Black, size 24", Note: " Yellow", "Laser pointer": " Its trail fades by itself and is never on the board" }[name] ?? "";
     expect(await board.tip(board.button(name))).toBe(`${name} [${key}]${setting}`);
   }
   expect(await board.tool()).toBe("Pen");

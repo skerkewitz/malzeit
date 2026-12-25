@@ -13,15 +13,15 @@ Each has a record that says why. Do not work around one; if it is in the way, sa
 
 - Running malzeit needs nothing but Python 3. The server uses the standard library only, and
   the release is a zip with the built app and a start script (ADR-6HK9Y1XX).
-- No requests to external services at run time: no CDN, no analytics, every library bundled
-  (ADR-6HK9Y204). The one exception is the server's request to is.gd for a room's short link,
-  off unless it is started with `--allow-short-links --unsafe` (ADR-6HTEJJTC); tests never
-  contact is.gd.
+- No requests to external services at run time: no CDN, no analytics, every library bundled. The
+  one exception is the server's request to is.gd for a room's short link, off unless it is
+  started with `--allow-short-links --unsafe` (ADR-6J5CE00M); tests never contact is.gd.
 - Rooms are joined by a UUID link and a screen name, never accounts (ADR-6HK9Y3J5).
 - Everyone in a room draws at the same time; the server orders the changes, the last value of
   a property wins, deletion wins, and each person undoes only their own changes (ADR-6HM0645P).
-- Board content is vector objects, saved as versioned JSON in `.malzeit` files (ADR-6HK9Y5RS).
-  Images are the one bitmap object; their pictures are stored once by hash (ADR-6HNT3ZTP).
+- Board content is objects that stay editable, vector ones except for images, saved as versioned
+  JSON in `.malzeit` files (ADR-6J5CE0DS). The pictures of images are stored once by hash
+  (ADR-6J5CE0H3).
 - Browser app: Vite build, Svelte for the controls, plain TypeScript for the canvas engine,
   with no Svelte inside the engine (ADR-6HK9Y68F).
 - Live updates use Server-Sent Events and POST on the Python server, and stay there until they
@@ -53,6 +53,8 @@ Each has a record that says why. Do not work around one; if it is in the way, sa
   server and the build; `npx playwright install chromium` once per machine). The build goes to
   `web/dist/`, which the server serves. `web/CLAUDE.md` says how the browser tests read the
   board, what `npm run dev` cannot do and how the load test runs.
+- `guide/`: the user guide, a VitePress project with packages of its own (ADR-6J5DG0ZB). A release publishes it on GitHub
+  Pages; nothing of it is in the app or the release zip.
 - The page is not a secure context when a colleague opens it over plain HTTP at a network
   address. Use only browser APIs that work without one: `crypto.getRandomValues`, not
   `crypto.randomUUID` (`web/tests/secure-context.test.ts` checks that one).
@@ -86,13 +88,14 @@ Each has a record that says why. Do not work around one; if it is in the way, sa
 
 ## Decision records
 
-Why a decision was taken is in `docs/ADR.md` (the table of all records with their status)
-and `docs/adr/<ID>-<start-of-title>.md` (one file per record: `# ADR-<ID>: Title`, then
-**Context.**, **Decision.**, **Alternatives.** where there were any, **Consequences.**).
-`python3 dev/new_adr.py "Title"` makes the ID, the file and the row. A decision made or
-changed is a new record; never edit an existing one, change the status of the records it
-supersedes or amends in the table instead. An open question becomes a record only when it is
-decided. `python3 dev/check_adr.py` checks table, files and citations. In text for people
+Why a decision was taken is in `docs/adr/<ID>-<start-of-title>.md`, one file per record (`# ADR-<ID>: Title`, then
+**Context.**, **Decision.**, **Alternatives.** where there were any, **Consequences.**). The folder is the status
+(ADR-6J5ARQE2): `docs/adr/` holds the active records, `docs/adr/superseded/` the replaced ones.
+`python3 dev/new_adr.py "Title"` makes the ID and the file. A record is never edited or amended. A decision that makes an
+older one wrong, even in part, replaces it as a whole: `python3 dev/new_adr.py --supersedes ADR-<ID> "Title"`, and the new
+record states everything that holds now. One that only adds something is an ordinary new record. An open question
+becomes a record only when it is decided. `python3 dev/check_adr.py` checks files, links and citations, and
+`--list` prints all records with their titles. In text for people
 (chat, pull requests, docs) the first mention of a record says what it decides, then the ID
 in brackets: as "Rooms are joined through an unguessable link and a screen name, without
 accounts" (ADR-6HK9Y3J5) says, or a few words of your own for a long title. Code comments,
@@ -105,6 +108,7 @@ When a change touches what a document describes, update that document in the sam
 | Document | Describes | Update when |
 |---|---|---|
 | `README.md` | What the repository is, its state, how to run and build it, the layout | A command, a top folder or the state changes |
+| `guide/pages/` | How to draw in a room, for colleagues who have never seen malzeit: the way to work, no details and no list of keys. The front matter of each page names the specs it describes | One of those specs changes in a way the page tells about, or a control in its pictures changes (`npm run guide-pictures` in `web/` makes them all again) |
 | `docs/vision.md` | The product: the problem, the users, the first and second version, open questions | The scope changes or an open question is answered |
 | `docs/missing-features.md` | What malzeit lacks compared with similar tools, and what it should get when | A missing feature is built, or its priority changes |
 | `agent/malzeit-room/SKILL.md` | How a coding agent works in a room: the commands, the objects, what malzeit cannot draw yet | One of those changes |
@@ -113,7 +117,7 @@ When a change touches what a document describes, update that document in the sam
 | `web/CLAUDE.md` | What work in `web/` needs to know: how the browser tests read the board, their port, the dev server, the load test, the checks | One of those changes |
 | `openspec/specs/` | What malzeit does, per capability | Archiving an OpenSpec change, in the same pull request |
 | `openspec/config.yaml` | Context and rules for every OpenSpec change | A hard constraint is added or changed |
-| `docs/ADR.md`, `docs/adr/*.md` | Why a decision was taken | A decision is made or changed: a new record |
+| `docs/adr/*.md` | Why a decision was taken | A decision is made or changed: a new record, and a replaced one moves to `docs/adr/superseded/` |
 
 ## Pull requests
 
@@ -130,7 +134,7 @@ The steps are the `sker-pr` skill. For this project:
 - Worktrees: `malzeit-wt/<branch>`, next to the main checkout. After creating one, run
   `./apmw install` and `cd web && npm ci` in it.
 - Verify: `python3 dev/verify.py`. It runs what CI runs (`.github/workflows/check.yml`), in
-  CI's order, and stops at the first failure: the decision records, OpenSpec in CI's version,
+  CI's order, and stops at the first failure: the decision records, OpenSpec in CI's version, the build of the user guide with its links,
   the names that the glossary has replaced (`dev/check_names.py`), the requirements that comments cite (`dev/check_citations.py`), ruff, the server tests, the tests of the agent's tool, and in `web/` the types, dead code (knip), duplicate code (jscpd),
   the scenarios without a browser test (`dev/check_scenarios.py`),
   the build, the licences of the packages in it (`dev/check_licences.py`), the unit tests, the

@@ -3,7 +3,7 @@
 The root `CLAUDE.md` comes first. This file holds what a session working in `web/` otherwise
 finds out again each time.
 
-- The browser tests in `e2e/` read the board through `window.malzeit`: its objects, the
+- The browser tests in `e2e/` read the board through `window.malzeit`: its objects, how they show with a drag or a preview (`drawn`), the
   selection, the view, the people in the room, the pictures, and how the formatted text of a
   Markdown note, shape or text is laid out (`formattedText`: its place, lines, runs, fonts, what each run of code is, markers
   and links, as the tests read no glyphs; `noteLayout` gives a note's layout alone), and where the texts
@@ -18,7 +18,7 @@ finds out again each time.
   no pictures; they read pixels only to ask whether something is drawn at a point
   (`Board.ink`). A test that needs more from the app adds it to the hook.
 - Each test ends by checking that the page logged no error and asked no other host (the
-  fixture in `e2e/fixtures.ts`). That is the test of ADR-6HK9Y204. The fixture also logs every
+  fixture in `e2e/fixtures.ts`). That is the test of ADR-6J5CE00M. The fixture also logs every
   breach of the Content Security Policy the server sends (ADR-6HR8ZMTT) as an error, so any
   test fails on one; `e2e/policy.spec.ts` checks the policy itself. Code a test runs in the
   page goes to `page.evaluate` as a function or a string, never through `eval` in the page,
@@ -47,15 +47,19 @@ finds out again each time.
   first and the wait never ends. A test that opens the source editor by a double-click on
   a diagram and then fills it in uses `openAt` (`e2e/sources.ts`): the cursor goes to its place a moment
   after the editor opened.
+- Playwright's `mouse.wheel` counts device pixels, and the tests run at two of them to a pixel of the page: the app
+  gets half of each turn.
 - Touch is tested through the browser's own protocol (`fingersOn` in `e2e/fingers.ts`). Playwright's `hasTouch`
   makes a finger the page's main input, so malzeit shows its viewing page: `people.open` and `people.join` do that
   with `phone`, and a test of a notebook with a touchscreen leaves it out.
 - Playwright starts the Python server itself (`playwright.config.ts`), and the server serves
   `dist/`: without `npm run build` first, `npm run e2e` tests the old build. The port is
   `MALZEIT_E2E_PORT`, 8765 by default, so a second checkout running the tests at the same
-  time needs another one. `python3 dev/verify.py` builds first and picks a free port.
+  time needs another one. `python3 dev/verify.py` builds first and picks a free port. That server holds up to
+  1000 rooms (`--max-rooms`), not 100: a room counts as in use for up to 40 seconds after its test ended, and
+  the tests of rooms, run on their own, can have more than 100 in use at a time.
 - A test that needs a server with other options starts one with `withServer`
-  (`e2e/ownServer.ts`). No test asks is.gd (ADR-6HTEJJTC): `e2e/short_link_server.py` runs the
+  (`e2e/ownServer.ts`). No test asks is.gd (ADR-6J5CE00M): `e2e/short_link_server.py` runs the
   server with a stand-in for it, and `short-links.spec.ts` opens it as `board.test`, a name the
   browser maps to this machine, since a page at 127.0.0.1 asks for no short link.
 - `npm run dev` has no proxy to the Python server (`vite.config.ts`). Drawing works there;
@@ -73,10 +77,12 @@ finds out again each time.
   `MALZEIT_BENCHMARK=1 npx playwright test e2e/benchmark.spec.ts`. It opens generated boards
   (`e2e/boards.ts`) of 1, 9, 25 and 100 4K screens, typical and dense, and an empty one, in a
   window of 3840 x 2160, and prints a table: size as saved, time to open, whether the browser
-  keeps it, frames a second and the longest frame while panning and while drawing with the pen, each without the overview map
-  and with it, how long a letter typed into the search takes, memory. `MALZEIT_BENCHMARK_BOARDS=empty,9-dense`
+  keeps it, frames a second and the longest frame while panning and while drawing with the pen, each without the overview map,
+  with it and with the hierarchy panel, how long a letter typed into the search takes, memory. `MALZEIT_BENCHMARK_BOARDS=empty,9-dense`
   picks boards; "100-dense" runs only when named. Numbers move with the machine's load: compare
   two builds back to back. The pan rate of the empty board is what redrawing the window costs.
+- `npm run guide-pictures` builds the app and makes the pictures of the user guide again (`e2e/guide-pictures.spec.ts`), always the same ones
+  as long as malzeit looks the same. `e2e/labels.ts` puts the labels on a screenshot, for these and the glossary's.
 - `e2e/glossary-pictures.spec.ts` makes the labelled screenshots of `docs/glossary.md` and is skipped unless
   asked for: `MALZEIT_PICTURES=1 npx playwright test e2e/glossary-pictures.spec.ts`, on a fresh build.
 - `npm run check` compiles with `exactOptionalPropertyTypes`, `noUnusedLocals` and

@@ -1,7 +1,7 @@
 {
   "name": "malzeit-web",
   "private": true,
-  "version": "0.14.0",
+  "version": "0.15.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,6 +9,7 @@
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "test": "vitest run",
     "e2e": "playwright test",
+    "guide-pictures": "vite build && MALZEIT_PICTURES=1 playwright test e2e/guide-pictures.spec.ts",
     "knip": "knip",
     "jscpd": "jscpd"
   },

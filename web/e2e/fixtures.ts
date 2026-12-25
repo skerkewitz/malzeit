@@ -20,8 +20,8 @@ export interface ConnectorLabel {
   inLine: boolean;
 }
 
-/** What an object is: its type, for a shape its kind, such as "rect" (ADR-6HPC35GD), and for a
- * connector "arrow" with an open arrow at its end or "line" without heads (ADR-6HRP3AY2). */
+/** What an object is: its type, for a shape its kind, such as "rect" (ADR-6J5CE0X0), and for a
+ * connector "arrow" with an open arrow at its end or "line" without heads (ADR-6J5CE00R). */
 export function kindOf(o: BoardObject): string {
   if (o.type === "connector") {
     const start = o.startHead ?? "none";
@@ -137,6 +137,11 @@ export class Board {
 
   async objects(): Promise<BoardObject[]> {
     return this.page.evaluate(() => (window as unknown as { malzeit: { objects(): BoardObject[] } }).malzeit.objects());
+  }
+
+  /** The objects as the board shows them now, with what is dragged or previewed and no change yet. */
+  async drawn(): Promise<BoardObject[]> {
+    return this.page.evaluate(() => (window as unknown as { malzeit: { drawn(): BoardObject[] } }).malzeit.drawn());
   }
 
   /** The texts of the connector `id` where they are drawn, on the board. */

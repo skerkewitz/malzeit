@@ -523,7 +523,7 @@ nothing and show the old value again. The same fields in the Details and Grids p
 
 ### Requirement: Leave a field of the inspector
 Enter in a field of one line in the inspector SHALL take what was typed and leave the field. Escape SHALL leave every field: a text SHALL
-be kept as typed, and a number SHALL be dropped, so that the old value shows again. After both the selection SHALL stay,
+be kept as typed, and a number SHALL be dropped, so that the field and the board show the old value again. After both the selection SHALL stay,
 and the next key SHALL go to the board, or to the mind map editor while it is open.
 
 #### Scenario: Enter, then Delete
@@ -861,8 +861,6 @@ objects as they are. Neither SHALL be chosen while the corners differ (see "Smoo
 - **WHEN** a polygon with one smooth corner is selected, and the user chooses Smooth in the inspector and then presses Ctrl+Z
 - **THEN** neither button is chosen at first, then all corners are smooth and Smooth is chosen, and then only the one is smooth again
 
-
-
 ### Requirement: Gradients in the inspector
 While shapes are selected or the shape tool is active, the Fill section SHALL offer Plain, Linear and Radial. While one of the shapes has a
 gradient, it SHALL also show the second colour, chosen as the fill is, and a button that swaps the two colours. What the shapes do not share SHALL show as
@@ -888,3 +886,99 @@ gradient about its middle, and it covers as much of the shape as before. For new
 #### Scenario: Type the direction
 - **WHEN** a shape with a gradient from top to bottom is selected and the user types 90 as the angle
 - **THEN** the gradient goes from the left edge to the right one
+
+### Requirement: Settings follow a drag
+A setting in the inspector SHALL show its present value while a drag on the board changes it, whether the user or somebody else in the
+room drags. A field for a number in which somebody is typing SHALL keep what was typed until it is taken or dropped.
+
+#### Scenario: The angles follow the end of an arc
+- **WHEN** the user drags the end of a selected arc from 90° to 120° and has not released it yet
+- **THEN** the field for the end shows 120, and after Escape 90 again
+
+#### Scenario: A gradient follows its handles
+- **WHEN** the user drags an end of a linear gradient, or the centre or the end of a radial one, and has not released it yet
+- **THEN** the fields show its present angle, or its present centre and reach
+
+#### Scenario: The text width follows a dragged side
+- **WHEN** the user drags the right side of a text 300 wide 60 to the right and has not released it yet
+- **THEN** the text width shows 360
+
+#### Scenario: The settings follow a scaling
+- **WHEN** the user drags a corner of a shape with Alt to twice its size and has not released it yet
+- **THEN** its line width, corner radius and text size show twice what they were
+
+#### Scenario: Somebody else turns an arc
+- **WHEN** Anna has an arc selected and Stefan drags its end to 130° and has not released it yet
+- **THEN** the field for the end on Anna's page shows 130
+
+#### Scenario: A typed number stays during a drag
+- **WHEN** Anna types 7 as the end of an arc while Stefan drags that end, and presses Escape after he has let go
+- **THEN** the field shows 7 until then, and afterwards the end that Stefan gave it
+
+### Requirement: Swap heads in the inspector
+Between the start heads and the end heads of the selection the inspector SHALL show a button Swap heads, with a tooltip, when
+the More menu has that item (see `quick-bar`). For the connector tool with nothing selected there SHALL be no such button. See
+`drawing-style` for what it does.
+
+#### Scenario: Swap heads in the inspector
+- **WHEN** an arrow is selected and the user presses Swap heads in the inspector
+- **THEN** the start heads show the open arrow selected and the end heads none, and pressing it again turns them back
+
+#### Scenario: No swap for the connector tool
+- **WHEN** nothing is selected and the connector tool is active with Arrow
+- **THEN** the inspector shows the start heads and the end heads, and no Swap heads
+
+### Requirement: The board shows a number while it is typed
+While the user types into a field for a number, the board SHALL show the objects as leaving the field then would make them, for
+each value on the way as well. With no number in the field, as when it is empty or holds only a minus, the board SHALL show
+them as they are. It SHALL hold for every field for a number in the inspector, and for the same fields in the quick bar and
+the Grids popover.
+
+#### Scenario: A number shows while it is typed
+- **WHEN** an arc from 0° to 90° is selected, and the user types 120 into the field for its end and then presses Enter
+- **THEN** the arc ends at 1°, at 12° and at 120° after the three digits, and one Ctrl+Z after Enter takes it back to 90°
+
+#### Scenario: No number in the field
+- **WHEN** a rectangle 200 wide is selected, and the user types 300 into W, empties the field and types a minus
+- **THEN** the board shows it 300 wide, and then 200 wide both times
+
+#### Scenario: A number outside the limits
+- **WHEN** a rectangle is selected and the user types 80 into the width of its outline, which goes to 50
+- **THEN** the board shows the outline 50 wide, and it is 50 wide after Enter
+
+#### Scenario: Type a grid's number in the popover
+- **WHEN** the Grids popover of a frame with columns is open and the user types 6 into Count, and then presses Escape
+- **THEN** the board shows 6 columns, and then as many as before, with the popover open and nothing to undo for it
+
+### Requirement: A typed number is one change
+What the board shows while a number is typed SHALL be no change: it SHALL NOT be saved or undone. Leaving the field or Enter SHALL
+make the number typed last one change.
+
+#### Scenario: Three digits, one change
+- **WHEN** a rectangle is selected, and the user types 120 into Y and clicks the empty board
+- **THEN** its Y is 120, and one Ctrl+Z takes it back to where it was
+
+### Requirement: Others while a number is typed
+In a room only the person who types SHALL see the number on the board until it is a change. When somebody else changes the
+objects meanwhile, the board SHALL show that change together with the number, and what somebody else deleted SHALL stay deleted.
+Undo SHALL then take back only the typed number.
+
+#### Scenario: Only the one who types sees it
+- **WHEN** Anna types 700 into X of a rectangle at 300 that Stefan sees as well, and then presses Enter
+- **THEN** the rectangle is at 300 on Stefan's page until Enter, and then at 700
+
+#### Scenario: Somebody else changes it meanwhile
+- **WHEN** Anna types 700 into X of a rectangle, Stefan moves it down and paints it blue, and Anna presses Enter and Ctrl+Z
+- **THEN** her board shows it blue, lower and at 700 before Enter, and after Ctrl+Z blue, lower and at the X it had
+
+#### Scenario: Somebody else deletes it meanwhile
+- **WHEN** Anna types into a field for a rectangle and Stefan deletes the rectangle
+- **THEN** it is gone from both boards and stays gone, Anna has no change to undo for it, and new objects look as before
+
+### Requirement: The page stays while a number is typed
+While a number is typed, the inspector, the quick bar, the popover and the field SHALL stay where they are, whatever the number does
+to the objects, and the field SHALL keep what was typed and its cursor.
+
+#### Scenario: Nothing moves while a number is typed
+- **WHEN** a text is selected and the user types 120 as its size, into the inspector or into the quick bar's control
+- **THEN** the field and the quick bar are where they were after each digit, and the field holds what was typed

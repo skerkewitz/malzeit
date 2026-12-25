@@ -59,30 +59,55 @@ export function mapPlace(area: Size, controls: number, top: number): Rect | null
   return x < EDGE || y < top ? null : { x, y, ...MAP_SIZE };
 }
 
+/** The hierarchy panel's width, and the least height of the docked one. */
+const HIERARCHY = { w: 264, least: 120 };
+
+/** The place of the docked hierarchy panel: at the left edge, from `top` to above the controls at the bottom left, and above the overview map
+ * `map` where the two would touch (page-layout spec, "Where the hierarchy panel is"). */
+export function dockPlace(area: Size, top: number, map: Rect | null): Rect {
+  const w = Math.min(HIERARCHY.w, area.w - 2 * EDGE);
+  const over = map && map.x < EDGE + w + MARGIN ? map.y : area.h - BOTTOM_ROW;
+  return { x: EDGE, y: top, w, h: Math.max(HIERARCHY.least, over - MARGIN - top) };
+}
+
+/** The least x of what is placed at the selection, `w` wide: beside the docked hierarchy panel `dock` where there is room
+ * (page-layout spec, "What keeps clear of the docked hierarchy panel"). */
+const leftEdge = (w: number, area: Size, dock: Rect | null): number => (dock && dock.x + dock.w + MARGIN + w <= area.w - MARGIN ? dock.x + dock.w + MARGIN : MARGIN);
+
+/** The middle of what is `w` wide and centred on the board: of the whole board, or of what the docked hierarchy panel `dock` leaves
+ * where the two would touch and there is room. */
+export function middleOf(w: number, area: Size, dock: Rect | null): number {
+  const middle = area.w / 2;
+  if (!dock || middle - w / 2 >= dock.x + dock.w + MARGIN) return middle;
+  const left = leftEdge(w, area, dock);
+  return left === MARGIN ? middle : Math.max(left + w / 2, (left + area.w) / 2 - MARGIN / 2);
+}
+
 /** `at` moved so that the `size` box there is off the overview map `map`: to the left of it or above it, `first` the one
  * that leaves the selection alone. */
-function offMap(at: Point, size: Size, map: Rect | null, top: number, first: "left" | "above"): Point {
+function offMap(at: Point, size: Size, map: Rect | null, top: number, first: "left" | "above", least = MARGIN): Point {
   if (!map || at.x + size.w + MARGIN <= map.x || at.x >= map.x + map.w + MARGIN || at.y + size.h + MARGIN <= map.y || at.y >= map.y + map.h + MARGIN) return at;
   const x = map.x - MARGIN - size.w;
   const y = map.y - MARGIN - size.h;
-  const left = x >= MARGIN ? { x, y: at.y } : null;
+  const left = x >= least ? { x, y: at.y } : null;
   const above = y >= top ? { x: at.x, y } : null;
   return (first === "left" ? (left ?? above) : (above ?? left)) ?? at;
 }
 
 /** The space of the hint bar from the bottom: above the controls at the bottom left, so that it covers none of them
  * in a narrow window, and above the overview map where the two would touch. */
-export function hintSpace(width: number, area: Size, map: Rect | null): number {
-  return map && (area.w + width) / 2 + MARGIN > map.x ? area.h - map.y + MARGIN : 60;
+export function hintSpace(width: number, area: Size, map: Rect | null, middle = area.w / 2): number {
+  return map && middle + width / 2 + MARGIN > map.x ? area.h - map.y + MARGIN : 60;
 }
 
 /** Where the free board starts from the top for what is `w` wide at `x`: below the panel of the search `panel`, where that is above it. */
 const topAt = (x: number, w: number, bands: Bands, panel: Rect | null): number => (panel && x < panel.x + panel.w + MARGIN && x + w + MARGIN > panel.x ? Math.max(bands.top, panel.y + panel.h + MARGIN) : bands.top);
 
 /** The quick bar's place: centred above the selection, below it when there is no room above,
- * inside the area and off the overview map and the panel of the search. `below` says which it took. */
-export function barPlace(box: Rect, bar: Size, area: Size, bands: Bands, gap = GAP, map: Rect | null = null, panel: Rect | null = null): Point & { below: boolean } {
-  const x = clamp(box.x + box.w / 2 - bar.w / 2, MARGIN, area.w - bar.w - MARGIN);
+ * inside the area and off the overview map, the panel of the search and the docked hierarchy panel. `below` says which it took. */
+export function barPlace(box: Rect, bar: Size, area: Size, bands: Bands, gap = GAP, map: Rect | null = null, panel: Rect | null = null, dock: Rect | null = null): Point & { below: boolean } {
+  const least = leftEdge(bar.w, area, dock);
+  const x = clamp(box.x + box.w / 2 - bar.w / 2, least, area.w - bar.w - MARGIN);
   const top = topAt(x, bar.w, bands, panel);
   let y = box.y - gap - bar.h;
   let below = false;
@@ -90,7 +115,7 @@ export function barPlace(box: Rect, bar: Size, area: Size, bands: Bands, gap = G
     y = box.y + box.h + gap;
     below = true;
   }
-  return { ...offMap({ x, y: clamp(y, top, area.h - bands.bottom - bar.h) }, bar, map, bands.top, "left"), below };
+  return { ...offMap({ x, y: clamp(y, top, area.h - bands.bottom - bar.h) }, bar, map, bands.top, "left", least), below };
 }
 
 /** The width of the panel of the search, and its height. */
@@ -142,9 +167,9 @@ const NOTICE_GAP = 8;
  * the one it has (`now`) while that is free, else the usual one, else the low one, else above what is there. A notice that shows
  * already goes so far up that what pushed it fits below: moving on up, that would push it ahead otherwise
  * (page-layout spec, "Where a notice shows"). */
-export function noticePlace(size: Size, area: Size, top: number, taken: Rect[], now: number | null): number {
+export function noticePlace(size: Size, area: Size, top: number, taken: Rect[], now: number | null, middle = area.w / 2): number {
   const first = [...(now === null ? [] : [now]), NOTICE_USUAL, NOTICE_LOW];
-  return clearSpace(size, area, top, taken, first, NOTICE_USUAL, now !== null) ?? NOTICE_USUAL;
+  return clearSpace(size, area, top, taken, first, NOTICE_USUAL, now !== null, middle) ?? NOTICE_USUAL;
 }
 
 /** The space above the message about a lost connection at the top centre of `area`, so that it keeps off
@@ -152,17 +177,17 @@ export function noticePlace(size: Size, area: Size, top: number, taken: Rect[], 
  * else below what is there, with room for what pushed it if it shows already. Unlike a notice it goes
  * back to its usual place, since it can show for long (page-layout spec, "What the message about a lost
  * connection gives way to"). */
-export function lostPlace(size: Size, area: Size, top: number, taken: Rect[], now: number | null): number {
+export function lostPlace(size: Size, area: Size, top: number, taken: Rect[], now: number | null, middle = area.w / 2): number {
   // The same as for a notice, upside down.
   const turned = taken.map((r) => ({ ...r, y: area.h - r.y - r.h }));
   const first = [top, ...(now !== null && now > top ? [now] : [])];
-  return clearSpace(size, area, BANDS.bottom, turned, first, top, now !== null) ?? top;
+  return clearSpace(size, area, BANDS.bottom, turned, first, top, now !== null, middle) ?? top;
 }
 
-/** The first space below a box in the middle of `area` with which it is off the `taken` places and not above
+/** The first space below a box centred at `middle` in `area` with which it is off the `taken` places and not above
  * `top`: one of `first`, else one above what is there and more than `least`; if it is `moving`, with room below it for what pushed it. */
-function clearSpace(size: Size, area: Size, top: number, taken: Rect[], first: number[], least: number, moving: boolean): number | undefined {
-  const x = (area.w - size.w) / 2;
+function clearSpace(size: Size, area: Size, top: number, taken: Rect[], first: number[], least: number, moving: boolean, middle: number): number | undefined {
+  const x = middle - size.w / 2;
   // Half a pixel less than the gap it takes, for places that are not whole pixels.
   const near = NOTICE_GAP - 0.5;
   const free = (space: number): boolean => {
@@ -180,19 +205,20 @@ function clearSpace(size: Size, area: Size, top: number, taken: Rect[], first: n
 
 /** A popover's place beside the selection: to the right if there is room, else to the left,
  * else below `under` (the lower edge of the selection, or of the quick bar when that is below
- * the selection); and off the overview map and the panel of the search. */
-export function popoverPlace(box: Rect, pop: Size, area: Size, bands: Bands, under: number, map: Rect | null = null, panel: Rect | null = null): Point {
-  const at = besidePlace(box, pop, area, bands, under);
-  return offMap({ x: at.x, y: Math.max(at.y, clamp(at.y, topAt(at.x, pop.w, bands, panel), area.h - pop.h - MARGIN)) }, pop, map, bands.top, "above");
+ * the selection); and off the overview map, the panel of the search and the docked hierarchy panel. */
+export function popoverPlace(box: Rect, pop: Size, area: Size, bands: Bands, under: number, map: Rect | null = null, panel: Rect | null = null, dock: Rect | null = null): Point {
+  const least = leftEdge(pop.w, area, dock);
+  const at = besidePlace(box, pop, area, bands, under, least);
+  return offMap({ x: at.x, y: Math.max(at.y, clamp(at.y, topAt(at.x, pop.w, bands, panel), area.h - pop.h - MARGIN)) }, pop, map, bands.top, "above", least);
 }
 
-function besidePlace(box: Rect, pop: Size, area: Size, bands: Bands, under: number): Point {
+function besidePlace(box: Rect, pop: Size, area: Size, bands: Bands, under: number, least: number): Point {
   const top = clamp(box.y, bands.top, area.h - pop.h - MARGIN);
-  const right = box.x + box.w + GAP;
+  const right = Math.max(box.x + box.w + GAP, least);
   if (right + pop.w <= area.w - MARGIN) return { x: right, y: top };
   const left = box.x - GAP - pop.w;
-  if (left >= MARGIN) return { x: left, y: top };
-  return keepInside({ x: box.x + box.w / 2 - pop.w / 2, y: under + GAP }, pop, area);
+  if (left >= least) return { x: left, y: top };
+  return keepInside({ x: Math.max(least, box.x + box.w / 2 - pop.w / 2), y: under + GAP }, pop, area);
 }
 
 /** The point of `rect` nearest to `p`. */

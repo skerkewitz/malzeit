@@ -1,4 +1,4 @@
-// A polygon's corners, which it holds as shares of its box (ADR-6J0Z795P) with a list of those that are smooth
+// A polygon's corners, which it holds as shares of its box (ADR-6J5CE14V) with a list of those that are smooth
 // (ADR-6J4ZK2WZ): from and to places on the board, how they are moved, added and removed, the outline through them,
 // and the room for text inside it.
 import { boxOf, distanceToSegment, type Box } from "./box";

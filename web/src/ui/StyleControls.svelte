@@ -35,14 +35,18 @@
 
   let {
     choice,
+    ids,
     layout,
     colorMenu = false,
     heading,
     first,
+    onswapheads,
     onchange,
     onpreview,
   }: {
     choice: StyleChoice;
+    /** The objects it is for; left out for the next ones of a tool. */
+    ids?: string[];
     layout: "bar" | "panel";
     /** The line colour as one button, for the quick bar; note colours stay swatches. */
     colorMenu?: boolean;
@@ -50,11 +54,13 @@
     heading?: Snippet;
     /** What stands between the heading and the groups. */
     first?: Snippet;
-    /** What the user picked. */
-    onchange: (changes: StyleChanges) => void;
+    /** Swaps the heads of the selected connectors; left out where there is nothing to swap. */
+    onswapheads?: (() => void) | undefined;
+    /** What the user picked; with `ids` for these objects, also when others are selected by now. */
+    onchange: (changes: StyleChanges, ids?: string[]) => void;
     /** Shows a style on the objects while the width control is dragged or the colour picker is open;
-     * null ends it. */
-    onpreview: (changes: StyleChanges | null) => void;
+     * null ends it. `ids` as for a change. */
+    onpreview: (changes: StyleChanges | null, ids?: string[]) => void;
   } = $props();
 
   let connector = $derived(choice.connector);
@@ -68,10 +74,16 @@
   const fillChange = (fill: string): StyleChanges => ({ fill: fill === NO_FILL.value ? null : fill });
   const secondChange = (second: string): StyleChanges => ({ gradient: { second } });
   const regrade = (gradient: GradientChanges) => onchange({ gradient });
+  /** What a field for a number does with `change`: makes it with the number taken, and shows it while the number is typed. */
+  const numbered = (change: (typed: number) => StyleChanges) => ({
+    ontake: (typed: number) => onchange(change(typed)),
+    onpreview: (typed: number | null) => onpreview(typed === null ? null : change(typed)),
+  });
   const textChange = (color: string): StyleChanges => ({ textColor: color === AS_OUTLINE.value ? null : color });
   const shadowChange = (color: string): StyleChanges => ({ shadow: { color } });
   const preview = (change: (value: string) => StyleChanges) => (value: string | null) => onpreview(value === null ? null : change(value));
-  const previewWidth = (width: number | null) => onpreview(width === null ? null : { width });
+  const pickWidth = (width: number, ids?: string[]) => onchange({ width }, ids);
+  const previewWidth = (width: number | null, ids?: string[]) => onpreview(width === null ? null : { width }, ids);
 
   /** The Markdown switch, and the tooltips it has for shapes and texts. */
   const markdown = (formatted: string, typed: string): Choice[] => [
@@ -158,6 +170,7 @@
       { group: strokes, label: "Route", control: routes, ...apart(routeBrief), says: nameOf(ROUTE_CHOICES, c.route) },
       { group: strokes, label: "Start", control: starts, ...apart(startBrief), says: `start ${nameOf(STARTS, c.startHead)}` },
       ...when(c.startExact, (e): StyleRow[] => [{ group: strokes, label: "", control: startPlaces, ...(e.on && { says: "start at its place" }) }]),
+      ...when(onswapheads, (): StyleRow[] => [{ group: strokes, label: "", control: swapping }]),
       { group: strokes, label: "End", control: ends, ...apart(endBrief), says: `end ${nameOf(ENDS, c.endHead)}` },
       ...when(c.endExact, (e): StyleRow[] => [{ group: strokes, label: "", control: endPlaces, ...(e.on && { says: "end at its place" }) }]),
     ]),
@@ -216,8 +229,8 @@
   /** A typed letter spacing in percent, as a share between the least and the most. */
   const spacingOf = (typed: number) => Math.min(LETTER_SPACING.max, Math.max(LETTER_SPACING.min, Math.round(typed * 10) / 1000));
 
-  const setAll = (typed: number) => onchange({ radius: radiusOf(typed) });
-  const setCorner = (i: number, typed: number) => onchange({ radius: [0, 1, 2, 3].map((j) => (j === i ? radiusOf(typed) : null)) });
+  const allRounded = numbered((typed) => ({ radius: radiusOf(typed) }));
+  const cornerRounded = (i: number) => numbered((typed) => ({ radius: [0, 1, 2, 3].map((j) => (j === i ? radiusOf(typed) : null)) }));
 </script>
 
 {#snippet colorSwatches()}
@@ -230,7 +243,7 @@
   </ColorMenu>
 {/snippet}
 
-{#snippet textSizes()}<TextSizeControl value={size} onsize={(textSize) => onchange({ textSize })} />{/snippet}
+{#snippet textSizes()}<TextSizeControl value={size} onsize={(textSize) => onchange({ textSize })} onpreview={numbered((textSize) => ({ textSize })).onpreview} />{/snippet}
 
 {#snippet fonts()}<FontControl value={choice.font!.value} {onchange} {onpreview} />{/snippet}
 {#snippet fontBrief()}{const own = $derived(FONTS.find((f) => f.value === choice.font!.value))}{#if own}<span style:font-family={own.family}>Aa</span>{/if}{/snippet}
@@ -239,12 +252,12 @@
 
 {#snippet spacings()}
   <div class="spacing">
-    <NumberField label="Letter spacing" detail="The room between letters, in percent of the text size" value={shownSpacing(choice.lettered!.spacing)} min={100 * LETTER_SPACING.min} max={100 * LETTER_SPACING.max} step={1} ontake={(typed) => onchange({ letterSpacing: spacingOf(typed) })} />
+    <NumberField label="Letter spacing" detail="The room between letters, in percent of the text size" value={shownSpacing(choice.lettered!.spacing)} min={100 * LETTER_SPACING.min} max={100 * LETTER_SPACING.max} step={1} {...numbered((typed) => ({ letterSpacing: spacingOf(typed) }))} />
     <span>%</span>
   </div>
 {/snippet}
 
-{#snippet textWidths()}<TextWidthControl value={choice.textWidth!.value} onwidth={(textWidth) => onchange({ textWidth })} />{/snippet}
+{#snippet textWidths()}<TextWidthControl value={choice.textWidth!.value} onwidth={(textWidth) => onchange({ textWidth })} onpreview={numbered((textWidth) => ({ textWidth })).onpreview} />{/snippet}
 
 {#snippet textLetter(now: string | null)}
   <span class={["letter", { mixed: now === null }]} style:--ink={now === AS_OUTLINE.value ? (choice.color ?? undefined) : swatchOf(now)}>A</span>
@@ -271,12 +284,12 @@
 {#snippet shadowBrief()}{const icon = $derived(SHADOW_CHOICES.find((c) => c.value === choice.shadow!.kind)?.icon)}{#if icon}<Icon name={icon} size={15} />{/if}{/snippet}
 {#snippet shadowOffset()}
   <div class="pair">
-    <NumberField label="Shadow to the right" detail="How far it lies to the right, or with a minus to the left" value={choice.shadow!.custom!.x} min={-MAX_SHADOW_OFFSET} max={MAX_SHADOW_OFFSET} ontake={(x) => onchange({ shadow: { x } })} />
-    <NumberField label="Shadow down" detail="How far it lies down, or with a minus up" value={choice.shadow!.custom!.y} min={-MAX_SHADOW_OFFSET} max={MAX_SHADOW_OFFSET} ontake={(y) => onchange({ shadow: { y } })} />
+    <NumberField label="Shadow to the right" detail="How far it lies to the right, or with a minus to the left" value={choice.shadow!.custom!.x} min={-MAX_SHADOW_OFFSET} max={MAX_SHADOW_OFFSET} {...numbered((x) => ({ shadow: { x } }))} />
+    <NumberField label="Shadow down" detail="How far it lies down, or with a minus up" value={choice.shadow!.custom!.y} min={-MAX_SHADOW_OFFSET} max={MAX_SHADOW_OFFSET} {...numbered((y) => ({ shadow: { y } }))} />
   </div>
 {/snippet}
 {#snippet shadowBlur()}
-  <NumberField label="Shadow blur" detail="0 for a sharp edge" value={choice.shadow!.custom!.blur} max={MAX_SHADOW_BLUR} ontake={(blur) => onchange({ shadow: { blur } })} />
+  <NumberField label="Shadow blur" detail="0 for a sharp edge" value={choice.shadow!.custom!.blur} max={MAX_SHADOW_BLUR} {...numbered((blur) => ({ shadow: { blur } }))} />
 {/snippet}
 {#snippet shadowColor()}
   <ColorChoice label="Shadow colour" more="More shadow colours" items={shadowColors()} value={choice.shadow!.custom!.color} onpick={(color) => onchange(shadowChange(color))} onpreview={preview(shadowChange)} />
@@ -286,13 +299,13 @@
 
 {#snippet arcAngles()}
   <div class="angles">
-    <NumberField label="Arc start" detail="In degrees from the top, clockwise" value={shape!.arc!.start} max={360} ontake={(arcStart) => onchange({ arcStart })} />
+    <NumberField label="Arc start" detail="In degrees from the top, clockwise" value={shape!.arc!.start} max={360} {...numbered((arcStart) => ({ arcStart }))} />
     <span aria-hidden="true">to</span>
-    <NumberField label="Arc end" detail="In degrees from the top, clockwise. The same as the start makes a full ring" value={shape!.arc!.end} max={360} ontake={(arcEnd) => onchange({ arcEnd })} />
+    <NumberField label="Arc end" detail="In degrees from the top, clockwise. The same as the start makes a full ring" value={shape!.arc!.end} max={360} {...numbered((arcEnd) => ({ arcEnd }))} />
   </div>
 {/snippet}
 {#snippet arcHole()}
-  <NumberField label="Hole" detail="How much of the radius is empty, in percent" value={inPercent(shape!.arc!.hole!.share)} max={MAX_HOLE * 100} ontake={(percent) => onchange({ hole: percent / 100 })} />
+  <NumberField label="Hole" detail="How much of the radius is empty, in percent" value={inPercent(shape!.arc!.hole!.share)} max={MAX_HOLE * 100} {...numbered((percent) => ({ hole: percent / 100 }))} />
 {/snippet}
 
 {#snippet bends()}<ChoiceRow label="Corners of the polygon" items={BENDS} selected={shape!.bends!.value} onpick={(v) => onchange({ smooth: v === "smooth" })} />{/snippet}
@@ -308,9 +321,8 @@
       {@attach tooltip(() => cornersTip("Corner radius"))}
       min="0"
       max={MAX_RADIUS}
-      value={all ?? ""}
       placeholder={all === null ? "Mixed" : ""}
-      {@attach numberField({ shown: () => String(all ?? ""), take: setAll })}
+      {@attach numberField({ shown: () => String(all ?? ""), take: allRounded.ontake, preview: allRounded.onpreview })}
     />
     <Button class="ui-icon-btn ui-small" tip={{ label: "Each corner" }} icon="cornersEach" iconSize={15} aria-pressed={eachCorner} onclick={() => (eachCorner = !eachCorner)} />
   </div>
@@ -328,9 +340,8 @@
         {@attach tooltip(() => cornersTip(`${CORNER_NAMES[i]} radius`))}
         min="0"
         max={MAX_RADIUS}
-        value={corners[i] ?? ""}
         placeholder={corners[i] === null ? "Mixed" : ""}
-        {@attach numberField({ shown: () => String(corners[i] ?? ""), take: (radius) => setCorner(i, radius) })}
+        {@attach numberField({ shown: () => String(corners[i] ?? ""), take: cornerRounded(i).ontake, preview: cornerRounded(i).onpreview })}
       />
     {/each}
   </div>
@@ -350,19 +361,19 @@
 {/snippet}
 {#snippet secondBrief()}{const second = $derived(shape!.gradient.second!.value)}<span class={["ui-color", swatchLook(second)]} style:background={swatchOf(second)}></span>{/snippet}
 {#snippet gradientAngle()}
-  <NumberField label="Gradient angle" detail="Where the second colour is, in degrees from the top, clockwise" value={shape!.gradient.linear!.angle} max={360} ontake={(angle) => regrade({ angle })} />
+  <NumberField label="Gradient angle" detail="Where the second colour is, in degrees from the top, clockwise" value={shape!.gradient.linear!.angle} max={360} {...numbered((angle) => ({ gradient: { angle } }))} />
 {/snippet}
 {#snippet gradientCentre()}
   <div class="pair">
-    <NumberField label="Gradient centre X" detail="In percent of the width, from the left" value={shape!.gradient.radial!.x} min={-200} max={200} ontake={(x) => regrade({ centreX: x / 100 })} />
-    <NumberField label="Gradient centre Y" detail="In percent of the height, from the top" value={shape!.gradient.radial!.y} min={-200} max={200} ontake={(y) => regrade({ centreY: y / 100 })} />
+    <NumberField label="Gradient centre X" detail="In percent of the width, from the left" value={shape!.gradient.radial!.x} min={-200} max={200} {...numbered((x) => ({ gradient: { centreX: x / 100 } }))} />
+    <NumberField label="Gradient centre Y" detail="In percent of the height, from the top" value={shape!.gradient.radial!.y} min={-200} max={200} {...numbered((y) => ({ gradient: { centreY: y / 100 } }))} />
   </div>
 {/snippet}
 {#snippet gradientReach()}
-  <NumberField label="Gradient reach" detail="In percent of the width and the height: 50 goes from the middle to the edges" value={shape!.gradient.radial!.reach} min={1} max={500} ontake={(reach) => regrade({ reach: reach / 100 })} />
+  <NumberField label="Gradient reach" detail="In percent of the width and the height: 50 goes from the middle to the edges" value={shape!.gradient.radial!.reach} min={1} max={500} {...numbered((reach) => ({ gradient: { reach: reach / 100 } }))} />
 {/snippet}
 
-{#snippet widths()}<WidthControl value={choice.width} onwidth={(width) => onchange({ width })} onpreview={previewWidth} />{/snippet}
+{#snippet widths()}<WidthControl {ids} marks={choice.marks} value={choice.width} onwidth={pickWidth} onpreview={previewWidth} />{/snippet}
 {#snippet widthBrief()}<span>{choice.width ?? "Mixed"}</span>{/snippet}
 
 {#snippet outlines()}<ChoiceRow label="Outline style" items={outlineItems} selected={shape!.outline} onpick={(outline) => onchange({ outline })} />{/snippet}
@@ -381,6 +392,9 @@
 {/snippet}
 {#snippet startPlaces()}{@render places("Start", connector!.startExact!.on, (startExact) => ({ startExact }))}{/snippet}
 {#snippet endPlaces()}{@render places("End", connector!.endExact!.on, (endExact) => ({ endExact }))}{/snippet}
+{#snippet swapping()}
+  <Button class="ui-button" tip={{ label: "Swap heads", detail: "The start gets the head of the end, and the end that of the start" }} icon="swap" iconSize={14} text="Swap heads" onclick={() => onswapheads!()} />
+{/snippet}
 {#snippet ends()}<ChoiceRow label="End head" look="fives" items={ENDS} selected={connector!.endHead} onpick={(endHead) => onchange({ connector: { endHead } })} />{/snippet}
 {#snippet endBrief()}{#if connector!.endHead && connector!.endHead !== "none"}<Icon name={headIcon("end", connector!.endHead)} size={15} />{/if}{/snippet}
 
@@ -447,11 +461,11 @@
   {/if}
   {#if choice.kind === "line" && choice.widths}
     <span class="ui-divider"></span>
-    <WidthMenu value={choice.width} onwidth={(width) => onchange({ width })} onpreview={previewWidth} />
+    <WidthMenu {ids} marks={choice.marks} value={choice.width} onwidth={pickWidth} onpreview={previewWidth} />
   {:else if choice.kind === "line" && choice.texts}
     {const size = $derived(choice.texts.size)}
     <span class="ui-divider"></span>
-    <TextSizeMenu value={size} onsize={(textSize) => onchange({ textSize })} />
+    <TextSizeMenu value={size} onsize={(textSize) => onchange({ textSize })} onpreview={numbered((textSize) => ({ textSize })).onpreview} />
     {#if choice.font}<FontMenu value={choice.font.value} {onchange} {onpreview} />{/if}
   {/if}
 {:else if heading}

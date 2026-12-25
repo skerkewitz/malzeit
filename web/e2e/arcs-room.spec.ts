@@ -40,3 +40,46 @@ test("The agent draws a gauge; An arc to 360: with its value, and an answer that
   await expect(agent.run(["change", "-"], [{ add: { id: "wrong", arcEnd: 360, ...gauge } }])).rejects.toThrow(/from 0 to below 360/);
   expect(await stefan.objects()).toHaveLength(1);
 });
+
+test("Somebody else turns an arc; A typed number stays during a drag: the end follows before the release, and an end being typed is kept", async ({ people }) => {
+  const anna = await people.open("Anna");
+  await anna.chooseShape("Arc");
+  await anna.drag([[400, 300], [600, 500]]);
+  const stefan = await people.join("Stefan", await anna.share());
+  await expect.poll(async () => (await stefan.objects()).length).toBe(1);
+  for (const person of [anna, stefan]) {
+    await person.press("v");
+    await person.press("Control+a");
+  }
+  const field = (name: string) => anna.inspector().getByRole("spinbutton", { name, exact: true });
+  await field("Arc start").fill("270");
+  await field("Arc start").press("Enter");
+  await field("Arc end").fill("90");
+  await field("Arc end").press("Enter");
+  await expect.poll(async () => (await stefan.objects())[0]).toMatchObject({ arcStart: 270, arcEnd: 90 });
+
+  const [o] = (await stefan.objects()) as unknown as { x: number; y: number; w: number }[];
+  const v = await stefan.view();
+  const on = (degrees: number): [number, number] => {
+    const [r, turn] = [o.w / 2, (degrees * Math.PI) / 180];
+    return [(o.x + r + r * Math.sin(turn) - v.x) * v.zoom, (o.y + r - r * Math.cos(turn) - v.y) * v.zoom];
+  };
+  const { mouse } = stefan.page;
+  await mouse.move(...on(90));
+  await mouse.down();
+  await mouse.move(...on(130), { steps: 4 });
+  await expect(field("Arc end")).toHaveValue("130");
+  // Not recorded yet: the shared board has it where it was.
+  expect(await anna.objects()).toMatchObject([{ arcEnd: 90 }]);
+
+  // The end she types is hers until she leaves the field.
+  await field("Arc end").fill("7");
+  await mouse.move(...on(180), { steps: 4 });
+  await mouse.up();
+  await stefan.synced();
+  await expect.poll(async () => (await anna.objects())[0]).toMatchObject({ arcEnd: 180 });
+  await expect(field("Arc end")).toHaveValue("7");
+  await field("Arc end").press("Escape");
+  await expect(field("Arc end")).toHaveValue("180");
+  expect(await anna.objects()).toMatchObject([{ arcEnd: 180 }]);
+});

@@ -1,4 +1,4 @@
-// Polygons (shape-tools, move-and-resize and shape-text specs; ADR-6J0Z795P): their corners, the room
+// Polygons (shape-tools, move-and-resize and shape-text specs; ADR-6J5CE14V): their corners, the room
 // for text in them, drawing them click by click, and shaping them with the Select tool.
 import { describe, expect, it } from "vitest";
 import { boxOf, pointInLoop } from "../src/engine/box";

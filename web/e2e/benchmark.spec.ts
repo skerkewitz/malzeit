@@ -1,5 +1,5 @@
 // How large boards behave: the size of each as saved, how long it takes to open, whether the
-// browser keeps it, and how fast it pans and takes strokes, without the overview map and with it, and how long a letter typed into the search takes (ADR-6HPH4XF4). It runs only when asked for, because it
+// browser keeps it, and how fast it pans and takes strokes, without the overview map, with it and with the hierarchy panel, and how long a letter typed into the search takes (ADR-6HPH4XF4). It runs only when asked for, because it
 // takes minutes and its numbers depend on the machine:
 //
 //   MALZEIT_BENCHMARK=1 npx playwright test e2e/benchmark.spec.ts
@@ -13,6 +13,7 @@ import { writeFileSync } from "node:fs";
 import { serializeBoard } from "../src/engine/format";
 import { board, type Density } from "./boards";
 import { expect, test, type Board } from "./fixtures";
+import { show } from "./hierarchies";
 
 test.skip(!process.env.MALZEIT_BENCHMARK, "a benchmark; run it with MALZEIT_BENCHMARK=1");
 test.use({ viewport: { width: 3840, height: 2160 }, deviceScaleFactor: 1 });
@@ -123,6 +124,9 @@ interface Result {
   /** The same with the overview map open. */
   mapPan: Frames;
   mapDraw: Frames;
+  /** The same with the hierarchy panel open, without the map. */
+  treePan: Frames;
+  treeDraw: Frames;
   find: Typing;
   heapMB: number | null;
 }
@@ -158,6 +162,10 @@ for (const { screens, density } of BOARDS) {
     await page.press("w");
     await expect.poll(async () => (await page.overview())?.objects).toBeGreaterThanOrEqual(objects.length);
     const [mapPan, mapDraw] = [await frames(page, "pan"), await frames(page, "draw")];
+    await page.press("w");
+    await expect(page.overviewMap()).toHaveCount(0);
+    await show(page.page);
+    const [treePan, treeDraw] = [await frames(page, "pan"), await frames(page, "draw")];
     const heap = await page.page.evaluate(() => (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? null);
 
     const result: Result = {
@@ -172,6 +180,8 @@ for (const { screens, density } of BOARDS) {
       draw,
       mapPan,
       mapDraw,
+      treePan,
+      treeDraw,
       find,
       heapMB: heap === null ? null : Math.round(heap / 1e6),
     };
@@ -182,6 +192,6 @@ for (const { screens, density } of BOARDS) {
 
 test.afterAll(() => {
   if (!results.length) return;
-  const rows = results.map((r) => `| ${r.board} | ${r.objects.toLocaleString("en")} | ${r.points.toLocaleString("en")} | ${r.savedMB} MB | ${r.openSeconds} s | ${r.kept ? `yes, ${r.keptMB} MB` : "no"} | ${[r.pan, r.mapPan, r.draw, r.mapDraw].map((f) => `${f.fps} (${f.longest} ms)`).join(" | ")} | ${r.find.letter} ms (${r.find.painted} ms) | ${r.heapMB ?? "?"} MB |`);
-  console.log(["| Board | Objects | Pen points | Saved | Open | Kept | Pan, frames/s (longest frame) | Pan with the map | Draw | Draw with the map | A letter in the search (until painted) | Heap |", "|---|---|---|---|---|---|---|---|---|---|---|---|", ...rows].join("\n"));
+  const rows = results.map((r) => `| ${r.board} | ${r.objects.toLocaleString("en")} | ${r.points.toLocaleString("en")} | ${r.savedMB} MB | ${r.openSeconds} s | ${r.kept ? `yes, ${r.keptMB} MB` : "no"} | ${[r.pan, r.mapPan, r.treePan, r.draw, r.mapDraw, r.treeDraw].map((f) => `${f.fps} (${f.longest} ms)`).join(" | ")} | ${r.find.letter} ms (${r.find.painted} ms) | ${r.heapMB ?? "?"} MB |`);
+  console.log(["| Board | Objects | Pen points | Saved | Open | Kept | Pan, frames/s (longest frame) | Pan with the map | Pan with the hierarchy | Draw | Draw with the map | Draw with the hierarchy | A letter in the search (until painted) | Heap |", "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|", ...rows].join("\n"));
 });

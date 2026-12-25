@@ -1,5 +1,5 @@
 // The board format: the version and the check every object from outside passes, for files,
-// the clipboard and the browser's storage (board-files spec, ADR-6HK9Y5RS).
+// the clipboard and the browser's storage (board-files spec, ADR-6J5CE0DS).
 import { checkedPalette, PALETTE_ID } from "./boardPalette";
 import { inFrame } from "./frames";
 import { GRID_ID, gridEntry, isObject, isStep } from "./grid";
@@ -14,22 +14,22 @@ import type { Arranged, BoardEntry, BoardObject } from "./types";
 
 /** The format version malzeit writes, always (ADR-6HRH9KN6): with the corners of rectangles and
  * without rounded boxes of their own (ADR-6HVT8MTV), with notes that read Markdown
- * (ADR-6HVXRQRS), and with shapes and texts that read Markdown and shapes with their text aligned
- * left (ADR-6HWXVPPZ), with texts on connectors (ADR-6HXBF8E1), and with shapes that have a meaning
+ * (ADR-6J5CE0D7), and with shapes and texts that read Markdown and shapes with their text aligned
+ * left (ADR-6HWXVPPZ), with texts on connectors (ADR-6J5CE18T), and with shapes that have a meaning
  * (ADR-6HXYHFKM). Version 17, of malzeit 0.11.0, adds:
  * - the further shapes of a flowchart (ADR-6HYD84K8),
- * - connectors that end at a frame or have a cross as a head (ADR-6HYDBT6B),
+ * - connectors that end at a frame or have a cross as a head (ADR-6J5CE16B),
  * - any colour for lines, texts, notes and grids (ADR-6HYDD9RB),
  * - the board's palette (ADR-6HYKMZSK),
  * - shapes whose text has a colour of its own (ADR-6HZFWS02).
  * Version 18, of malzeit 0.12.0, adds:
- * - long lines of code that are cut off (ADR-6HZZ24D6),
+ * - long lines of code that are cut off (ADR-6J5CE1D6),
  * - fonts of malzeit's own (ADR-6J02RJ9Y),
  * - the look of a diagram (ADR-6J002XBZ).
  * Version 19, of malzeit 0.13.0, adds:
  * - ends of connectors that are drawn at their place inside an object (ADR-6J0Y2S6V),
  * - texts with a width (ADR-6J0Y5C5V),
- * - polygons (ADR-6J0Z795P),
+ * - polygons (ADR-6J5CE14V),
  * - frames in frames, and frames that are a layer in the drawing order (ADR-6J0YKWCT).
  * Version 20, of malzeit 0.14.0, adds:
  * - shapes without an outline (ADR-6J3V3P0S);
@@ -40,14 +40,14 @@ import type { Arranged, BoardEntry, BoardObject } from "./types";
  * - texts and shapes with a weight and a letter spacing (ADR-6J451XDN);
  * - the opacity of objects and groups as a whole (ADR-6J4VT1RN);
  * - smooth corners of polygons (ADR-6J4ZK2WZ);
- * - shadows of shapes and images (ADR-6J4ZC45P).
+ * - shadows of shapes and images (ADR-6J5JK3YK).
  * Files with a higher one come from a newer malzeit. */
 export const FORMAT_VERSION = 20;
 /** The version whose strokes hold their points as compact text (ADR-6HRH9JCS). */
 const COMPACT_VERSION = 4;
 /** The version malzeit 0.2.0 wrote, the first with the `images` table. */
 const IMAGES_VERSION = 2;
-/** The version malzeit 0.1.0 wrote. Version 3 came with the shapes of ADR-6HPC35GD. */
+/** The version malzeit 0.1.0 wrote. Version 3 came with the shapes of ADR-6J5CE0X0. */
 const FIRST_VERSION = 1;
 
 export type BoardError = "not-malzeit" | "newer" | "invalid";
@@ -161,29 +161,29 @@ export function readBoard(data: unknown, options: { picturesElsewhere?: boolean 
   const ids = new Set<string>();
   const used = new Set<string>();
   // Each older version comes up to this one on the way in: version 1 and 2 rectangles and
-  // ellipses become shapes (checkedObject, ADR-6HPC35GD), the points of strokes before version 4
+  // ellipses become shapes (checkedObject, ADR-6J5CE0X0), the points of strokes before version 4
   // move to the tenth (checkedObject), from version 4 they are read from their text, and lines
-  // and arrows before version 5 become connectors (checkedObject, ADR-6HRP3AY2), and rounded
+  // and arrows before version 5 become connectors (checkedObject, ADR-6J5CE00R), and rounded
   // boxes before version 13 become rectangles with a radius (checkedObject, ADR-6HVT8MTV).
   // Notes before version 13 have no `markdown` and so stay plain and centred, as they were
-  // (ADR-6HVXRQRS): that step needs no code. Neither
+  // (ADR-6J5CE0D7): that step needs no code. Neither
   // does the one to version 14: shapes and texts before it have no `markdown` and stay plain, and
   // shapes no `textAlign` and stay centred (ADR-6HWXVPPZ), nor the one to version 15: connectors
-  // before it have no texts and no `markdown` (ADR-6HXBF8E1), nor the one to version 16: shapes
+  // before it have no texts and no `markdown` (ADR-6J5CE18T), nor the one to version 16: shapes
   // before it have no `meaning` (ADR-6HXYHFKM), nor the one to version 17, which only adds:
   // - kinds of shape (ADR-6HYD84K8),
-  // - ends of connectors at frames, and the cross as a head (ADR-6HYDBT6B),
+  // - ends of connectors at frames, and the cross as a head (ADR-6J5CE16B),
   // - colours: those from the fixed lists are colours like any other (ADR-6HYDD9RB),
   // - the palette's entry: a board without one has malzeit's colours (ADR-6HYKMZSK),
   // - `textColor`: without one a shape's text has its outline's colour, as before (ADR-6HZFWS02).
   // Nor the one to version 18, which only adds:
-  // - `cutCode`: without it long lines of code wrap (ADR-6HZZ24D6),
+  // - `cutCode`: without it long lines of code wrap (ADR-6J5CE1D6),
   // - `font`: without one text is in the system's font, as before (ADR-6J02RJ9Y),
   // - `look`: without one a diagram is Plain, as before (ADR-6J002XBZ).
   // Nor the one to version 19, which only adds:
   // - `exact` of a stuck end: without it the end is drawn at the outline, as before (ADR-6J0Y2S6V),
   // - `w` and `cutCode` of texts: without a width their lines break only where typed (ADR-6J0Y5C5V),
-  // - `corners` and the kind `polygon`: no shape before it is one (ADR-6J0Z795P),
+  // - `corners` and the kind `polygon`: no shape before it is one (ADR-6J5CE14V),
   // - `frame` and `layer` of frames: without them a frame is in none and lies below what is beside it,
   //   as before (ADR-6J0YKWCT).
   // Nor the one to version 20, which only adds:
@@ -192,7 +192,7 @@ export function readBoard(data: unknown, options: { picturesElsewhere?: boolean 
   // - arcs, and `ends` of connectors: a line without them has the round ends it had (ADR-6J3Y33PA).
   // - `weight` and `letterSpacing` on texts and shapes: without them a text is regular and not spaced (ADR-6J451XDN).
   // - `opacity` and `groupOpacity`: without them an object and its groups show in full (ADR-6J4VT1RN).
-  // - `shadow` of shapes and images: without it they have none (ADR-6J4ZC45P).
+  // - `shadow` of shapes and images: without it they have none (ADR-6J5JK3YK).
   // - `smooth` on polygons: without it all corners are sharp (ADR-6J4ZK2WZ).
   const compact = data.malzeit >= COMPACT_VERSION;
   for (const raw of data.objects) {

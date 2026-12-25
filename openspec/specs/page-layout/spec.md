@@ -27,8 +27,8 @@ dialogs, notices and the message about a lost connection.
 
 ### Requirement: The menu
 A menu button at the top left SHALL open a menu with Open, Save, Export, Find on the board, Insert legend and New board, in a room New room
-instead of it, What shapes mean (see `shape-meanings` for both), Keyboard shortcuts, Key hints and last About malzeit, each item showing its key
-where it has one. Choosing an item SHALL do what its key does and close the menu. Escape or a click elsewhere SHALL close the menu without doing anything.
+instead of it, User guide, What shapes mean (see `shape-meanings` for it and the legend), Keyboard shortcuts, Key hints and last About malzeit,
+each item showing its key where it has one. Choosing an item SHALL do what its key does and close the menu. Escape or a click elsewhere SHALL close the menu without doing anything.
 
 #### Scenario: Save from the menu
 - **WHEN** the board has a rectangle and the user opens the menu and chooses Save
@@ -511,3 +511,42 @@ menus and popups, which open for a moment, MAY lie over it.
 #### Scenario: The quick bar beside the search panel
 - **WHEN** an object near the top left is selected, so that its quick bar would lie where the search panel is, and the user opens the search
 - **THEN** the two do not overlap, and every button of the quick bar can be clicked
+
+### Requirement: The user guide in the menu
+The menu's item User guide SHALL open malzeit's user guide on the web in a new tab, so that the board stays open. The page
+SHALL NOT ask the guide's site for anything before the item is chosen, and SHALL NOT tell the site the address it was opened from,
+which in a room is the room's link.
+
+#### Scenario: Open the user guide
+- **WHEN** a person in a room chooses User guide in the menu
+- **THEN** the guide opens in a new tab, its site is not told where the person came from, the menu is closed, and the room stays open
+
+#### Scenario: Nothing is asked for before the click
+- **WHEN** the user opens the menu and closes it again without choosing
+- **THEN** the page has asked no host but its own server for anything
+
+### Requirement: Where the hierarchy panel is
+The button that opens the hierarchy panel (see `hierarchy`) SHALL be in the middle of the left edge of the board while the panel is closed. The docked panel SHALL be at the left edge, from below the menu, and below the search panel while that shows, to above the controls
+at the bottom left. The floating panel SHALL be moved by its grip, made higher by its lower edge, and stay inside the board.
+
+#### Scenario: The docked panel and the controls
+- **WHEN** the docked hierarchy panel is open in a window 1400 pixels wide, and the user opens the search
+- **THEN** the panel overlaps neither the menu, the toolbar, the search panel nor the controls at the bottom left
+
+#### Scenario: The floating panel in a smaller window
+- **WHEN** the floating hierarchy panel is at the right side of the board and the window gets narrower
+- **THEN** the whole panel is still on the board
+
+### Requirement: When the hierarchy panel does not show
+Neither the hierarchy panel nor its button SHALL show on the viewing page, in Zen Mode or while a mind map is edited. An open panel SHALL be back afterwards.
+
+#### Scenario: The hierarchy and Zen Mode
+- **WHEN** the hierarchy panel is open and the user turns Zen Mode on and off again
+- **THEN** it does not show in Zen Mode, and is there afterwards
+
+### Requirement: What keeps clear of the docked hierarchy panel
+A quick bar or popover that is placed at the selection, a notice, the hint bar and the message about a lost connection SHALL NOT overlap the docked hierarchy panel where there is room beside it. They MAY lie over the floating one.
+
+#### Scenario: The quick bar beside the docked panel
+- **WHEN** the docked hierarchy panel is open and an object right beside it is selected
+- **THEN** the quick bar does not overlap the panel

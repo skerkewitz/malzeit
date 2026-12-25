@@ -529,7 +529,6 @@ Enter does. What the percentage does is in "Scale by a percentage" in `move-and-
 - **WHEN** a rectangle is selected and the user chooses Scale… in More
 - **THEN** a popover beside the rectangle shows 100 %, and what the user types replaces the 100
 
-
 ### Requirement: The fill of a gradient in the quick bar
 For a shape with a gradient the quick bar's fill SHALL show and set the first colour and leave the rest of the gradient as it is. No fill SHALL take the
 gradient away too. The quick bar SHALL NOT offer the kinds of fill.
@@ -541,3 +540,39 @@ gradient away too. The quick bar SHALL NOT offer the kinds of fill.
 #### Scenario: No fill takes the gradient along
 - **WHEN** the user then picks No fill
 - **THEN** the shape has neither a fill nor a gradient
+
+### Requirement: The line on the width button
+The button that opens the width control, in the quick bar and in the tool option bars, SHALL show a line as thick as fits, thicker for a larger width up to a limit. For the
+highlighter and for marks alone each of their stops SHALL show another thickness, and the line SHALL stay inside the button at every width.
+
+#### Scenario: The stops of the highlighter on the button
+- **WHEN** the highlighter is active and the user goes from its first stop to its last
+- **THEN** the line on the button gets thicker with each one and is never higher than the button
+
+### Requirement: Swap heads in the More menu
+After the texts among the editing items, More SHALL hold Swap heads, without a key, when the bar's objects are only connectors and at least
+one of them has two different heads. See `drawing-style` for what it does.
+
+#### Scenario: Swap heads from the menu
+- **WHEN** an arrow is selected and the user chooses Swap heads in More
+- **THEN** the arrow has its head at its start and none at its end, and is still selected
+
+#### Scenario: Several connectors swap their heads
+- **WHEN** an arrow, a line and a connector from a filled diamond to a filled circle are selected and the user chooses Swap heads in More
+- **THEN** the arrow has its head at its start, the line has none, the third goes from a filled circle to a filled diamond, and one Ctrl+Z takes all of it back
+
+#### Scenario: Nothing to swap
+- **WHEN** the user opens More for a line, for a connector with an open arrow at both ends, and for an arrow selected with a rectangle
+- **THEN** the menu has no Swap heads
+
+#### Scenario: Swap heads from a pinned bar
+- **WHEN** the quick bar of an arrow is pinned, another arrow is selected, and the user chooses Swap heads in the pinned bar's More
+- **THEN** only the first arrow has its head at its start
+
+### Requirement: Escape with a half-typed number in the quick bar
+Escape in the Width or Text size control of the quick bar SHALL close the control and drop a number that is typed there and not taken
+yet, so that the board shows the old value again. A press outside SHALL close it and take the number.
+
+#### Scenario: Escape in the text size control
+- **WHEN** a text of size 24 is selected, and the user types 48 into the quick bar's text size control and presses Escape
+- **THEN** the board showed the text at 48, it is at 24 again, the control is closed, the text is selected and there is no change to undo for it

@@ -166,6 +166,29 @@ test("Move the centre; Give the drag of a gradient up: Escape brings it back and
   expect(await board.selection()).toEqual(["s"]);
 });
 
+test("A gradient follows its handles: the angle, the centre and the reach before the release", async ({ board, page }) => {
+  await open(board, shape({ gradient: linear }), shape({ id: "r", x: 600, gradient: radial }));
+  const shows = async (values: Record<string, string>) => {
+    for (const [name, value] of Object.entries(values)) await expect(field(board, name)).toHaveValue(value);
+  };
+  /** Drags from one place to the other and asks for `values` with the button still down. */
+  const during = async (from: [number, number], to: [number, number], values: Record<string, string>) => {
+    await page.mouse.move(...(await at(board, ...from)));
+    await page.mouse.down();
+    await page.mouse.move(...(await at(board, ...to)), { steps: 4 });
+    await shows(values);
+    await page.mouse.up();
+  };
+  await click(board, 330, 330);
+  await shows({ "Gradient angle": "180" });
+  // From the middle of the top to the middle of the right side.
+  await during([400, 500], [500, 400], { "Gradient angle": "135" });
+  await click(board, 630, 330);
+  await shows({ "Gradient centre X": "50", "Gradient centre Y": "50", "Gradient reach": "50" });
+  await during([700, 400], [660, 380], { "Gradient centre X": "30", "Gradient centre Y": "40", "Gradient reach": "50" });
+  await during([760, 380], [800, 380], { "Gradient centre X": "30", "Gradient reach": "70" });
+});
+
 test("a double-click on the centre of a radial gradient opens the text, and a click changes nothing", { tag: "@regression" }, async ({ board, page }) => {
   await open(board, shape({ gradient: radial }));
   await click(board, 330, 330);

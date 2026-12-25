@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COLORS, DEFAULT_STYLE, headsFor, NOTE_COLORS, reconnected, realigned, recoloured, refilled, refitted, remarked, reoutlined, repapered, reradiused, reshaped, retextSized, rewidened, rewritten, WIDTH_STOPS, widthOf } from "../src/engine/style";
+import { COLORS, DEFAULT_STYLE, headsFor, NOTE_COLORS, reconnected, realigned, recoloured, refilled, refitted, remarked, reoutlined, repapered, reradiused, reshaped, retextSized, rewidened, rewritten, LINE_WIDTHS, MARK_WIDTHS, widthOf } from "../src/engine/style";
 import type { BoardObject } from "../src/engine/types";
 
 describe("style", () => {
@@ -8,12 +8,12 @@ describe("style", () => {
   });
 
   it("has the ten width stops of the spec, the three widths of before among them", () => {
-    expect(WIDTH_STOPS).toEqual([1, 1.5, 2, 3, 4, 6, 8, 12, 16, 24]);
+    expect(LINE_WIDTHS.stops).toEqual([1, 1.5, 2, 3, 4, 6, 8, 12, 16, 24]);
   });
 
   it("takes any width between 0.5 and 50, to a tenth", () => {
-    expect([0.1, 0.5, 2.345, 49.99, 80].map(widthOf)).toEqual([0.5, 0.5, 2.3, 50, 50]);
-    expect([NaN, Infinity].map(widthOf)).toEqual([null, null]);
+    expect([0.1, 0.5, 2.345, 49.99, 80].map((w) => widthOf(w))).toEqual([0.5, 0.5, 2.3, 50, 50]);
+    expect([NaN, Infinity].map((w) => widthOf(w))).toEqual([null, null]);
   });
 
   it("has the six note colours of the spec, yellow first", () => {
@@ -21,7 +21,7 @@ describe("style", () => {
   });
 
   it("starts with black, medium and a yellow note that reads Markdown", () => {
-    expect(DEFAULT_STYLE).toEqual({ textSize: 24, shapeTextSize: 24, connectorTextSize: 16, font: "sans", weight: "regular", letterSpacing: 0, color: "#1e1e1e", width: 3, highlightColor: "#ffeb3b", highlightWidth: 24, noteColor: "#ffec99", noteMarkdown: true, textMarkdown: true, fill: null, gradient: null, outline: "solid", shadow: null, ends: "round", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" });
+    expect(DEFAULT_STYLE).toEqual({ textSize: 24, shapeTextSize: 24, connectorTextSize: 16, font: "sans", weight: "regular", letterSpacing: 0, color: "#1e1e1e", width: 3, highlightColor: "#ffeb3b", highlightWidth: 30, noteColor: "#ffec99", noteMarkdown: true, textMarkdown: true, fill: null, gradient: null, outline: "solid", shadow: null, ends: "round", shapeKind: "rect", connector: { startHead: "none", endHead: "arrow", dash: "solid", route: "straight" }, connectorKind: "arrow" });
   });
 
 });
@@ -78,6 +78,14 @@ describe("realigned (shape-text spec, 'Text alignment')", () => {
   });
 });
 
+describe("the widths of the highlighter (highlighter spec, 'Widths for marks')", () => {
+  it("has the height of a line in each text size among its stops, and that of the usual size first", () => {
+    expect(MARK_WIDTHS.stops).toEqual([16, 20, 24, 30, 45, 60, 80, 120]);
+    for (const size of [16, 24, 36, 64, 96]) expect(MARK_WIDTHS.stops).toContain(size * 1.25);
+    expect(MARK_WIDTHS.usual).toBe(24 * 1.25);
+  });
+});
+
 describe("recoloured and rewidened (drawing-style spec, 'Style applies to the selection')", () => {
   const rect: BoardObject = { id: "r", type: "shape", shape: "rect", x: 0, y: 0, w: 10, h: 10, width: 3, color: "#1e1e1e" };
   const text: BoardObject = { id: "t", type: "text", x: 0, y: 0, text: "API", size: 16, color: "#1e1e1e" };
@@ -109,6 +117,10 @@ describe("recoloured and rewidened (drawing-style spec, 'Style applies to the se
     expect(rewidened(rect, 4.25)).toMatchObject({ width: 4.3 });
     for (const o of [text, note, diagram, image]) expect(rewidened(o, 6)).toBe(o);
     expect(rewidened(rect, NaN)).toBe(rect);
+    // A stroke of the highlighter can be wider than one of the pen (highlighter spec, "Widths for marks").
+    const pen: BoardObject = { id: "p", type: "stroke", points: [0, 0, 9, 0], color: "#1e1e1e", width: 3 };
+    expect([0.1, 120, 300].map((w) => rewidened({ ...pen, highlight: true }, w))).toMatchObject([{ width: 0.5 }, { width: 120 }, { width: 200 }]);
+    expect(rewidened(pen, 120)).toMatchObject({ width: 50 });
   });
 
   it("gives a text any size, in tenths and within the limits", () => {
@@ -186,7 +198,7 @@ describe("connector style (drawing-style spec, 'Connector style')", () => {
     expect(reconnected(arrow, { dash: "solid", endHead: "arrow" })).toBe(arrow);
   });
 
-  it("writes none where a head was, and leaves it out where there was none (ADR-6HRP3AY2)", () => {
+  it("writes none where a head was, and leaves it out where there was none (ADR-6J5CE00R)", () => {
     expect(reconnected(arrow, { endHead: "none" })).toEqual({ ...arrow, endHead: "none" });
     expect(reconnected(arrow, { startHead: "none" })).toBe(arrow);
   });

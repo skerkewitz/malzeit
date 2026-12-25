@@ -77,6 +77,57 @@ test("Sink a display: darker inside along its upper edge only", async ({ board }
   expect(bottom).toBeGreaterThan(plain - 8);
 });
 
+test("A thick outline: the shadow starts at its outer edge, as dark and as wide as at a thin one", async ({ board }) => {
+  const shadow = { x: 0, y: 6, blur: 7, color: "#000000" };
+  await open(board, shape({ shadow }), shape({ id: "o", x: 600, width: 16, shadow }));
+  const down = [2, 8, 14, 20];
+  const [thin, thick] = [await light(board, ...down.map((d): [number, number] => [400, 401 + d])), await light(board, ...down.map((d): [number, number] => [700, 408 + d]))];
+  thin.forEach((v, i) => expect(Math.abs(thick[i] - v)).toBeLessThan(3));
+  expect(thin[0]).toBeLessThan(80);
+});
+
+test("A thick outline around a display: the shadow lies along its inner edge", async ({ board }) => {
+  await open(board, shape({ shadow: "sunken", width: 16 }));
+  const [top, middle, bottom] = await light(board, [400, 309], [400, 350], [400, 389]);
+  expect(top).toBeLessThan(middle - 25);
+  expect(bottom).toBeGreaterThan(middle - 8);
+});
+
+test("no line of the fill shows between a round outline and the shadow inside", { tag: "@regression" }, async ({ board }) => {
+  const dark = { x: 0, y: 0, blur: 0, color: "#000000", inside: true };
+  // The shadow of 40 to every side hides the fill along the edge; the outline is as black.
+  await open(board, ...["ellipse", "cloud"].map((kind, i) => shape({ id: kind, x: 100 + i * 400, w: 300, h: 300, y: 200, shape: kind, color: "#000000", fill: "#ffffff", width: 16, shadow: { ...dark, y: 40 } })));
+  const seen = await light(board, ...[250, 650].flatMap((x) => Array.from({ length: 60 }, (_, i): [number, number] => [x + 30, 200 + i * 0.5])));
+  for (const column of [seen.slice(0, 60), seen.slice(60)]) {
+    const first = column.findIndex((v) => v < 5);
+    expect(Math.max(...column.slice(first))).toBeLessThan(5);
+  }
+});
+
+for (const [name, shadow, dark, plain] of [
+  // The outline ends at 948 and begins again inside at 108.
+  ["A raised panel", "raised", [520, 960], [520, 1200]],
+  ["A sunken panel", "sunken", [520, 118], [520, 520]],
+] as const)
+  test(`${name}: its shadow is clearly seen at 34%, also with a thick outline`, async ({ board }) => {
+    await open(board, shape({ x: 100, y: 100, w: 840, h: 840, width: 16, shadow }));
+    await board.page.mouse.move(0, 0);
+    while ((await board.view()).zoom > 0.34) await board.page.mouse.wheel(0, 100);
+    await expect.poll(async () => { const [a, b] = await light(board, [...dark], [...plain]); return b - a; }).toBeGreaterThan(30);
+  });
+
+test("A see-through outline: it looks as without a shadow, and the shadow lies beside it", async ({ board }) => {
+  const glass = { color: "#1971c280", width: 16 };
+  const shadows = [undefined, "raised", "sunken", { x: 0, y: 6, blur: 3, color: "#000000" }, { x: 0, y: 6, blur: 3, color: "#000000", inside: true }];
+  await open(board, ...shadows.map((shadow, i) => shape({ id: `s${i}`, x: 20 + i * 230, w: 190, ...glass, ...(shadow && { shadow }) })));
+  const across = (i: number, ...rows: number[]) => light(board, ...rows.map((y): [number, number] => [115 + i * 230, y]));
+  const on = [295, 304, 396, 405];
+  const plain = await across(0, ...on);
+  for (let i = 1; i < shadows.length; i++) (await across(i, ...on)).forEach((v, k) => expect(Math.abs(v - plain[k])).toBeLessThanOrEqual(1));
+  const [fill] = await across(0, 310);
+  expect([(await across(1, 412))[0] < 225, (await across(2, 310))[0] < fill - 20, (await across(3, 410))[0] < 60, (await across(4, 310))[0] < 60]).toEqual([true, true, true, true]);
+});
+
 test("A screenshot with a shadow; Not from an image: around its box, and the next shape has none", async ({ board }) => {
   const { x, y, w, h } = (await picture(board, 400, 400)) as unknown as { x: number; y: number; w: number; h: number };
   await pick(board, "Raised shadow");
@@ -101,6 +152,13 @@ test("Custom from Sunken; The settings of a custom shadow: they come with Custom
   await type(board, "Shadow to the right", "-6");
   await pick(board, "Shadow outside");
   expect(await get(board)).toEqual(shape({ shadow: { x: -6, y: 3, blur: 4, color: "#00000033" } }));
+});
+
+test("Custom on a large shape: it starts with the shadow the shape shows", async ({ board }) => {
+  await open(board, shape({ y: 200, w: 400, h: 400, shadow: "raised" }));
+  await click(board, 330, 330);
+  await pick(board, "Custom shadow");
+  expect(await get(board)).toMatchObject({ shadow: { x: 0, y: 18, blur: 21, color: "#00000052" } });
 });
 
 test("A coloured glow: as wide on every side, and its colour keeps the opacity", async ({ board }) => {
@@ -215,6 +273,24 @@ test("Scale a glow: the offset and the blur grow with the shape", async ({ board
   await expect.poll(() => get(board)).toMatchObject({ w: 400, h: 200, shadow: { ...wide, y: 80, blur: 10 } });
 });
 
+test("Scale a raised button: with Alt to 300%, its shadow is that of a raised shape of this size", async ({ board }) => {
+  // The other one has the size and the line that the first will have.
+  await open(board, shape({ x: 100, y: 100, w: 100, shadow: "raised" }), shape({ id: "o", x: 600, y: 100, w: 300, h: 300, width: 6, shadow: "raised" }));
+  await click(board, 150, 150);
+  const { x2, y2 } = (await board.selectionBox())!;
+  await board.page.keyboard.down("Alt");
+  // The handles lie a little outside the shape, so the pointer goes as far as the corner does.
+  await board.drag([[x2, y2], [x2 + 100, y2 + 100], [x2 + 200, y2 + 200]]);
+  await board.page.keyboard.up("Alt");
+  expect(await get(board)).toMatchObject({ shadow: "raised", width: 6 });
+  const { w, h } = (await get(board)) as unknown as { w: number; h: number };
+  expect([w, h]).toEqual([300, 300]);
+  const below = [3, 10, 20, 40, 60];
+  const [scaled, other] = [await light(board, ...below.map((d): [number, number] => [250, 403 + d])), await light(board, ...below.map((d): [number, number] => [750, 403 + d]))];
+  scaled.forEach((v, i) => expect(Math.abs(v - other[i])).toBeLessThan(2));
+  expect(scaled[2]).toBeLessThan(230);
+});
+
 test("Click on the shadow: it selects nothing, and the selection border goes by the shape", async ({ board }) => {
   await open(board, shape({ shadow: wide }));
   await click(board, 400, 425);
@@ -286,36 +362,64 @@ test("Save and open shadows: all kinds come back", async ({ board }) => {
   expect(await board.objects()).toEqual(objects);
 });
 
-test("Shadows in an SVG: it holds the shadow, and looks as the board does", async ({ board }) => {
-  await open(board, shape({ angle: 90, shadow: wide }), shape({ id: "o", x: 600, outline: "none", shadow: "sunken" }));
-  // The first one is turned about (400, 350), and lies from (350, 250) to (450, 450).
-  const places: [number, number][] = [[400, 470], [400, 240], [340, 400], [700, 302], [700, 398], [700, 304]];
-  const seen = await light(board, ...places);
+/** What the export of all as `kind` holds, and how bright it is at places of the board, at two pixels to a unit as the board has here; `left` and `top` are where the picture begins. */
+async function exported(board: Board, kind: "SVG" | "PNG", places: [number, number][], [left, top]: [number, number]): Promise<{ text: string; drawn: number[] }> {
   await board.press("Control+a");
   await board.press("Control+Shift+E");
-  const button = board.page.getByRole("dialog", { name: "Export" }).getByRole("button", { name: "Download SVG" });
+  const button = board.page.getByRole("dialog", { name: "Export" }).getByRole("button", { name: `Download ${kind}` });
   const [file] = await Promise.all([board.page.waitForEvent("download"), button.click()]);
-  const svg = (await readFile((await file.path())!)).toString();
-  const [x, y, , h] = /viewBox="([^"]+)"/.exec(svg)![1].split(" ").map(Number);
-  // 40 down, three times the blur of 5, and the margin of 24.
-  expect(y + h).toBeCloseTo(450 + 40 + 15 + 24, 0);
+  const data = await readFile((await file.path())!);
   const drawn = await board.page.evaluate(
-    async ([text, places]) => {
+    async ([source, places, larger]) => {
       const image = new Image();
-      image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`;
+      image.src = source;
       await image.decode();
       const canvas = document.createElement("canvas");
-      [canvas.width, canvas.height] = [image.width, image.height];
+      [canvas.width, canvas.height] = [image.width * larger, image.height * larger];
       const c = canvas.getContext("2d")!;
       c.fillStyle = "#fff";
       c.fillRect(0, 0, canvas.width, canvas.height);
-      c.drawImage(image, 0, 0);
-      return places.map(([x, y]) => [...c.getImageData(Math.floor(x), Math.floor(y), 1, 1).data.slice(0, 3)].reduce((a, b) => a + b) / 3);
+      c.drawImage(image, 0, 0, canvas.width, canvas.height);
+      return places.map(([x, y]) => [...c.getImageData(Math.floor(x * 2), Math.floor(y * 2), 1, 1).data.slice(0, 3)].reduce((a, b) => a + b) / 3);
     },
-    [svg, places.map(([px, py]) => [px - x, py - y])] as const,
+    [`data:image/${kind === "SVG" ? "svg+xml" : "png"};base64,${data.toString("base64")}`, places.map(([x, y]) => [x - left, y - top]), kind === "SVG" ? 2 : 1] as const,
   );
+  return { text: kind === "SVG" ? data.toString() : "", drawn };
+}
+
+test("Shadows in an SVG: it holds the shadow, and looks as the board does", async ({ board }) => {
+  await open(board, shape({ angle: 90, shadow: wide }), shape({ id: "o", x: 600, outline: "none", shadow: "sunken" }));
+  // The first one is turned about (400, 350), and lies from (350, 250) to (450, 450) without its outline.
+  const places: [number, number][] = [[400, 470], [400, 240], [340, 400], [700, 302], [700, 398], [700, 304]];
+  const seen = await light(board, ...places);
+  // The outline and the blur, which reach further than the shadow lies down, and the margin of 24.
+  const { text, drawn } = await exported(board, "SVG", places, [350 - 1 - 15 - 24, 250 - 1 - 24]);
+  const [x, y, , h] = /viewBox="([^"]+)"/.exec(text)![1].split(" ").map(Number);
+  expect([x, y]).toEqual([310, 225]);
+  // 40 down, three times the blur of 5, half the outline, and the margin of 24.
+  expect(y + h).toBeCloseTo(450 + 1 + 40 + 15 + 24, 0);
   drawn.forEach((v, i) => expect(Math.abs(v - seen[i])).toBeLessThan(6));
   expect(seen[0]).toBeLessThan(20);
+});
+
+test("a PNG and an SVG show the shadows of thick, dashed and see-through outlines as the board does", { tag: "@regression" }, async ({ board }) => {
+  const dark = { x: 0, y: 6, blur: 4, color: "#000000" };
+  const inside = { ...dark, inside: true };
+  const glass = { color: "#1971c280" };
+  const looks = [{ shadow: "sunken" }, { shadow: dark, angle: 90 }, { shadow: dark, outline: "dashed" }, { shadow: inside, outline: "dashed", ...glass }, { shadow: dark, ...glass, shape: "hexagon" }, { shadow: inside, radius: 30 }];
+  const all = looks.map((look, i) => shape({ id: `s${i}`, x: 100 + (i % 3) * 300, y: 150 + Math.floor(i / 3) * 300, w: 160, h: 160, width: 16, ...look }));
+  // One without a shadow at the top left, so that the picture begins at its outline less the margin of 24.
+  await open(board, shape({ id: "first", x: 40, y: 40, w: 20, h: 20 }), ...all);
+  // Lines down and across through all of them, but not on an edge, where two programs draw differently.
+  const places = all.flatMap(({ x, y }): [number, number][] => [-20, -14, -10, -4, 4, 10, 14, 20, 60, 145, 150, 156, 164, 170, 175, 182].flatMap((d): [number, number][] => [[x + 60, y + d], [x + 95, y + d], [x + d, y + 70]]));
+  // Between the pixels of the board the two could not be compared.
+  expect((await board.view()).zoom).toBe(1);
+  const seen = await light(board, ...places);
+  for (const kind of ["SVG", "PNG"] as const) {
+    const { drawn } = await exported(board, kind, places, [15, 15]);
+    drawn.forEach((v, i) => expect(Math.abs(v - seen[i]), `${kind} at ${places[i]}`).toBeLessThan(6));
+    await board.page.keyboard.press("Escape");
+  }
 });
 
 test("A raised shape on the map: nothing black around it", async ({ board }) => {

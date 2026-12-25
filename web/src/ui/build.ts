@@ -19,3 +19,7 @@ export const BUILD: Build = __MALZEIT_BUILD__;
 export function infoUrl(build: Build): string {
   return `/info?${new URLSearchParams({ ...build })}`;
 }
+
+/** The user guide on GitHub Pages, for the newest release (ADR-6J5DG0ZB). Only a click opens it: malzeit asks no other host
+ * for anything by itself. */
+export const GUIDE_URL = "https://skerkewitz.github.io/malzeit/";

@@ -13,7 +13,7 @@ The pictures are screenshots labelled in malzeit. `web/e2e/glossary-pictures.spe
 
 With a shape selected:
 
-![The page with a selected shape. Labels name the main menu, the tool selection lock, the toolbar, the inspector and one of its sections, the quick bar, the selection border, a connect dot, a handle, the bottom bar and the overview map.](pictures/page.png)
+![The page with a selected shape. Labels name the main menu, the tool selection lock, the toolbar, the inspector and one of its sections, the quick bar, the selection border, a connect dot, a handle, the bottom bar, the hierarchy panel's button and the overview map.](pictures/page.png)
 
 While an arrow is drawn, just after a file could not be opened:
 
@@ -35,6 +35,7 @@ While an arrow is drawn, just after a file could not be opened:
 | bottom bar | Zen Mode, zoom, the whole board, the selection and the overview map, undo and redo, grid and snapping, at the bottom left | `BottomBar.svelte`, `ZenButton.svelte` |
 | overview map | The small picture of the whole board at the bottom right, with the view as a rectangle. Not a mind map, and never just "the map" where that could be meant | `OverviewMap.svelte`, `overview.ts` in the engine |
 | search panel | The small panel below the main menu that finds text on the board, opened with Find on the board | `SearchPanel.svelte`, `boardSearch.ts` in the engine |
+| hierarchy panel | The panel with all frames, groups and objects of the board as a tree, front first, opened with the button on the left edge. It is docked at the left or floating. What it shows is the hierarchy. Not the layers, and not a tree diagram | `HierarchyPanel.svelte`, `boardTree.ts` in the engine |
 | hit | A text on the board that has what is searched for. The present hit is the one the search is at, with the stronger line around it | `Hit` in `search.ts` |
 
 More parts of the page:
@@ -44,7 +45,7 @@ More parts of the page:
 | More menu | The menu behind the three dots of the quick bar, with every action on the selection | |
 | popover | A panel beside the selection that stays open, such as Details and Grids. It can be moved and pinned | |
 | pin | Keeps a quick bar or a popover open for its own objects, whatever is selected later | |
-| grip | The dotted area by which a quick bar or a popover is moved. Not a handle, which belongs to an object | |
+| grip | The dotted area by which a quick bar, a popover or the floating hierarchy panel is moved. Not a handle, which belongs to an object | |
 | source editor | The window in which the Mermaid text of a diagram is written | |
 | mind map editor | Editing a mind map's nodes directly on the board. It has no window | |
 | inspector section | A part of the inspector with a heading, such as Fill, Text or Align. Not a group, which is several objects | `inspectorGroups.svelte.ts` holds those for style |
@@ -55,6 +56,7 @@ More parts of the page:
 | opacity | The row below them: how much shows of an object or a group as a whole, in percent. A colour has an opacity of its own, set in its picker | `opacity`, `groupOpacity`, `OpacityControl.svelte` |
 | viewing page | What phones and tablets show: the board, to look at only | |
 | keyboard shortcuts | The dialog with all keys and what they do, which `?` opens. Not the key hints, which are the keys of the present action | `ShortcutsDialog.svelte`, with the table in `keys.ts` of the engine |
+| user guide | The pages on the web that explain how to work with malzeit, opened with User guide in the main menu. "The guide" for short. Not the keyboard shortcuts, nor the help What shapes mean | `guide/` |
 | Zen Mode | Only the board shows, without the controls, and the person who switched it on cannot change it. Not the viewing page, not full screen and not a presentation, which would have slides | `zen` in `App.svelte` |
 
 ## The board
@@ -104,6 +106,7 @@ Close to these:
 |---|---|---|
 | end | Where a connector starts or stops: its start and its end | |
 | head | What is drawn at an end, such as an arrow head or a diamond | `HeadShape` |
+| Swap heads | Gives the start of a connector the head of its end, and the end that of its start. The ends stay where they are | `swapHeads` |
 | route | How it runs: straight, elbow or curve | |
 | control point | A point a straight or curved connector is pulled through | `ViaPoint` |
 | segment | One straight piece of an elbow | `ElbowLeg` |
@@ -156,7 +159,7 @@ jumps the last few pixels to a line or a point. Snapping is over after the relea
 | equal gap | A gap between neighbours in a row or column that is as large as the one beside it. What is moved snaps to it, and a short line with the length shows in each | |
 | rotate | To turn objects about their middle: Rotate right and Rotate left by 90°, the rotate handle by any angle | |
 | step | What one press of an arrow key moves the selection by: 1 unit, with Shift 10. Presses that follow each other are a **run**, which is one change. Also what a key or a turn of the wheel changes a value by in a control: Shift makes every step larger | nudge |
-| stop | One of the ten fixed widths on the track of the width control. Ctrl leaves the stops, for steps of 0.1 | |
+| stop | One of the fixed widths on the track of the width control: ten for lines, and eight others for the highlighter and its strokes. Ctrl leaves the stops, for steps of 0.1 | |
 | place freely | To hold Ctrl (Command on macOS) so that nothing snaps | |
 | convert | To make something else of objects and leave them as they are, as in Convert to Mermaid | |
 

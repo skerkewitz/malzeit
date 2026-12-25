@@ -1,5 +1,5 @@
 // The one set of inline icons, on a 24 x 24 grid and drawn as strokes 2 wide in the current
-// colour (ADR-6HK9Y204: nothing is loaded from outside). Icon.svelte draws them.
+// colour (ADR-6J5CE00M: nothing is loaded from outside). Icon.svelte draws them.
 //
 // The standard icons are copied from Lucide 1.94.0 (lucide.dev; its licence is LICENSE-lucide),
 // each with its Lucide name in a comment. `python3 dev/lucide_icon.py name=lucide-name.svg`
@@ -7,6 +7,8 @@
 // malzeit's own, drawn to match Lucide's: large on the grid, with rounded corners (ADR-6HVT2XQS).
 
 export const ICONS = {
+  image: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM21 15l-3.1-3.1a2 2 0 0 0-2.8 0L6 21",
+  tree: "M4 4h7v5H4zM14 11h6v4h-6zM14 18h6v3h-6zM7 9v11h7M7 13h7",
   select: "M13.97 15.76a3 3 0 0 1 1.8-1.8l5.71-2.08a1 1 0 0 0-.1-1.8l-17-7a1 1 0 0 0-1.3 1.3l7 17a1 1 0 0 0 1.86-.04z", // mouse-pointer-2
   lasso: "M3.704 14.467a10 8 0 1 1 3.115 2.375M7 22a5 5 0 0 1-2-3.994M3 16a2 2 0 1 0 4 0a2 2 0 1 0-4 0", // lasso
   pen: "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z", // pen
@@ -124,6 +126,7 @@ export const ICONS = {
   shortcuts: "M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3", // command
   help: "M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5M12 17h.01", // circle-question-mark
   legend: "M4 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1zM4 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1zM14 4h7M14 9h7M14 15h7M14 20h7", // layout-list
+  guide: "M12 5v16M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z", // book-open
   info: "M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M12 16v-4M12 8h.01", // info
   code: "M16 18l6-6-6-6M8 6l-6 6 6 6", // code
   close: "M18 6 6 18M6 6l12 12", // x

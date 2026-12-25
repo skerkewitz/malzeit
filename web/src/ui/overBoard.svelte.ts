@@ -1,7 +1,7 @@
 // What lies over the board, for what has to keep clear of it (page-layout spec): the bands at the top
 // and bottom, and the quick bars and lines of keys, which a notice and the message about a lost connection
 // give way to, and that message, which a notice gives way to as well, and the overview map and the panel of the search, which all of them
-// keep clear of. App.svelte keeps the top band in step with the toolbar, and says where the map and the panel are.
+// keep clear of, and the docked hierarchy panel, beside which they go. App.svelte keeps the top band in step with the toolbar, and says where the map and the panel are.
 import { SvelteMap } from "svelte/reactivity";
 import { BANDS, type Bands, type Rect } from "./placement";
 
@@ -13,6 +13,9 @@ export const overviewMap: { at: Rect | null } = $state({ at: null });
 
 /** Where the panel of the search is, null while it does not show. */
 export const searchPanel: { at: Rect | null } = $state({ at: null });
+
+/** Where the docked hierarchy panel is, null while it does not show. */
+export const hierarchyPanel: { at: Rect | null } = $state({ at: null });
 
 const taken = new SvelteMap<object, Rect>();
 

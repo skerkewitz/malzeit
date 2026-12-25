@@ -1,8 +1,7 @@
 // How a connector is drawn (connectors spec): its way from start to end (straight, elbow or
 // curve), its heads, its dash, and where it stops at the outline of an object an end sticks to.
 // All of it follows from the connector's ends, bindings, control points, legs and bend, and from
-// its targets' outlines, so every board derives the same (ADR-6HRMMRE9, ADR-6HRP3AY2,
-// ADR-6HRZN130, ADR-6HS6GHSY).
+// its targets' outlines, so every board derives the same (ADR-6HRMMRE9, ADR-6J5CE00R).
 import { boxOf, type Box } from "./box";
 import { runsThrough, wayRound, type ElbowEnd } from "./elbowWay";
 import { ARROW_HEAD_ANGLE, arrowHeadLength } from "./geometry";
@@ -78,7 +77,7 @@ type Size = Pick<Box, "w" | "h">;
 /** The outline of the object each end sticks to, as a closed polygon (flat list), or null, and how
  * wide it is painted along that polygon, 0 when left out. `sizes` are those of the objects' boxes, which ends are
  * bound to; when left out, those of the boxes around the outlines. `open` for a frame, of which only the edge
- * is in the way: a connector comes to it from inside as well as from outside (ADR-6HYDBT6B). */
+ * is in the way: a connector comes to it from inside as well as from outside (ADR-6J5CE16B). */
 export interface Outlines {
   start: number[] | null;
   end: number[] | null;
@@ -240,7 +239,7 @@ function corners(pts: Vec[]): number[] {
   return kept.flatMap((p) => [p.x, p.y]);
 }
 
-/** Where the leg `leg` of `o` lies on its axis (ADR-6HS6GHSY). */
+/** Where the leg `leg` of `o` lies on its axis (ADR-6J5CE00R). */
 function legPlace(o: ConnectorObject, leg: ElbowLeg): number {
   return leg.axis === "x" ? o.x1 + leg.t * (o.x2 - o.x1) + leg.d : o.y1 + leg.t * (o.y2 - o.y1) + leg.d;
 }
@@ -359,7 +358,7 @@ function normal(o: ConnectorObject): Vec {
   return { x: -(o.y2 - o.y1) / length, y: (o.x2 - o.x1) / length };
 }
 
-/** The control points of `o` (ADR-6HRZN130): none on an elbow; on a curve of format 5 without
+/** The control points of `o` (ADR-6J5CE00R): none on an elbow; on a curve of format 5 without
  * `via`, its `bend` as one point in the middle. */
 export function viaOf(o: ConnectorObject): ViaPoint[] {
   const route = routeOf(o);

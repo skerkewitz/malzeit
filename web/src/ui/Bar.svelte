@@ -9,7 +9,7 @@
   // keeps acting on its own objects. Its Details popover opens beside the objects, never over
   // them, and can be moved and pinned too; a pinned popover is QuickBar's.
   import { untrack } from "svelte";
-  import { ARROW_RULE, ARROW_WORDS, hasStyle, isFlowchart, isMindmap, type Area, type ArrangeCommand, type BoardObject, type Engine, type EngineState, notForBoard, type StyleChanges } from "../engine";
+  import { ARROW_RULE, ARROW_WORDS, canSwapHeads, hasStyle, isFlowchart, isMindmap, type Area, type ArrangeCommand, type BoardObject, type Engine, type EngineState, notForBoard, type StyleChanges } from "../engine";
   import { ALIGN_ITEMS, KEEP_FIRST } from "./align";
   import Button from "./Button.svelte";
   import type { Choice } from "./choice";
@@ -23,7 +23,7 @@
   import ScalePopover from "./ScalePopover.svelte";
   import StyleControls from "./StyleControls.svelte";
   import { barStyle } from "./styleChoice";
-  import { bands, overviewMap, searchPanel, takesPlace } from "./overBoard.svelte";
+  import { bands, hierarchyPanel, overviewMap, searchPanel, takesPlace } from "./overBoard.svelte";
   import { coversPage } from "./Popup.svelte";
   import { tooltip } from "./tooltip.svelte";
   import { barPlace, DOTS_GAP, SHAPE_GAP, followDrawn, grab, keepInside, onScreen, popoverPlace, sameRect, type Point, type Rect, type Size } from "./placement";
@@ -120,9 +120,9 @@
   });
   let style = $derived(barStyle(objects));
 
-  /** A pinned bar changes its own objects in place of the selected ones; new objects take over the style
+  /** The bar changes its own objects, a pinned one in place of the selected ones; new objects take over the style
    * from either. */
-  const restyle = (changes: StyleChanges) => (live ? engine.applyStyle(changes) : engine.applyStyle(changes, ids));
+  const restyle = (changes: StyleChanges, of?: string[]) => engine.applyStyle(changes, of ?? ids);
 
   // --- the words for connectors (quick-bar spec, "Connectors in the quick bar") ----------------
 
@@ -189,6 +189,7 @@
         { label: "Edit text at end", icon: "edit", keys: "", group: 1, run: () => engine.writeText(id, "endText") },
       );
     }
+    if (canSwapHeads(objects)) items.push({ label: "Swap heads", icon: "swap", keys: "", group: 1, run: () => engine.swapHeads(ids) });
     if (diagram && isMindmap(diagram.source)) items.push({ label: "Edit mind map", icon: "mermaid", keys: KEYS.edit, group: 1, run: () => onmindmap(diagram.id) });
     if (diagram) items.push({ label: "Edit source", icon: "code", keys: isMindmap(diagram.source) ? "" : KEYS.edit, group: 1, run: () => oneditor(diagram.id) });
     if (diagram && !diagram.error && isFlowchart(diagram.source)) items.push({ label: "Convert to shapes", icon: "shapes", keys: "", group: 1, run: () => onconvert(diagram.id) });
@@ -240,7 +241,7 @@
   let dotted = $derived(live && !locked && objects.length === 1 && (objects[0].type === "shape" || objects[0].type === "note"));
   /** The rotate handle is above the selection too. */
   let handled = $derived(live && info.selection.rotatable);
-  let auto = $derived(box ? barPlace(box, { w: barW, h: barH }, area, bands, handled && dotted ? SHAPE_GAP : dotted || handled ? DOTS_GAP : undefined, overviewMap.at, searchPanel.at) : null);
+  let auto = $derived(box ? barPlace(box, { w: barW, h: barH }, area, bands, handled && dotted ? SHAPE_GAP : dotted || handled ? DOTS_GAP : undefined, overviewMap.at, searchPanel.at, hierarchyPanel.at) : null);
   let bar: Rect | null = $derived.by(() => {
     if (at) return { ...keepInside(at, { w: barW, h: barH }, area), w: barW, h: barH };
     return auto ? { x: auto.x, y: auto.y, w: barW, h: barH } : null;
@@ -267,7 +268,7 @@
     if (!box) return null;
     // Below the objects, or below the bar when that is below them.
     const under = !at && auto?.below ? auto.y + barH : box.y + box.h;
-    return { ...popoverPlace(box, size, area, bands, under, overviewMap.at, searchPanel.at), ...size };
+    return { ...popoverPlace(box, size, area, bands, under, overviewMap.at, searchPanel.at, hierarchyPanel.at), ...size };
   }
 
   // --- the Scale popover ----------------------------------------------------------------------
@@ -342,7 +343,7 @@
     {#if locked}
       <Button class="ui-text-btn" tip={{ label: unlocking, key: KEYS.lock, detail: "Locked objects cannot be changed" }} icon="unlock" iconSize={14} text={unlocking} onclick={arrange("unlock")} />
     {:else}
-      <StyleControls choice={style} layout="bar" colorMenu onchange={restyle} onpreview={(changes) => engine.previewStyle(changes, ids)} />
+      <StyleControls choice={style} {ids} layout="bar" colorMenu onchange={restyle} onpreview={(changes, of) => engine.previewStyle(changes, of ?? ids)} />
       {#if style.onlyConnectors}
         <ChoiceMenu label="Word" tip={{ label: "Word on the line", detail: ARROW_RULE }} items={words} selected={word} onpick={pickWord} triggerClass="ui-text-btn">
           {#snippet trigger()}Word<Icon name="chevronDown" size={10} />{/snippet}

@@ -1,4 +1,4 @@
-// A Mermaid flowchart as shapes, connectors and frames (flowchart-conversion spec, ADR-6HYGENM0):
+// A Mermaid flowchart as shapes, connectors and frames (flowchart-conversion spec, ADR-6J5CE1SY):
 // what the boxes, arrows and texts are comes from Mermaid's parser, where they are from its drawing.
 // The source is untrusted text: labels stay text, and every colour passes `colorIn`.
 import { pointInLoop, type Box } from "./box";

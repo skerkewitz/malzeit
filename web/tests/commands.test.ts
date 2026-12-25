@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyOp, Board, type Op } from "../src/engine/board";
-import { add, label, remove, replaceAll, restyle, styleAfter, styledKind, type StyledKind, type StyleChanges } from "../src/engine/commands";
+import { add, canSwapHeads, label, remove, replaceAll, restyle, styleAfter, styledKind, swapHeads, type StyledKind, type StyleChanges } from "../src/engine/commands";
 import { TEXT_SIZES } from "../src/engine/shapes";
 import { COLORS, DEFAULT_STYLE, NOTE_COLORS } from "../src/engine/style";
 import type { BoardObject } from "../src/engine/types";
@@ -24,6 +24,33 @@ describe("label", () => {
 
   it("gives nothing for the text that is there", () => {
     expect(label([{ ...segment("a", 0, 0, 100, 0), text: "no" } as BoardObject], new Set(["a"]), "no")).toBeNull();
+  });
+});
+
+describe("swapHeads", () => {
+  const arrow = (id: string, more: object = {}): BoardObject => ({ ...segment(id, 0, 0, 100, 0), endHead: "arrow", ...more }) as BoardObject;
+
+  it("swaps the heads of each connector and leaves the rest of it as it is", () => {
+    const rest = { dash: "dashed", route: "curve", via: [{ t: 0.5, dx: 0, dy: 20 }], start: { id: "d", fx: 0.5, fy: 0.5, exact: true }, text: "a", startText: "b", endText: "c", textAt: 0.3, ends: "flat" };
+    const objects = [arrow("a", rest), arrow("b", { startHead: "diamond", endHead: "circle" }), box("d", 0, 0)];
+    const op = swapHeads(objects, new Set(["a", "b", "d"]));
+    expect(op).toMatchObject({ kind: "update", items: [{ after: { id: "a" } }, { after: { id: "b" } }] });
+    const out = after(objects, op);
+    expect(out[0]).toEqual({ ...objects[0], startHead: "arrow", endHead: "none" });
+    expect(out[1]).toEqual({ ...objects[1], startHead: "circle", endHead: "diamond" });
+  });
+
+  it("leaves locked connectors and those with two equal heads as they are", () => {
+    const objects = [arrow("a", { locked: true }), segment("b", 0, 0, 9, 9), arrow("c", { startHead: "arrow" })];
+    expect(swapHeads(objects, new Set(["a", "b", "c"]))).toBeNull();
+  });
+
+  it("is offered for connectors alone, when one of them has two different heads", () => {
+    const line = segment("l", 0, 0, 9, 9);
+    expect(canSwapHeads([line, arrow("a")])).toBe(true);
+    expect(canSwapHeads([line, arrow("a", { startHead: "arrow" })])).toBe(false);
+    expect(canSwapHeads([arrow("a"), box("d", 0, 0)])).toBe(false);
+    expect(canSwapHeads([])).toBe(false);
   });
 });
 
@@ -81,7 +108,11 @@ describe("styleAfter", () => {
       expect(next({ color: RED, width: 16 }, type)).toEqual({ ...DEFAULT_STYLE, color: RED, width: 16 });
       expect(next({ color: RED, width: 16 }, type, "highlight")).toEqual({ ...DEFAULT_STYLE, ...mark, color: RED, width: 16 });
     }
+    // Each within its own limits.
+    expect(next({ width: 120 }, "stroke", "highlight")).toMatchObject({ highlightWidth: 120, width: 50 });
     expect(styledKind({ id: "s", type: "stroke", points: [0, 0], color: RED, width: 3 })).toBe("stroke");
+    // Each within its own limits.
+    expect(next({ width: 120 }, "stroke", "highlight")).toMatchObject({ highlightWidth: 120, width: 50 });
     expect(styledKind({ id: "s", type: "stroke", points: [0, 0], color: RED, width: 3, highlight: true })).toBe("highlight");
   });
 

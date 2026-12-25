@@ -111,7 +111,7 @@ test("a width typed after a drag of the track is taken, also the one from before
   expect((await get(board, first)).width).toBe(3);
 });
 
-test("a width typed in the quick bar is taken when its control closes, by a press on the board or by Escape", { tag: "@regression" }, async ({ board, page }) => {
+test("a width typed in the quick bar is taken when its control closes by a press on the board", { tag: "@regression" }, async ({ board, page }) => {
   const [first, second] = await rectangles(board);
   const popup = page.getByRole("dialog", { name: "Line width" });
   const type = async (value: string) => {
@@ -123,10 +123,6 @@ test("a width typed in the quick bar is taken when its control closes, by a pres
   await expect(popup).toHaveCount(0);
   expect((await get(board, first)).width).toBe(12);
   expect((await get(board, second)).width).toBe(3);
-  await type("7");
-  await page.keyboard.press("Escape");
-  await expect(popup).toHaveCount(0);
-  expect((await get(board, second)).width).toBe(7);
   expect(await board.selection()).toEqual([second]);
 });
 
@@ -231,6 +227,43 @@ test("Escape drops the other numbers too", { tag: "@regression" }, async ({ boar
   }
   expect((await get(board, frame)).grids![0]).toMatchObject({ count: 12, opacity: 0.1 });
   expect(await board.selection()).toEqual([frame]);
+});
+
+test("a number typed over a selected one replaces it, also when the change before shows only then", { tag: "@regression" }, async ({ board, page }) => {
+  const frame = await frameWithColumns(board);
+  const count = number(board.inspector(), "Count");
+  // Columns become rows, 8 instead of 12, and the count is selected before the page has drawn that.
+  const before = await board.inspector().evaluate((inspector) => {
+    const kind = inspector.querySelector<HTMLSelectElement>('select[aria-label="Kind"]')!;
+    const field = [...inspector.querySelectorAll("label")].find((l) => l.textContent === "Count")!.control as HTMLInputElement;
+    kind.value = "rows";
+    kind.dispatchEvent(new Event("change", { bubbles: true }));
+    field.focus();
+    field.select();
+    return field.value;
+  });
+  expect(before).toBe("12");
+  await expect(count).toHaveValue("8");
+  await page.keyboard.type("3");
+  await expect(count).toHaveValue("3");
+  await page.keyboard.press("Enter");
+  expect((await get(board, frame)).grids![0]).toMatchObject({ kind: "rows", count: 3 });
+});
+
+test("what is no number goes from a field without a value of its own", { tag: "@regression" }, async ({ board, page }) => {
+  await rectangles(board);
+  await board.widthField().fill("12");
+  await page.keyboard.press("Enter");
+  await board.press("Control+a");
+  const width = board.widthField();
+  await expect(width).toHaveValue("");
+  await width.focus();
+  await page.keyboard.type("-");
+  // The browser gives such a field an empty value, and only says that it cannot read what is there.
+  const unread = () => width.evaluate((field: HTMLInputElement) => field.validity.badInput);
+  expect(await unread()).toBe(true);
+  await page.keyboard.press("Enter");
+  expect(await unread()).toBe(false);
 });
 
 test("Larger steps in a field: Shift with an arrow key goes ten steps, each a change, within the limits", async ({ board, page }) => {

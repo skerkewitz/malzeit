@@ -14,11 +14,12 @@ import { checkedGrids, type LayoutGrid } from "./layoutGrid";
 import { Groups } from "./groups";
 import { MAX_FRAME_NAME } from "./objects/frame";
 import { withConnectorText } from "./connectorText";
+import { headsOf } from "./connectorPath";
 import { keptOnOutline } from "./connectors";
 import { LINE_ENDS, showsEnds, withEnds } from "./lineEnds";
 import { isLetterSpacing, isTextFont, isTextWeight } from "./palette";
 import { canLackOutline, grown, isShapeEntry, OUTLINE_STYLES, pickedTextSize } from "./shapes";
-import { newFormIn, realigned, reconnected, recoloured, reended, refilled, refitted, refonted, rekept, remarked, reoutlined, repapered, reradiused, reshaped, respaced, retextSized, retextWidened, reweighted, rewidened, rewrapped, rewritten, smoothed, widthOf, type ConnectorStyle, type RadiusChange, type Style } from "./style";
+import { newFormIn, realigned, reconnected, recoloured, reended, refilled, refitted, refonted, rekept, remarked, reoutlined, repapered, reradiused, reshaped, respaced, retextSized, retextWidened, reweighted, rewidened, rewrapped, rewritten, smoothed, widthOf, isMark, MARK_WIDTHS, type ConnectorStyle, type RadiusChange, type Style } from "./style";
 import { changedShadow, reshadowed, type ShadowChanges } from "./shadow";
 import type { Measure } from "./text";
 import { keptInPlace } from "./transform";
@@ -80,9 +81,14 @@ export interface StyleChanges {
 /** What gives the objects `ids` of `objects` the style of `changes`, also for showing a style before it is one. */
 export function restyling(objects: readonly BoardObject[], ids: ReadonlySet<string>, changes: StyleChanges, measure: Measure): (o: BoardObject) => BoardObject {
   const { opacity } = changes;
-  if (opacity === undefined) return (o) => restyledInPlace(o, changes, measure);
+  const styled = (o: BoardObject) => {
+    const after = restyledInPlace(o, changes, measure);
+    // A shape that grows stays as tall as its text needs, also in another kind or size.
+    return after.type === "shape" && after !== o ? grown(after, measure) : after;
+  };
+  if (opacity === undefined) return styled;
   const fade = refaded(objects, ids, opacity);
-  return (o) => fade(restyledInPlace(o, changes, measure));
+  return (o) => fade(styled(o));
 }
 
 /** `o` after `changes`, without an opacity, which goes by the group. */
@@ -127,7 +133,7 @@ function restyledInPlace(o: BoardObject, changes: StyleChanges, measure: Measure
 /** What a style is picked for: a type of object, or a stroke of the highlighter, which has a colour and a width of its
  * own (highlighter spec, "Its own colour and width"). */
 export type StyledKind = BoardObject["type"] | "highlight";
-export const styledKind = (o: BoardObject): StyledKind => (o.type === "stroke" && o.highlight ? "highlight" : o.type);
+export const styledKind = (o: BoardObject): StyledKind => (isMark(o) ? "highlight" : o.type);
 /** What takes the colour and width of lines besides the highlighter. */
 const LINED: readonly StyledKind[] = ["stroke", "connector", "shape", "text"];
 
@@ -142,15 +148,15 @@ export function styleAfter(style: Style, changes: StyleChanges, of: ReadonlySet<
   const { width, fill, gradient, outline, shadow, ends, shapeKind, connector, textSize, font, weight, letterSpacing, markdown } = changes;
   const next: Style = { ...style };
   const color = colorIn(changes.color);
-  const wide = width === undefined ? null : widthOf(width);
+  const wide = (most?: number) => (width === undefined ? null : widthOf(width, most));
   const marks = of.has("highlight");
   if (marks) {
     next.highlightColor = color ?? style.highlightColor;
-    next.highlightWidth = wide ?? style.highlightWidth;
+    next.highlightWidth = wide(MARK_WIDTHS.most) ?? style.highlightWidth;
   }
   if (!marks || LINED.some((kind) => of.has(kind))) {
     next.color = color ?? style.color;
-    next.width = wide ?? style.width;
+    next.width = wide() ?? style.width;
   }
   next.noteColor = colorIn(changes.noteColor) ?? style.noteColor;
   next.fill = fill === null ? null : (colorIn(fill) ?? style.fill);
@@ -198,12 +204,7 @@ function updated(objects: readonly BoardObject[], ids: ReadonlySet<string>, chan
 /** Gives the objects `ids` the style of `changes` (drawing-style spec, "Style applies to the
  * selection"). */
 export function restyle(objects: readonly BoardObject[], ids: ReadonlySet<string>, changes: StyleChanges, measure: Measure): Op | null {
-  const styled = restyling(objects, ids, changes, measure);
-  const op = updated(objects, ids, (before) => {
-    const after = styled(before);
-    // A shape that grows stays as tall as its text needs, also in another kind or size.
-    return after.type === "shape" && after !== before ? grown(after, measure) : after;
-  });
+  const op = updated(objects, ids, restyling(objects, ids, changes, measure));
   return op?.kind === "update" && changes.smooth !== undefined ? { ...op, items: withEndsKept(objects, op.items, measure) } : op;
 }
 
@@ -233,6 +234,17 @@ export function regrow(objects: readonly BoardObject[], ids: ReadonlySet<string>
  * "Words for a new arrow"). */
 export function label(objects: readonly BoardObject[], ids: ReadonlySet<string>, text: string): Op | null {
   return updated(objects, ids, (o) => (o.type === "connector" ? withConnectorText(o, "text", text) : o));
+}
+
+/** Whether `objects` are only connectors, and one of them has two different heads: when Swap heads is offered. */
+export function canSwapHeads(objects: readonly BoardObject[]): boolean {
+  return objects.every((o) => o.type === "connector") && objects.some((o) => headsOf(o).start !== headsOf(o).end);
+}
+
+/** Gives the start of each of the connectors `ids` the head of its end, and the end that of its start
+ * (drawing-style spec, "Swap heads"). */
+export function swapHeads(objects: readonly BoardObject[], ids: ReadonlySet<string>): Op | null {
+  return updated(objects, ids, (o) => (o.type === "connector" ? reconnected(o, { startHead: headsOf(o).end, endHead: headsOf(o).start }) : o));
 }
 
 /** Takes the objects `ids` off the board, frames with everything in them that is not locked. */

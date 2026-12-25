@@ -1,0 +1,5 @@
+/* The pictures are cut out of a white page, so their edge needs a line. */
+.vp-doc img {
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+}

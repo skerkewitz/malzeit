@@ -88,6 +88,8 @@ export interface Layers {
   shown(o: BoardObject): BoardObject;
   /** The objects of the board as the page shows them now, with what is being dragged, also by the others. */
   current(): BoardObject[];
+  /** The same without the look `showAs` gives them. */
+  beneath(): BoardObject[];
   setOthers(others: Other[]): void;
   /** See Engine.receiveTrails. */
   receiveTrails(id: string, pieces: unknown): void;
@@ -127,6 +129,13 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
   let zoomRests: ReturnType<typeof setTimeout> | undefined;
 
   const shownNow = (o: BoardObject): BoardObject => (shownAs?.ids.has(o.id) ? shownAs.look(o) : o);
+
+  /** The same for drawing. A connector that sticks to something is a copy meanwhile: how it is drawn is kept with the
+   * object, and the board's own keeps its place. */
+  function asPreviewed(o: BoardObject): BoardObject {
+    const now = shownNow(o);
+    return shownAs && now === o && o.type === "connector" && (o.start || o.end) ? { ...o } : now;
+  }
 
   const scene = makeCanvas();
   const live = makeCanvas();
@@ -220,7 +229,7 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
       const hidden = new Set(others.flatMap((other) => other.progress.hidden));
       const fading = context.tool().fading?.();
       // Before the connectors are derived, as an object that looks different is a new one.
-      const look = (list: BoardObject[]) => (shownAs || fading?.size ? list.map((o) => faint(shownNow(o), fading)) : list);
+      const look = (list: BoardObject[]) => (shownAs || fading?.size ? list.map((o) => faint(asPreviewed(o), fading)) : list);
       const all = look(inProgress(replaced));
       const known = new Set(board.objects.map((o) => o.id));
       const begun = look([...replaced.values()].filter((o) => !known.has(o.id)));
@@ -456,6 +465,7 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
     },
     shown: shownNow,
     current: () => inProgress(othersObjects()).map(shownNow),
+    beneath: () => inProgress(othersObjects()),
     setOthers(next) {
       // A pointer that moved redraws only the live layer; the board waits for work in progress.
       if (progressChanged(others, next)) sceneDirty = true;

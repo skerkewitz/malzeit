@@ -88,21 +88,24 @@ describe("parseInline", () => {
     expect(parseInline(text)).toEqual([{ text }]);
   }, 60_000);
 
-  // The square is what the reader has today (issue #455). Four times the length then takes 16 times as
-  // long; by the cube it would be 64 times. Both lengths are measured right after each other and the best
-  // of several runs counts, so a busy machine does not matter. The shorter pair comes first: without
-  // `found` in markdown.ts it fails there, where the longer one would not come to an end.
-  it.each([5, 10])("reads unclosed marks in a time that grows no faster than the square, from %i to four times as many", (n) => {
+  it("reads a link inside brackets that are no link themselves", () => {
+    expect(parseInline("[a [b](http://x.y) c](d)")).toEqual([{ text: "[a " }, { text: "b", link: "http://x.y/" }, { text: " c](d)" }]);
+  });
+
+  // Eight times the length takes about 8 times as long; by the square it would be 64 times (issue #464).
+  // The best of many short runs counts, each of both lengths right after each other: a few of them get
+  // through without a pause also on a slow or busy machine.
+  it.each(["*a ", "_a ", "~~a ", "***a ", "*a _b ~~c ", "``x *a ", "[a ", "[a](", "[a `` ", "*a _b ~~c [d ", ["**", "a "]])("reads %j over and over in a time that grows as the line does", (marks) => {
     const best = [Infinity, Infinity];
-    for (let run = 0; run < 10; run++) {
-      for (const [i, times] of [n, 4 * n].entries()) {
-        const text = "*a _b ~~c ".repeat(times) + "`d";
+    for (let run = 0; run < 40; run++) {
+      for (const [i, times] of [25, 200].entries()) {
+        const text = [marks].flat().map((m) => m.repeat(times)).join("") + "`d";
         const started = performance.now();
         parseInline(text);
         best[i] = Math.min(best[i], performance.now() - started);
       }
     }
-    expect(best[1] / best[0]).toBeLessThan(32);
+    expect(best[1] / best[0]).toBeLessThan(24);
   }, 60_000);
 });
 

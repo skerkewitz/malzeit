@@ -124,6 +124,28 @@ test("Drag the left side; Take the width away at a side: the right side stays, a
   expect(await widthOf(board)).toBeCloseTo(340, 0);
 });
 
+test("The text width follows a dragged side: and the size a dragged corner, before the release", async ({ board, page }) => {
+  await write(board, 200, 200, LONG);
+  await board.click(250, 215);
+  await setWidth(board, 300);
+  const { right, box } = await sides(board);
+  await page.mouse.move(...right);
+  await page.mouse.down();
+  await page.mouse.move(right[0] + 60, right[1], { steps: 4 });
+  await expect(field(board)).toHaveValue("360");
+  await page.mouse.up();
+
+  const size = board.inspector().getByRole("spinbutton", { name: "Exact text size" });
+  await expect(size).toHaveValue("24");
+  const [x, y] = [box.x + 360 + 4, box.y + (await frameBox(board)).h + 4];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 180, y + 60, { steps: 4 });
+  await expect.poll(async () => Number(await size.inputValue())).toBeGreaterThan(30);
+  expect(Number(await field(board).inputValue())).toBeGreaterThan(450);
+  await page.mouse.up();
+});
+
 test("A side snaps: the right side of a text lines up with the edge of a rectangle", async ({ board }) => {
   await board.press("r");
   await board.drag([[100, 400], [400, 500]]);

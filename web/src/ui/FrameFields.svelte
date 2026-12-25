@@ -15,7 +15,7 @@
 
 <div class="ui-row">
   <label class="ui-key" for="frame-name">Name</label>
-  <input id="frame-name" class="ui-field" maxlength={MAX_FRAME_NAME} value={frame.name} {@attach textField({ shown: () => frame?.name ?? "", take: (name) => engine.setFrame([id], { name }) })} />
+  <input id="frame-name" class="ui-field" maxlength={MAX_FRAME_NAME} {@attach textField({ shown: () => frame?.name ?? "", take: (name) => engine.setFrame([id], { name }) })} />
 </div>
 <h4 class="ui-key grids">Grids</h4>
 <FrameGrids {engine} {frame} />

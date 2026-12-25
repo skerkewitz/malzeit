@@ -1,7 +1,7 @@
 [
   {
     "name": "The last control points of a connector win, and a move of its ends keeps them",
-    "note": "The control points are one property, set whole (ADR-6HRZN130); they are kept relative to the ends, so a move changes only the ends.",
+    "note": "The control points are one property, set whole (ADR-6J5CE00R); they are kept relative to the ends, so a move changes only the ends.",
     "board": [
       {"id": "k", "type": "connector", "x1": 0, "y1": 0, "x2": 200, "y2": 0, "color": "#1e1e1e", "width": 3, "via": [{"t": 0.5, "dx": 0, "dy": 40}]}
     ],
@@ -16,7 +16,7 @@
   },
   {
     "name": "Control points edited on a curve an older malzeit bent drop its bend",
-    "note": "A curve of format 5 holds its bend; a browser reads it as one control point, and its first edit of the points writes them and removes the bend (ADR-6HRZN130).",
+    "note": "A curve of format 5 holds its bend; a browser reads it as one control point, and its first edit of the points writes them and removes the bend (ADR-6J5CE00R).",
     "board": [
       {"id": "k", "type": "connector", "x1": 0, "y1": 0, "x2": 200, "y2": 0, "color": "#1e1e1e", "width": 3, "route": "curve", "bend": 40}
     ],
@@ -44,7 +44,7 @@
   },
   {
     "name": "Two people change one connector's end head and route at once, and both changes stay",
-    "note": "A connector's look is one property each (ADR-6HRP3AY2), so changes of different properties never undo each other.",
+    "note": "A connector's look is one property each (ADR-6J5CE00R), so changes of different properties never undo each other.",
     "board": [
       {"id": "k", "type": "connector", "x1": 0, "y1": 0, "x2": 200, "y2": 100, "color": "#1e1e1e", "width": 3, "endHead": "arrow"}
     ],
@@ -58,7 +58,7 @@
   },
   {
     "name": "The segments of an elbow are one property, the last of which wins, and take the bend's place",
-    "note": "An elbow's legs are kept relative to its ends (ADR-6HS6GHSY), so a move of an end changes only the end.",
+    "note": "An elbow's legs are kept relative to its ends (ADR-6J5CE00R), so a move of an end changes only the end.",
     "board": [
       {"id": "k", "type": "connector", "x1": 0, "y1": 0, "x2": 200, "y2": 100, "color": "#1e1e1e", "width": 3, "route": "elbow", "bend": 30}
     ],
@@ -86,7 +86,7 @@
   },
   {
     "name": "An arrow an older malzeit left in the room loses its head when its end head is set to none",
-    "note": "The server never changes a type, so the arrow stays an arrow on the server; a browser reads it as a connector, and a missing end head on an arrow would mean an open arrow (ADR-6HRP3AY2). A browser in the room keeps the head as none; one that joins later reads the server's arrow without heads.",
+    "note": "The server never changes a type, so the arrow stays an arrow on the server; a browser reads it as a connector, and a missing end head on an arrow would mean an open arrow (ADR-6J5CE00R). A browser in the room keeps the head as none; one that joins later reads the server's arrow without heads.",
     "board": [
       {"id": "a", "type": "arrow", "x1": 0, "y1": 0, "x2": 100, "y2": 0, "color": "#1e1e1e", "width": 3}
     ],

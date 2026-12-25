@@ -25,7 +25,7 @@ export function isTarget(o: BoardObject): o is Target {
 }
 
 /** Whether (x, y) is inside `o` or within `reach` canvas units of its outline; of a frame only the
- * second, since its inside is for what it holds (ADR-6HYDBT6B). */
+ * second, since its inside is for what it holds (ADR-6J5CE16B). */
 function isOn(o: Target, x: number, y: number, reach: number, measure: Measure): boolean {
   if (hits(o, x, y, reach, measure)) return true;
   if (isFrame(o)) return false;

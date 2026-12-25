@@ -25,7 +25,7 @@ function lengthsTimes(o: BoardObject, by: number): Record<string, unknown> {
   for (const [key, { times, usual }] of Object.entries(definitionOf(o).lengths) as [string, Length<unknown>][]) {
     const value = (o as unknown as Record<string, unknown>)[key] ?? usual?.();
     if (value === undefined) continue;
-    const next = times(value, by);
+    const next = times(value, by, o);
     out[key] = next === usual?.() ? undefined : next;
   }
   return out;

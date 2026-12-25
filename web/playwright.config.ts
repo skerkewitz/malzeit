@@ -29,7 +29,9 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1200, height: 800 }, deviceScaleFactor: 2 } }],
   webServer: {
-    command: `python3 ../server/run.py --host 127.0.0.1 --port ${PORT}`,
+    // A room counts as in use for up to 40 seconds after its test closed the pages, so the tests of rooms
+    // alone can have more than the server's usual 100 in use at a time (issue #481).
+    command: `python3 ../server/run.py --host 127.0.0.1 --port ${PORT} --max-rooms 1000`,
     url: `http://127.0.0.1:${PORT}/`,
     reuseExistingServer: false,
     // The server logs every request; a server that does not start shows as a timeout.

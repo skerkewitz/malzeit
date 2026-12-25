@@ -1,5 +1,5 @@
 // Control points on connectors and the drag that reshapes a stuck connector (connectors,
-// move-and-resize, selection and undo-history specs; ADR-6HRZN130), and an elbow's segments.
+// move-and-resize, selection and undo-history specs; ADR-6J5CE00R), and an elbow's segments.
 import { Board, expect, test, type BoardObject } from "./fixtures";
 
 type Via = { t: number; dx: number; dy: number };
@@ -290,7 +290,7 @@ test("Resize the arrow with another object: selected with a note and resized, it
   expect(resized.end).toBeUndefined();
 });
 
-// --- elbows (move-and-resize spec, "Shape an elbow by its segments"; ADR-6HS6GHSY) --------------
+// --- elbows (move-and-resize spec, "Shape an elbow by its segments"; ADR-6J5CE00R) --------------
 
 /** Draws an elbow and selects it by a click at `on`. */
 async function elbow(board: Board, from: [number, number], to: [number, number], on: [number, number]): Promise<Connector> {

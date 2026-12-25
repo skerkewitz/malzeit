@@ -1,6 +1,6 @@
 // Mermaid diagrams (mermaid-diagrams spec): the bundled Mermaid draws each source to SVG,
 // loaded on first use, with the strictest security setting so that a source from a file or
-// the clipboard cannot reach another host (ADR-6HK9Y204). The drawing is a cache; the source
+// the clipboard cannot reach another host (ADR-6J5CE00M). The drawing is a cache; the source
 // is the object.
 import { FONT_FAMILY } from "./text";
 import type { Box } from "./box";

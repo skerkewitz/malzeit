@@ -146,7 +146,7 @@ function propsFromRoom(props: Record<string, unknown>): Record<string, unknown> 
 
 /**
  * The patches of a change from the room that malzeit can draw: an added object, and an object
- * after a `set`, must pass the file format's check (ADR-6HK9Y5RS). Every browser drops the same
+ * after a `set`, must pass the file format's check (ADR-6J5CE0DS). Every browser drops the same
  * ones, so all boards stay the same.
  */
 export function drawablePatches(objects: readonly BoardEntry[], patches: unknown): Patch[] {

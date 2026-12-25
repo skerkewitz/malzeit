@@ -25,10 +25,10 @@ people open a shared board to look at it, and malzeit only shows it there (ADR-6
   library (ADR-6HK9Y1XX). Python 3.9 is the oldest version it runs on; CI tests the server on
   3.9 and on the newest release.
 - **No online services.** Public whiteboards are not allowed at work for security reasons.
-  malzeit runs on your own machine or on a server at work and contacts nothing outside
-  (ADR-6HK9Y204), unless whoever starts it turns on short links for a demo (ADR-6HTEJJTC).
+  malzeit runs on your own machine or on a server at work and contacts nothing outside,
+  unless whoever starts it turns on short links for a demo (ADR-6J5CE00M).
   Both are supported from the same zip: a laptop for one call, or a server that stays up and
-  that a team shares (ADR-6HPJB6KJ).
+  that a team shares (ADR-6J5CE07S).
 
 ## What it is like
 
@@ -38,11 +38,11 @@ ready when the page opens, lines are smoothed, and there are proper tools for th
 sketches are made of: lines, rectangles, ellipses, arrows and text. Sticky notes and Mermaid
 diagrams (flowcharts, mind maps) are there when you need them. The canvas is plain light grey.
 
-Everything on the board is a vector object, so it stays editable (ADR-6HK9Y5RS). Shape
+Everything on the board is an object that stays editable (ADR-6J5CE0DS). Shape
 recognition can turn rough strokes into clean shapes: live while drawing if you switch it on,
 or afterwards on a selection. Screenshots and other pictures can be pasted or dropped onto the
 board to draw on; they are the one kind of object made of pixels, and each picture is kept
-once however often it appears (ADR-6HNT3ZTP).
+once however often it appears (ADR-6J5CE0H3).
 
 malzeit is for sketches and quick ideas. It is not meant to replace Miro or Figma: designers
 keep their tools, and a large formal meeting is better served by Miro. It should still never
@@ -53,7 +53,7 @@ joins, without an account (ADR-6HK9Y3J5). Everyone in the room draws at the same
 everyone's pointer shows on the others' boards like a laser pointer; anyone can follow another
 person's view (ADR-6HM0645P). The room lives in the server's memory: it ends when the server
 stops, or a day after everyone has left it, and each browser keeps a copy that can be shared
-again as a new room (ADR-6HM066BZ, ADR-6HPJB6KJ).
+again as a new room (ADR-6J5CE07S).
 
 ## How large a board gets
 
@@ -92,8 +92,8 @@ change, in this order, because each builds on the ones before:
 |---|---|
 | Highlighter | Marks text and pictures as ink on paper does, so that dark text stays readable. Built in 0.14.0 (ADR-6J3XA533) |
 | Laser pointer | Circles or underlines something while one explains it, seen by everyone in the room, with a trail that fades by itself and is never on the board. Built in 0.14.0 (ADR-6J41JTXY) |
-| Shapes | More shapes (diamond, cylinder, cloud, rounded box), fill, dashed and dotted outlines, text inside shapes. Built; from 0.10.0 a shape can have a meaning, such as step, decision or system, with a help dialog and a legend for exported pictures, and from 0.11.0 there are eight further flowchart shapes, such as hexagon and parallelogram, and from 0.13.0 polygons with corners of one's own (ADR-6J0Z795P), from 0.14.0 shapes without an outline, arcs, rings and pie pieces (ADR-6J3Y3344), gradients as a fill (ADR-6J4WBMCP), shadows (ADR-6J4ZC45P), polygons whose outline curves through smooth corners (ADR-6J4ZK2WZ), and what is built from several objects can be scaled as one picture (ADR-6J4X1K7F) |
-| Connectors | Line and arrow become one connector: an optional head at either end in eight shapes, solid, dashed or dotted, straight, as an elbow or curved. Built; in 0.3.1 straight and curved connectors run through any number of control points, and dragging a stuck connector reshapes it instead of tearing it off; from 0.3.2 every segment of an elbow can be moved, so that it goes round things; from 0.13.1 an elbow goes round the two objects it connects by itself (ADR-6J2TJB5P); from 0.9.0 a connector carries a text on its line and one at each end, and seven words such as "calls" and "reads" are offered for a new arrow, so that it says what it means (ADR-6HXDHHVG); connect dots around the selected shape or note add the next one with its arrow in one click or drag, and ends snap to the middles of an object's sides (ADR-6HXW913W) and to its centre (ADR-6HY9VH73); from 0.13.0 an end dropped with Ctrl is drawn to its place inside the object, such as a button in a screenshot (ADR-6J0Y2S6V) |
+| Shapes | More shapes (diamond, cylinder, cloud, rounded box), fill, dashed and dotted outlines, text inside shapes. Built; from 0.10.0 a shape can have a meaning, such as step, decision or system, with a help dialog and a legend for exported pictures, and from 0.11.0 there are eight further flowchart shapes, such as hexagon and parallelogram, and from 0.13.0 polygons with corners of one's own (ADR-6J5CE14V), from 0.14.0 shapes without an outline, arcs, rings and pie pieces (ADR-6J3Y3344), gradients as a fill (ADR-6J4WBMCP), shadows (ADR-6J5JK3YK), polygons whose outline curves through smooth corners (ADR-6J4ZK2WZ), and what is built from several objects can be scaled as one picture (ADR-6J4X1K7F) |
+| Connectors | Line and arrow become one connector: an optional head at either end in eight shapes, solid, dashed or dotted, straight, as an elbow or curved. Built; in 0.3.1 straight and curved connectors run through any number of control points, and dragging a stuck connector reshapes it instead of tearing it off; from 0.3.2 every segment of an elbow can be moved, so that it goes round things; from 0.13.1 an elbow goes round the two objects it connects by itself (ADR-6J2TJB5P); from 0.9.0 a connector carries a text on its line and one at each end, and seven words such as "calls" and "reads" are offered for a new arrow, so that it says what it means (ADR-6J5CE17W); connect dots around the selected shape or note add the next one with its arrow in one click or drag, and ends snap to the middles of an object's sides (ADR-6HXW913W) and to its centre (ADR-6HY9VH73); from 0.13.0 an end dropped with Ctrl is drawn to its place inside the object, such as a button in a screenshot (ADR-6J0Y2S6V) |
 | Arranging | Group, lock, bring to front or back. Built |
 | Layout | Align, distribute, snap, grid. Built |
 | Frames | Named areas that hold the objects inside them, other frames as well, each with layout grids of its own: squares, columns and rows. Built |

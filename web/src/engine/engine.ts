@@ -1,10 +1,11 @@
 // The canvas engine: two stacked canvases, the view, the board, the tools and the input.
 // Plain TypeScript; the Svelte UI uses it only through the Engine interface (ADR-6HK9Y68F).
+import { moveInTree, treeOf, type TreeNode, type TreePlace } from "./boardTree";
 import { applyOp, Board, touchedIds, type Change, type Op, type Step } from "./board";
 import { align, alignable, type AlignCommand } from "./align";
 import { arrange, framesLeftOut, type ArrangeCommand } from "./arrange";
 import { createArrivals } from "./arrivals";
-import { add, type FrameChanges, label, reframe, regrow, remove, replaceAll, reframed, restyle, restyling, styleAfter, styledKind, type StyleChanges, type StyledKind } from "./commands";
+import { add, type FrameChanges, label, reframe, regrow, remove, replaceAll, reframed, restyle, restyling, styleAfter, styledKind, swapHeads, type StyleChanges, type StyledKind } from "./commands";
 import { connectorTexts, type ConnectorLabel } from "./connectorText";
 import { createBoardClipboard } from "./boardClipboard";
 import { differences, pasteStyle, styleOf, type CopiedStyle, type StyleAttribute, type StyleDifference } from "./copiedStyle";
@@ -263,8 +264,8 @@ export interface Engine {
    * of `changes` without changing them, as while the width control is dragged or a colour is picked;
    * null ends it. */
   previewStyle(changes: StyleChanges | null, ids?: string[]): void;
-  /** The same for the name and grids of the frames `ids`. */
-  previewFrame(ids: string[], changes: FrameChanges | null): void;
+  /** The same for the name and grids of the frames `ids`; `changes` gets the present grids of each. */
+  previewFrame(ids: string[], changes: ((grids: readonly LayoutGrid[]) => FrameChanges) | null): void;
   undo(): void;
   redo(): void;
   /** Sets the zoom back to 100% around the centre of the window. */
@@ -283,6 +284,8 @@ export interface Engine {
   /** Moves or scales the objects `ids` as a whole, as a drag does, so that `field` of their place becomes
    * `value`, as one change; ends cropping first. */
   setPlace(ids: string[], field: PlaceField, value: number): void;
+  /** Shows that without changing anything; null ends it. */
+  previewPlace(ids: string[], field: PlaceField, value: number | null): void;
   /** The opacity of each group and single object that the objects `ids` are, from 0 to 1; none for frames
    * (object-opacity spec). */
   opacitiesOf(ids: string[]): number[];
@@ -323,6 +326,14 @@ export interface Engine {
   writeText(id: string, place?: TextPlace): void;
   /** Selects the objects `ids` that are on the board, alone, with the Select tool. */
   select(ids: string[]): void;
+  /** The board as a tree, front first (hierarchy spec). */
+  tree(): TreeNode[];
+  /** Moves the nodes `ids` of the tree to `to` as one change and selects them, or with `dry` only looks whether that can be.
+   * Gives the reason why it cannot, or null. */
+  moveInTree(ids: string[], to: TreePlace, dry?: boolean): string | null;
+  /** Brings the objects `ids` into view, `left` screen pixels from the left being covered; leaves the view
+   * alone when they are in it. */
+  reveal(ids: string[], left: number): void;
   /** Whether anything not among the objects `ids` is connected to them, so that selectConnected would
    * add it. Searches again only after a change to the board or for other objects. */
   hasConnected(ids: string[]): boolean;
@@ -331,6 +342,9 @@ export interface Engine {
   selectConnected(ids?: string[]): void;
   /** Puts `text` on the line of the connectors `ids`, as one change. */
   labelConnectors(ids: string[], text: string): void;
+  /** Swaps the start head and the end head of each of the connectors `ids`, as one change. New connectors keep
+   * their style. */
+  swapHeads(ids: string[]): void;
   /** Opens the arrow words are offered for to write one's own; its tool stays active. */
   writeOffered(): void;
   /** Whether a text or note is open for writing. */
@@ -358,6 +372,9 @@ export interface Engine {
   getObjects(): BoardObject[];
   /** A copy of those of the objects `ids` that are on the board, in drawing order. */
   objectsOf(ids: Iterable<string>): BoardObject[];
+  /** The same as they show now, also while somebody else drags them. These are the engine's own objects and no
+   * copies, so that asking after every frame costs little: only to be read. */
+  drawnObjects(ids: Iterable<string>): BoardObject[];
   /** The ids of the objects on the board, in drawing order. */
   getObjectIds(): string[];
   /** A copy of what a file or a new room holds of the board: its objects and its grid. */
@@ -529,6 +546,9 @@ export interface Engine {
   destroy(): void;
 }
 
+/** What the controls take of the board at the top and bottom, in screen pixels, where reveal() shows something. */
+const REVEAL_TOP = 60;
+const REVEAL_BOTTOM = 56;
 /** The space left around the objects by showAll(), and beside them by showSelection(), in screen pixels. */
 export const SHOW_ALL_MARGIN = 40;
 /** The size of the letters in a diagram as Mermaid draws it. */
@@ -1106,7 +1126,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     // Someone locked a part of the selection: the rest stays selected.
     const free = new Groups(board.objects).free(selection);
     if (free.size > 0) for (const id of selection) if (!free.has(id)) selection.delete(id);
-    if (scaling) showScaling();
+    showPreview?.();
     sceneChanged();
     liveChanged();
     emitState();
@@ -1123,6 +1143,41 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     selection.clear();
     for (const id of ids) if (objectById(id)) selection.add(id);
     context.selectionChanged();
+  }
+
+  /** What the hierarchy panel's drop does (hierarchy spec, "Drag to another frame or group"). */
+  function moveNodes(ids: string[], to: TreePlace, dry = false): string | null {
+    if (gesture.kind !== "none") return "";
+    if (!dry) {
+      tool.finish?.();
+      endEdit();
+    }
+    const result = moveInTree(board.objects, ids, to, measure);
+    if (!result) return null;
+    if ("refused" in result) return result.refused;
+    if (dry) return null;
+    if (tool instanceof SelectTool) tool.endNudge();
+    const own = touchedIds(result.op);
+    applyOp(board.objects, result.op);
+    const op = withUpdate(result.op, followUps(board.objects, own, measure));
+    // The tree said the frame and the place of what it moved; the rest follows as after a drag.
+    record(withUpdate(op, joins(board.objects, op, measure).filter(({ before }) => !own.has(before.id))));
+    select(result.moved);
+    return null;
+  }
+
+  /** Moves the view so that `ids` are beside the controls, and zooms out only as far as that takes. */
+  function reveal(ids: string[], left: number): void {
+    const wanted = new Set(ids);
+    const box = boundsOf(board.objects.filter((o) => wanted.has(o.id)), measure);
+    if (!box) return;
+    const [x, y] = [(box.x - view.x) * view.zoom, (box.y - view.y) * view.zoom];
+    const [w, h] = [box.w * view.zoom, box.h * view.zoom];
+    const [top, bottom] = [REVEAL_TOP, REVEAL_BOTTOM];
+    if (x >= left && y >= top && x + w <= size.width && y + h <= size.height - bottom) return;
+    const [roomW, roomH] = [size.width - left, size.height - top - bottom];
+    const zoom = clampZoom(Math.min(view.zoom, (0.9 * roomW) / w * view.zoom, (0.9 * roomH) / h * view.zoom));
+    setView({ x: box.x + box.w / 2 - (left + roomW / 2) / zoom, y: box.y + box.h / 2 - (top + roomH / 2) / zoom, zoom }, true);
   }
 
   function clearSelection(): void {
@@ -1164,7 +1219,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   let copiedStyle: CopiedStyle | null = null;
 
   function applyStyle(changes: StyleChanges, ids?: string[]): void {
-    layers.showAs(null);
+    preview(null);
+    // Somebody else deleted them: what was picked is for nothing, new objects included.
+    if (ids && !ids.some(objectById)) return;
     const wanted = ids ? new Set(ids) : selection;
     const free = new Groups(board.objects).free(wanted);
     const made = MAKES[toolName];
@@ -1242,18 +1299,44 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     run(scale(board.objects, new Set(ids), by, measure));
   }
 
-  /** What previewScale shows. */
-  let scaling: { ids: Set<string>; by: number } | null = null;
+  /** Shows what a control previews. It is asked again after each change of the board and of what the others drag, so that a
+   * preview follows them and brings nothing back that somebody else changed or deleted. Null while there is none. */
+  let showPreview: (() => void) | null = null;
+
+  /** Shows what `show` gives the layers until the next preview; null ends the present one. */
+  function preview(show: (() => void) | null): void {
+    showPreview = show;
+    if (show) show();
+    else layers.showAs(null);
+  }
 
   function previewScale(ids: string[], by: number | null): void {
-    if (by === null && !scaling) return;
-    scaling = by === null ? null : { ids: new Set(ids), by };
-    showScaling();
+    if (by === null && !showPreview) return;
+    const wanted = new Set(ids);
+    preview(by === null ? null : () => showOp((objects) => scale(objects, wanted, by, measure)));
+    // The controls show what the objects are now.
     emitState();
   }
 
-  function showScaling(): void {
-    const op = scaling && scale(board.objects, scaling.ids, scaling.by, measure);
+  function previewPlace(ids: string[], field: PlaceField, value: number | null): void {
+    if (value === null && !showPreview) return;
+    if (value !== null) beforePlace();
+    const wanted = new Set(ids);
+    preview(value === null ? null : () => showOp((objects) => place(objects, wanted, field, value, measure)));
+    emitState();
+  }
+
+  /** Ends what a typed place or size counts from the end of: cropping, and a move with the arrow keys, which can have
+   * brought the objects into another frame. */
+  function beforePlace(): void {
+    endCrop();
+    endNudge();
+  }
+
+  /** Shows the objects as the change that `make` gives for them would make them. */
+  function showOp(make: (objects: readonly BoardObject[]) => Op | null): void {
+    const now = layers.beneath();
+    const op = make(now);
     if (op?.kind !== "update") {
       layers.showAs(null);
       return;
@@ -1261,8 +1344,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     const after = new Map(op.items.map((item) => [item.after.id, item.after] as [string, BoardObject]));
     const sticks = (o: BoardObject) => o.type === "connector" && [o.start, o.end].some((end) => end && after.has(end.id));
     // A connector that sticks to one of them follows. It is a copy, as how a connector is drawn is kept with the object.
-    const shown = board.objects.map((o) => after.get(o.id) ?? (sticks(o) ? { ...o } : o));
-    const other = shown.map((o, i) => o !== board.objects[i]);
+    const shown = now.map((o) => after.get(o.id) ?? (sticks(o) ? { ...o } : o));
+    const other = shown.map((o, i) => o !== now[i]);
     derive(shown);
     const looks = new Map(shown.filter((_, i) => other[i]).map((o) => [o.id, o] as [string, BoardObject]));
     layers.showAs((o) => looks.get(o.id) ?? o, looks.keys());
@@ -2058,13 +2141,19 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       if (copiedStyle) void giveStyle(ids, copiedStyle, only);
     },
     previewStyle(changes, ids) {
-      const wanted = ids ?? (selection.size ? selection : editing);
-      layers.showAs(changes && restyling(board.objects, new Set(wanted), changes, measure), wanted);
+      const wanted = new Set(ids ?? (selection.size ? selection : editing));
+      preview(
+        changes &&
+          (() => {
+            const free = new Groups(board.objects).free(wanted);
+            layers.showAs(restyling(board.objects, free, changes, measure), free);
+          }),
+      );
       // The controls show the style the objects have now.
       emitState();
     },
     previewFrame(ids, changes) {
-      layers.showAs(changes && ((o) => reframed(o, changes)), ids);
+      preview(changes && (() => layers.showAs((o) => (isFrame(o) ? reframed(o, changes(o.grids ?? [])) : o), ids)));
     },
     undo,
     redo,
@@ -2087,6 +2176,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     objectsOf(ids) {
       const wanted = new Set(ids);
       return structuredClone(board.objects.filter((o) => wanted.has(o.id)).map(layers.shown));
+    },
+    drawnObjects(ids) {
+      const wanted = new Set(ids);
+      return layers.current().filter((o) => wanted.has(o.id));
     },
     getObjectIds() {
       return board.objects.map((o) => o.id);
@@ -2119,6 +2212,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     },
     showAll,
     showSelection,
+    tree: () => treeOf(board.objects),
+    moveInTree: moveNodes,
+    reveal,
     search,
     showOverview,
     overviewState: () => overview?.state() ?? null,
@@ -2151,9 +2247,8 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     opacitiesOf: (ids) => opacitiesOf(board.objects, new Set(ids)),
     placeOf: (ids) => placeOf(layers.current(), new Set(ids), measure),
     setPlace(ids, field, value) {
-      endCrop();
-      // What the arrow keys moved can be in another frame by now, which the value counts from.
-      endNudge();
+      preview(null);
+      beforePlace();
       run(place(board.objects, new Set(ids), field, value, measure));
     },
     describe(ids) {
@@ -2186,6 +2281,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     rotate: rotateObjects,
     scale: scaleObjects,
     previewScale,
+    previewPlace,
     duplicate: clipboard.duplicate,
     copyObjects: clipboard.copyObjects,
     writeText(id, place) {
@@ -2197,6 +2293,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     labelConnectors(ids, text) {
       run(label(board.objects, new Set(ids), text));
       if (offeredArrow !== null && ids.includes(offeredArrow)) endOffer();
+    },
+    swapHeads(ids) {
+      run(swapHeads(board.objects, new Set(ids)));
     },
     writeOffered() {
       writeOffered();
@@ -2268,7 +2367,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     setGrid,
     setPalette,
     setFrame(ids, changes) {
-      layers.showAs(null);
+      preview(null);
       run(reframe(board.objects, new Set(ids), changes));
     },
     tidyUp,
@@ -2304,7 +2403,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
         hidden: live.hidden,
       };
     },
-    setOthers: layers.setOthers,
+    setOthers(others) {
+      layers.setOthers(others);
+      showPreview?.();
+    },
     takeTrails: () => trails.take(performance.now()),
     receiveTrails: layers.receiveTrails,
     setLaserColor(color) {
