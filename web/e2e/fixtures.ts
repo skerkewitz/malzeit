@@ -1,6 +1,7 @@
 // The page under test, opened with ?test, and helpers that read the canvas and the board.
 import { expect, test as base, type Locator, type Page } from "@playwright/test";
 import { FORMAT_VERSION } from "../src/engine/format";
+import type { OverviewState } from "../src/engine/overview";
 import { WRITE_DELAY } from "../src/ui/storage";
 import { KEEP_TOOL_KEY } from "../src/ui/switches";
 
@@ -231,6 +232,16 @@ export class Board {
 
   async view(): Promise<{ x: number; y: number; zoom: number }> {
     return this.page.evaluate(() => (window as unknown as { malzeit: { view(): { x: number; y: number; zoom: number } } }).malzeit.view());
+  }
+
+  /** What the overview map shows, or null while there is none (overview-map spec). */
+  async overview(): Promise<OverviewState | null> {
+    return this.page.evaluate(() => (window as unknown as { malzeit: { overview(): OverviewState | null } }).malzeit.overview());
+  }
+
+  /** The panel of the overview map. */
+  overviewMap() {
+    return this.page.getByRole("img", { name: "Overview map" });
   }
 
   /** The name of the tool whose toolbar button looks pressed. */

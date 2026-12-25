@@ -51,9 +51,10 @@ export function drawObject(
   definitionOf(o).draw(new CanvasPainter(ctx, 1 / zoom, look, picture), o, measure, withoutText);
 }
 
-class CanvasPainter implements Painter {
+/** Draws on a canvas; the overview map draws with one of its own that is made from it (overview.ts). */
+export class CanvasPainter implements Painter {
   constructor(
-    private readonly ctx: CanvasRenderingContext2D,
+    protected readonly ctx: CanvasRenderingContext2D,
     readonly pixel: number,
     private readonly look?: DiagramLook,
     private readonly picture?: PictureLook,

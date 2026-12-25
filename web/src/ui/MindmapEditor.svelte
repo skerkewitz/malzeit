@@ -13,7 +13,7 @@
   import { DiagramEdit, enqueue, noRoom, sourceOf } from "./diagramEdit";
   import { drawnNodes } from "./drawnNodes";
   import KeyLine from "./KeyLine.svelte";
-  import { bands, takesPlace } from "./overBoard.svelte";
+  import { bands, overviewMap, takesPlace } from "./overBoard.svelte";
   import { KEYS } from "./keys";
   import { barPlace, followDrawn, onScreen, sameRect, type Point, type Rect, type Size } from "./placement";
 
@@ -334,7 +334,7 @@
   ];
   let barW = $state(0);
   let barH = $state(0);
-  const bar = $derived(shown && onScreen(shown.box, area) ? barPlace(shown.box, { w: barW, h: barH }, area, bands) : null);
+  const bar = $derived(shown && onScreen(shown.box, area) ? barPlace(shown.box, { w: barW, h: barH }, area, bands, undefined, overviewMap.at) : null);
   const barShown = $derived.by(() => bar !== null && !drag?.moved && !panning);
   takesPlace(() => (bar && barShown ? { x: bar.x, y: bar.y, w: barW, h: barH } : null));
 
