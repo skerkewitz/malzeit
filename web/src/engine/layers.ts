@@ -1,7 +1,7 @@
 // What the page shows of the board: two stacked canvases (three while the highlighter draws), drawn when something changed and never
 // on an idle page. The scene has the board's grid, the objects with the others' work in progress and
 // the grids of frames; the live layer has the active tool's preview, the selection and the others'
-// pointers, which change more often than the board does.
+// pointers and everyone's laser trails, which change more often than the board does.
 import type { Board } from "./board";
 import type { Writing } from "./connectorText";
 import { deriveConnectors } from "./connectors";
@@ -11,6 +11,7 @@ import { withContents } from "./frameTree";
 import { inOrder } from "./order";
 import { bands, shown, smallestSquares, type LayoutGrid } from "./layoutGrid";
 import { fixedUnit } from "./align";
+import { drawTrail, Trails, type OwnTrails } from "./laser";
 import type { DiagramLook } from "./painter";
 import { drawPointer, drawWriting, POINTER_GLIDE, progressChanged } from "./presence";
 import { drawObject, type PictureLook } from "./render";
@@ -37,6 +38,9 @@ export interface LayersContext {
   keepFirst(): boolean;
   diagram: DiagramLook;
   picture: PictureLook;
+  /** The user's trails of the laser pointer, and their colour. */
+  readonly trails: OwnTrails;
+  laserColor(): string;
   /** Draws the marks of the search on the live layer (board-search spec). */
   marks(ctx: CanvasRenderingContext2D): void;
 }
@@ -76,6 +80,8 @@ export interface Layers {
   /** The objects of the board as the page shows them now, with what is being dragged, also by the others. */
   current(): BoardObject[];
   setOthers(others: Other[]): void;
+  /** See Engine.receiveTrails. */
+  receiveTrails(id: string, pieces: unknown): void;
   /** Calls `listener` after every frame that drew something. Returns a function to stop. */
   onDrawn(listener: () => void): () => void;
   destroy(): void;
@@ -95,6 +101,10 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
   let others: Other[] = [];
   /** Where each other person's pointer is drawn: it glides towards where it is. */
   const glide = new Map<string, { x: number; y: number }>();
+  /** The others' trails of the laser pointer, by person. */
+  const theirTrails = new Map<string, Trails>();
+  /** Where trails are drawn before they go on the live layer, while there are any. */
+  let trailCtx: CanvasRenderingContext2D | null = null;
   let lastLiveFrame = 0;
   let sceneDirty = true;
   let liveDirty = true;
@@ -227,8 +237,29 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
       previewTool();
       context.marks(liveCtx);
       drawSelection(liveCtx, shownAs ? board.objects.map(shownNow) : board.objects, selection, context.keepFirst() ? fixedUnit(board.objects, selection, selection.first) : null, measure, view.zoom, context.tool().hotHandle?.() ?? null, context.tool().turningFrame?.() ?? null);
+      drawTrails();
       drawPointers();
     }
+  }
+
+  /** Draws everyone's trails of the laser pointer, as wide at every zoom, and asks for another frame while one can
+   * still be seen, since they fade. */
+  function drawTrails(): void {
+    const now = performance.now();
+    const all = [{ trails: context.trails.shown.visible(now), color: context.laserColor() }, ...others.map((o) => ({ trails: theirTrails.get(o.id)?.visible(now) ?? [], color: o.color }))].filter(({ trails }) => trails.length);
+    if (all.length === 0) {
+      trailCtx = null;
+      return;
+    }
+    trailCtx ??= document.createElement("canvas").getContext("2d")!;
+    const { canvas } = trailCtx;
+    // Setting the size also clears it.
+    Object.assign(canvas, { width: live.width, height: live.height });
+    trailCtx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
+    for (const { trails, color } of all) for (const trail of trails) drawTrail(trailCtx, trail, now, context.view(), color);
+    liveCtx.setTransform(1, 0, 0, 1, 0, 0);
+    liveCtx.drawImage(canvas, 0, 0);
+    liveChanged();
   }
 
   /** Draws what the tool is making: on the live layer, or on one that multiplies. */
@@ -357,6 +388,7 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
       squares: squares ? { step: gridStep(squares.step, zoom), x: frame.x, y: frame.y } : null,
       lines: { x: lines("columns"), y: lines("rows") },
       reach: SNAP_REACH / zoom,
+      frame: frame.id,
     };
   }
 
@@ -401,7 +433,13 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
       // A pointer that moved redraws only the live layer; the board waits for work in progress.
       if (progressChanged(others, next)) sceneDirty = true;
       others = next;
-      for (const id of glide.keys()) if (!others.some((o) => o.id === id)) glide.delete(id);
+      for (const byPerson of [glide, theirTrails]) for (const id of byPerson.keys()) if (!others.some((o) => o.id === id)) byPerson.delete(id);
+      liveChanged();
+    },
+    receiveTrails(id, pieces) {
+      let trails = theirTrails.get(id);
+      if (!trails) theirTrails.set(id, (trails = new Trails()));
+      trails.receive(pieces, performance.now());
       liveChanged();
     },
     onDrawn(listener) {

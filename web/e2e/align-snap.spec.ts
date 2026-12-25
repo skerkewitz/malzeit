@@ -339,6 +339,148 @@ test("Hold Ctrl: the rectangle stays 4 pixels off, and no line shows", async ({ 
   expect(await boxOf(board, id)).toEqual([204, 462, 80, 50]);
 });
 
+// --- equal gaps -------------------------------------------------------------------------------
+
+/** Two rectangles 30 apart in a row, at 200 and 330, and one away from them; the third's id. */
+async function rowAndOne(board: Board, w = 90, h = 170): Promise<string> {
+  await rect(board, 200, 200, 300, 260);
+  await rect(board, 330, 200, 430, 260);
+  const id = await rect(board, 700, 480, 700 + w, 480 + h);
+  await board.press("v");
+  return id;
+}
+
+/** Drags the object `id` by its left edge to have its top left corner at (x, y), and does `held` before the release. */
+async function dragTo(board: Board, id: string, x: number, y: number, held?: () => Promise<void>): Promise<void> {
+  const { mouse } = board.page;
+  const [left, top] = await boxOf(board, id);
+  await mouse.move(left, top + 25);
+  await mouse.down();
+  await mouse.move(x + 30, y + 55, { steps: 3 });
+  await mouse.move(x, y + 25, { steps: 3 });
+  await board.frame();
+  await held?.();
+  await mouse.up();
+  await board.frame();
+}
+
+/** Whether the line of a gap crosses x at `y`. */
+const gapAt = async (board: Board, x: number, y: number) => (await guideAt(board, x, y - 1, y + 1)) > 0;
+
+test("After the last in a row: 30 from the last as the others, with a line in both gaps while the button is down", async ({ board }) => {
+  const id = await rowAndOne(board);
+  await dragTo(board, id, 464, 187, async () => {
+    expect((await boxOf(board, id))[0]).toBe(460);
+    expect(await gapAt(board, 315, 230)).toBe(true);
+    expect(await gapAt(board, 445, 230)).toBe(true);
+    // The number is below the line.
+    expect(await guideAt(board, 315, 238, 250)).toBeGreaterThan(20);
+    expect(await guideAt(board, 445, 238, 250)).toBeGreaterThan(20);
+  });
+  expect(await boxOf(board, id)).toEqual([460, 187, 90, 170]);
+  expect(await gapAt(board, 315, 230)).toBe(false);
+});
+
+test("Before the first in a row: 30 before it", async ({ board }) => {
+  const id = await rowAndOne(board);
+  await dragTo(board, id, 83, 187);
+  expect(await boxOf(board, id)).toEqual([80, 187, 90, 170]);
+});
+
+test("In the middle between two: the gaps to both are equal", async ({ board }) => {
+  await rect(board, 200, 200, 300, 260);
+  await rect(board, 501, 200, 601, 260);
+  const id = await rect(board, 700, 480, 790, 650);
+  await board.press("v");
+  await dragTo(board, id, 359, 187);
+  expect(await boxOf(board, id)).toEqual([355.5, 187, 90, 170]);
+});
+
+test("Down a column: 30 below the last, with a line in both gaps", async ({ board }) => {
+  await rect(board, 300, 200, 360, 280);
+  await rect(board, 300, 310, 360, 390);
+  const id = await rect(board, 600, 560, 770, 650);
+  await board.press("v");
+  await dragTo(board, id, 287, 423, async () => {
+    expect(await guideAt(board, 330, 285, 305)).toBeGreaterThan(20);
+    expect(await guideAt(board, 330, 395, 415)).toBeGreaterThan(20);
+  });
+  expect(await boxOf(board, id)).toEqual([287, 420, 170, 90]);
+});
+
+test("An edge as close as an equal gap; An equal gap nearer than an edge: the edge wins only where it is as close", async ({ board }) => {
+  const id = await rowAndOne(board);
+  // Its left edge is 6 before the place of the equal gap.
+  await rect(board, 454, 500, 654, 540);
+  await board.press("v");
+  await dragTo(board, id, 457, 187);
+  expect((await boxOf(board, id))[0]).toBe(454);
+  await rect(board, 453, 580, 660, 620);
+  await board.press("v");
+  await dragTo(board, id, 458, 187);
+  expect((await boxOf(board, id))[0]).toBe(460);
+});
+
+test("Something in the gap: with an ellipse between the two it goes as far as the pointer", async ({ board }) => {
+  const id = await rowAndOne(board);
+  await board.press("r");
+  await freely(board, [[308, 215], [322, 245]]);
+  await board.press("v");
+  await dragTo(board, id, 464, 187);
+  expect((await boxOf(board, id))[0]).toBe(464);
+});
+
+test("A copy continues the row: a duplicate dragged behind the last keeps the gap", async ({ board, page }) => {
+  await rowAndOne(board);
+  await board.click(330, 230);
+  await page.keyboard.press("Control+d");
+  const copy = (await board.ids()).at(-1)!;
+  await dragTo(board, copy, 463, 213);
+  expect(await boxOf(board, copy)).toEqual([460, 213, 100, 60]);
+});
+
+test("Gaps with snapping off: with Ctrl or the switch it goes where the pointer is, without a line", async ({ board, page }) => {
+  const id = await rowAndOne(board);
+  const free = async () => {
+    expect((await boxOf(board, id))[0]).toBe(464);
+    expect(await gapAt(board, 315, 230)).toBe(false);
+  };
+  await page.keyboard.down("Control");
+  await dragTo(board, id, 464, 187, free);
+  await page.keyboard.up("Control");
+  await dragTo(board, id, 700, 480);
+  await button(board, "Snap to objects").click();
+  await dragTo(board, id, 464, 187, free);
+});
+
+test("Several at once into a row: the left one is 30 from the last, and the other keeps its place beside it", async ({ board, page }) => {
+  const id = await rowAndOne(board, 40, 170);
+  const other = await rect(board, 760, 505, 793, 630);
+  await board.press("v");
+  await board.press("Escape");
+  await board.click(700, 520);
+  await page.keyboard.down("Shift");
+  await board.click(760, 530);
+  await page.keyboard.up("Shift");
+  await dragTo(board, id, 464, 187);
+  expect(await boxOf(board, id)).toEqual([460, 187, 40, 170]);
+  expect(await boxOf(board, other)).toEqual([520, 212, 33, 125]);
+});
+
+test("The same frame: a gap in the frame counts for what is in it, and not for what is outside", async ({ board }) => {
+  const id = await rowAndOne(board, 60, 170);
+  await rect(board, 820, 200, 880, 260);
+  await board.press("f");
+  await freely(board, [[150, 150], [600, 440]]);
+  await board.press("Escape");
+  await board.press("v");
+  await dragTo(board, id, 464, 187);
+  expect((await boxOf(board, id))[0]).toBe(460);
+  // Outside, 30 before the first in the frame.
+  await dragTo(board, id, 107, 187);
+  expect((await boxOf(board, id))[0]).toBe(107);
+});
+
 // --- the grid --------------------------------------------------------------------------------
 
 // The tests in this file start on a kept board without a grid; those in "a new board" in a

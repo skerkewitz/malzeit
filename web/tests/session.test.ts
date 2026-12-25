@@ -1,9 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Engine } from "../src/engine";
 import type { Patch } from "../src/engine/patch";
 import type { BoardObject } from "../src/engine/types";
 import type { RoomPictures } from "../src/room/pictures";
-import { DEFAULT_LIMITS, drawablePatches, exceedsLimits, limitsOf, MAX_PROGRESS, RoomSession } from "../src/room/session";
+import { DEFAULT_LIMITS, drawablePatches, exceedsLimits, limitsOf, MAX_PROGRESS, RoomSession, SEND_INTERVAL } from "../src/room/session";
 import { encodePoints } from "../src/engine/strokes";
 import { SendError, type Incoming } from "../src/room/transport";
 import { FakeEngine } from "./fakeEngine";
@@ -29,8 +29,13 @@ beforeEach(() => {
   globalThis.cancelAnimationFrame = () => {};
 });
 
+/** Lets the time between two batches pass, for a session that was made after `stepwise`. */
+const step = () => vi.advanceTimersByTimeAsync(SEND_INTERVAL);
+const stepwise = () => vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+
 const sessions: RoomSession[] = [];
 afterEach(() => {
+  vi.useRealTimers();
   for (const s of sessions.splice(0)) s.stop();
 });
 
@@ -418,6 +423,47 @@ describe("a room session", () => {
     transport.deliver(echo(transport, 0));
     frame();
     expect([...engine.changedBy]).toEqual([]);
+  });
+
+  it("sends a laser trail with the pointer, in one message a step, where a pen stroke takes two", async () => {
+    stepwise();
+    const { engine, transport } = await join();
+    transport.batches.length = 0;
+    const piece = { id: 1, points: [1, 2, 0] };
+    let x = 0;
+    engine.pointerPosition = (() => ({ x: x++, y: 0 })) as never;
+    for (let i = 0; i < 5; i++) {
+      engine.trails = [piece];
+      await step();
+    }
+    expect(transport.batches.map((b) => b.map((m) => m.type))).toEqual(Array(5).fill(["presence"]));
+    expect(transport.batches.flat().every((m) => JSON.stringify(m.laser) === JSON.stringify([piece]))).toBe(true);
+    transport.batches.length = 0;
+    engine.progress = () => ({ objects: [{ ...stroke("mine"), width: ++x } as BoardObject], hidden: [] });
+    await step();
+    expect(transport.batches.map((b) => b.map((m) => m.type))).toEqual([["progress", "presence"]]);
+    expect(transport.batches.flat().some((m) => "laser" in m)).toBe(false);
+  });
+
+  it("sends a trail also while the pointer rests, and nothing once there is none", async () => {
+    stepwise();
+    const { engine, transport } = await join();
+    transport.batches.length = 0;
+    engine.trails = [{ id: 1, points: [], ended: true }];
+    for (let i = 0; i < 3; i++) await step();
+    expect(transport.batches).toHaveLength(1);
+  });
+
+  it("hands the engine the others' trails, and the user's colour while in the room", async () => {
+    const { engine, transport, session } = await join();
+    const laser = [{ id: 1, points: [1, 2, 0] }];
+    transport.deliver({ type: "presence", from: "stefan", pointer: null, view: null, laser });
+    transport.deliver({ type: "presence", from: "stefan", pointer: null, view: null });
+    transport.deliver({ type: "presence", from: "nobody", pointer: null, view: null, laser });
+    expect(engine.theirTrails).toEqual([{ id: "stefan", pieces: laser }]);
+    expect(engine.laserColor).toBe(anna.colour);
+    session.leave();
+    expect(engine.laserColor).toBeNull();
   });
 
   it("follows a person's view, and stops when they leave", async () => {
