@@ -1,7 +1,7 @@
 // A polygon being drawn: its corners, set click by click until one closes it (shape-tools spec, "Draw
 // a polygon"). The shape tool hands it what the pointer and the keys do while the polygon is chosen.
 import { constrainLine } from "../geometry";
-import { encloses, MAX_CORNERS, polygonThrough } from "../polygon";
+import { encloses, MAX_CORNERS, polygonThrough, type Cornered, type CornerPoint } from "../polygon";
 import { drawGuides, guidesOf, SNAP_REACH, snapCorner, type SnapTargets } from "../snap";
 import type { Box } from "../box";
 import type { ShapeObject } from "../types";
@@ -10,7 +10,7 @@ import { snapHints, type KeyHint } from "./keyHints";
 import type { Held, Point, ToolContext } from "./tool";
 
 export class PolygonDraft {
-  private corners: Point[] = [];
+  private corners: CornerPoint[] = [];
   /** Where the pointer is, which keys are held, and what the next corner snaps to. */
   private at: { p: Point; held: Held } | null = null;
   private targets: SnapTargets | null = null;
@@ -20,7 +20,7 @@ export class PolygonDraft {
   constructor(
     private readonly ctx: ToolContext,
     /** The polygon with its corners on `box`, in the style of now. */
-    private readonly made: (box: Box & Pick<ShapeObject, "corners">) => ShapeObject,
+    private readonly made: (box: Box & Cornered) => ShapeObject,
   ) {}
 
   get started(): boolean {
@@ -34,7 +34,7 @@ export class PolygonDraft {
   down(p: Point, held: Held): void {
     const { boxes, grid } = this.ctx.snapTargets(new Set());
     // Its own corners are something to line up with too.
-    this.targets = { boxes: [...boxes, ...this.corners.map((c) => ({ ...c, w: 0, h: 0 }))], grid };
+    this.targets = { boxes: [...boxes, ...this.corners.map(({ x, y }) => ({ x, y, w: 0, h: 0 }))], grid };
     this.at = { p, held };
     const closes = this.closes();
     if (closes) this.press = "close";
@@ -104,7 +104,7 @@ export class PolygonDraft {
     const { zoom } = this.ctx.view();
     const closes = this.closes();
     const next = this.open() ? this.next() : null;
-    if (next && this.targets && !this.at!.held.ctrl && !this.at!.held.shift) drawGuides(c, guidesOf({ ...next, w: 0, h: 0 }, this.targets), zoom);
+    if (next && this.targets && !this.at!.held.ctrl && !this.at!.held.shift) drawGuides(c, guidesOf({ x: next.x, y: next.y, w: 0, h: 0 }, this.targets), zoom);
     c.save();
     c.strokeStyle = SELECTION_COLOR;
     c.lineWidth = 1 / zoom;
@@ -125,6 +125,7 @@ export class PolygonDraft {
     const more = this.corners.length < MAX_CORNERS;
     const hints: KeyHint[] = [];
     if (this.started && more) hints.push({ keys: ["shift"], does: "steps of 45°" });
+    if (this.started && more) hints.push({ keys: ["alt"], does: "smooth corner" });
     // Its own corners are something to snap to as well.
     if (this.started && more) hints.push({ keys: ["ctrl"], does: "snap to nothing" });
     else if (more && this.press && this.targets && this.at) hints.push(...snapHints(this.targets, this.at.p));
@@ -156,9 +157,15 @@ export class PolygonDraft {
     return near(this.at.p, HANDLE_REACH) || near(next, 0.5);
   }
 
+  /** The corner a click would set: a smooth one with Alt. */
+  private next(): CornerPoint | null {
+    const place = this.nextPlace();
+    return place && { x: place.x, y: place.y, ...(this.at?.held.alt && { smooth: true as const }) };
+  }
+
   /** Where a click would set the next corner: snapped, unless Ctrl is held; with Shift in the nearest
    * multiple of 45° from the last one. */
-  private next(): Point | null {
+  private nextPlace(): Point | null {
     if (!this.at) return null;
     const { p, held } = this.at;
     const last = this.corners[this.corners.length - 1];

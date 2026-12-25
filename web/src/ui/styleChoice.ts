@@ -1,6 +1,6 @@
 // Which colours, widths and shape controls the quick bar and the inspector offer, and which of
 // them look selected (drawing-style, sticky-notes, shape-tools, shape-text and quick-bar specs).
-import { canLackOutline, connectorTextSize, cornersOf, endOf, endsOf, isArcLine, showsEnds, startOf, DEFAULT_TEXT_SIZE, definitionOf, entryOf, keepsRatio, meaningOf, outlineOf, wrapsCode, type BoardObject, type DashStyle, type EngineState, type HeadShape, type LineEnds, type OutlineStyle, type Route, type ShapeEntry, type ShapeObject, type TextAlign, type TextFit, type TextWeight } from "../engine";
+import { canLackOutline, connectorTextSize, cornersOf, endOf, endsOf, isArcLine, showsEnds, smoothness, startOf, DEFAULT_TEXT_SIZE, definitionOf, entryOf, keepsRatio, meaningOf, outlineOf, wrapsCode, type BoardObject, type DashStyle, type EngineState, type HeadShape, type LineEnds, type OutlineStyle, type Route, type ShapeEntry, type ShapeObject, type TextAlign, type TextFit, type TextWeight } from "../engine";
 import { SYSTEM_FONT, type FontChoice } from "./styleLists";
 
 /** What the connector controls show; null for a value the connectors do not share. */
@@ -58,6 +58,8 @@ export interface ShapeChoice {
   /** The angles of the arcs and, while one is filled, the hole in those that are, each null where they differ; for
    * arcs on the board only. */
   arc: { start: number | null; end: number | null; hole: { share: number | null } | null } | null;
+  /** Whether the corners of the polygons are sharp or smooth, null when they differ; for polygons on the board only. */
+  bends: { value: "sharp" | "smooth" | null } | null;
   /** The rectangles' corners, top left first and clockwise, each null where they differ; for
    * rectangles on the board only. */
   corners: (number | null)[] | null;
@@ -120,6 +122,11 @@ function shared<T>(values: T[]): T | null {
 }
 
 
+function bendsOf(polygons: ShapeObject[]): "sharp" | "smooth" | null {
+  const all = shared(polygons.map(smoothness));
+  return all === "all" ? "smooth" : all === "none" ? "sharp" : null;
+}
+
 /** `sizes` are those of the other texts selected, which take a size picked for the shapes too. */
 function shapesChoice(shapes: ShapeObject[], sizes: number[]): ShapeChoice | null {
   if (shapes.length === 0) return null;
@@ -127,6 +134,7 @@ function shapesChoice(shapes: ShapeObject[], sizes: number[]): ShapeChoice | nul
   const rects = shapes.filter((s) => s.shape === "rect");
   const arcs = shapes.filter((s) => s.shape === "arc");
   const holed = arcs.filter((s) => !isArcLine(s));
+  const polygons = shapes.filter((s) => s.shape === "polygon");
   return {
     kind: shared(shapes.map(entryOf)),
     fill: shared(shapes.map((s) => s.fill ?? "none")),
@@ -136,6 +144,7 @@ function shapesChoice(shapes: ShapeObject[], sizes: number[]): ShapeChoice | nul
     text: { fit: shared(shapes.map((s) => s.fit ?? "shrink")), align: shared(shapes.map((s) => s.textAlign ?? "center")) },
     textColor: written.length ? { value: shared(written.map((s) => s.textColor ?? "outline")) } : null,
     arc: arcs.length ? { start: shared(arcs.map(startOf)), end: shared(arcs.map(endOf)), hole: holed.length ? { share: shared(holed.map((s) => s.hole ?? 0)) } : null } : null,
+    bends: polygons.length ? { value: bendsOf(polygons) } : null,
     corners: rects.length ? [0, 1, 2, 3].map((i) => shared(rects.map((r) => cornersOf(r)[i]))) : null,
     cornersMean: rects.some((r) => meaningOf(r) !== null),
     onlyRects: rects.length === shapes.length,
@@ -218,7 +227,7 @@ export function toolStyle(state: Pick<EngineState, "tool" | "font" | "weight" | 
   // Without a fill a new shape has an outline, whatever was picked last (newFormIn).
   const outline = state.outline === "none" && state.fill === null ? "solid" : state.outline;
   const lined = state.tool !== "shape" || outline !== "none";
-  const shape = state.tool === "shape" ? { kind: state.shapeKind, fill: state.fill ?? "none", outline, canLackOutline: state.fill !== null, textSize: state.shapeTextSize, text: null, textColor: null, arc: null, corners: null, cornersMean: false, onlyRects: false } : null;
+  const shape = state.tool === "shape" ? { kind: state.shapeKind, fill: state.fill ?? "none", outline, canLackOutline: state.fill !== null, textSize: state.shapeTextSize, text: null, textColor: null, arc: null, bends: null, corners: null, cornersMean: false, onlyRects: false } : null;
   const connector = state.tool === "line" || state.tool === "arrow" ? { ...state.connector } : null;
   const text = state.tool === "text";
   const ended = connector ? connector.dash !== "dotted" && (connector.startHead === "none" || connector.endHead === "none") : shape?.kind === "arc" && state.fill === null && outline !== "dotted";

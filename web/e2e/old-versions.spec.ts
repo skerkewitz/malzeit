@@ -100,6 +100,10 @@ async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
         if (o.shape === "polygon") {
           const [[fx, fy]] = o.corners as [number, number][];
           expect(await shows(board, await at(n.x + fx * n.w, n.y + fy * n.h), String(o.color)), `${o.shape} ${o.id}`).toBe(true);
+          // From format 20 its last corner can be smooth: the outline there runs outside of where the straight side is.
+          const [lx, ly] = (o.corners as [number, number][]).at(-1)!;
+          const [mx, my] = [n.x + ((fx + lx) / 2) * n.w - 4, n.y + ((fy + ly) / 2) * n.h + 4];
+          expect(await shows(board, await at(mx, my), String(o.color)), `the curve of ${o.id}`).toBe(!!o.smooth);
           break;
         }
         // From format 20 an arc, a line that is open at the bottom of its box.

@@ -126,6 +126,23 @@ export function heldOutside(before: BoardObject, after: BoardObject, moving: Rea
   return next;
 }
 
+/** `line` with its ends that stick to `target`, whose outline changed, at their places on the board, or at the nearest
+ * place on the outline when they would be outside; an end at the centre stays there (move-and-resize spec, "Connectors at
+ * a polygon"). */
+export function keptOnOutline(line: ConnectorObject, target: Target, measure: Measure): ConnectorObject {
+  let next = line;
+  for (const which of ["start", "end"] as const) {
+    const binding = next[which];
+    if (binding?.id !== target.id || (binding.fx === 0.5 && binding.fy === 0.5)) continue;
+    const [x, y] = which === "start" ? [next.x1, next.y1] : [next.x2, next.y2];
+    const loop = outlinePoints(target, measure);
+    const outline = Array.from({ length: loop.length / 2 }, (_, i) => ({ x: loop[2 * i], y: loop[2 * i + 1] }));
+    const place = pointInLoop(x, y, loop) ? { x, y } : nearestOnOutline(outline, { x, y });
+    next = withBinding(which === "start" ? { ...next, x1: place.x, y1: place.y } : { ...next, x2: place.x, y2: place.y }, which, bindTo(target, place.x, place.y, measure, binding.exact));
+  }
+  return next;
+}
+
 const CLOSE = 1e-6;
 
 /**

@@ -246,7 +246,8 @@ shape SHALL NOT hold this as a meaning (see `shape-meanings`), and a legend SHAL
 - **THEN** the tooltip says that it is often a preparation
 
 ### Requirement: Draw a polygon
-With the polygon chosen, each click SHALL set a corner. Straight sides SHALL join the corners in their order. A
+With the polygon chosen, each click SHALL set a corner, a sharp one, or with Alt held a smooth one (see "Smooth and sharp
+corners" in `move-and-resize`). Sides SHALL join the corners in their order, straight ones between two sharp corners. A
 click on the first corner, a double-click or Enter SHALL close the polygon and add it as one shape in the chosen style,
 in the box around its corners.
 
@@ -261,6 +262,10 @@ in the box around its corners.
 #### Scenario: Close with a double-click
 - **WHEN** the user sets two corners and double-clicks at a third place
 - **THEN** a triangle with its third corner there is on the board, and no text is open
+
+#### Scenario: Set a smooth corner
+- **WHEN** the user sets a corner, holds Alt for the click that sets the second, releases it, sets a third and presses Enter
+- **THEN** the outline curves through the second corner, and the side between the other two is straight
 
 ### Requirement: Where the corners of a polygon go
 A corner SHALL snap as the corner of a drawn box does, unless Ctrl is held; with Shift its side SHALL point in the

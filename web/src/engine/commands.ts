@@ -13,13 +13,14 @@ import { checkedGrids, type LayoutGrid } from "./layoutGrid";
 import { Groups } from "./groups";
 import { MAX_FRAME_NAME } from "./objects/frame";
 import { withConnectorText } from "./connectorText";
+import { keptOnOutline } from "./connectors";
 import { LINE_ENDS, showsEnds, withEnds } from "./lineEnds";
 import { isLetterSpacing, isTextFont, isTextWeight } from "./palette";
 import { canLackOutline, grown, isShapeEntry, OUTLINE_STYLES, pickedTextSize } from "./shapes";
-import { realigned, reconnected, recoloured, reended, refilled, refitted, refonted, rekept, remarked, reoutlined, repapered, reradiused, reshaped, respaced, retextSized, retextWidened, reweighted, rewidened, rewrapped, rewritten, widthOf, type ConnectorStyle, type RadiusChange, type Style } from "./style";
+import { realigned, reconnected, recoloured, reended, refilled, refitted, refonted, rekept, remarked, reoutlined, repapered, reradiused, reshaped, respaced, retextSized, retextWidened, reweighted, rewidened, rewrapped, rewritten, smoothed, widthOf, type ConnectorStyle, type RadiusChange, type Style } from "./style";
 import type { Measure } from "./text";
 import { keptInPlace } from "./transform";
-import type { BoardEntry, BoardObject, LineEnds, OutlineStyle, ShapeEntry, TextAlign, TextFit, TextFont, TextWeight } from "./types";
+import type { Binding, BoardEntry, BoardObject, LineEnds, OutlineStyle, ShapeEntry, TextAlign, TextFit, TextFont, TextWeight } from "./types";
 
 /** What a change of style sets; what is left out stays. Values an object cannot take leave it
  * as it is. */
@@ -42,6 +43,8 @@ export interface StyleChanges {
   hole?: number;
   /** The corners of rectangles. */
   radius?: RadiusChange;
+  /** Whether all corners of polygons are smooth, or sharp. */
+  smooth?: boolean;
   connector?: Partial<ConnectorStyle>;
   /** Whether the stuck start, or end, of connectors is drawn at the very place it sticks to. */
   startExact?: boolean;
@@ -78,7 +81,7 @@ export function restyling(objects: readonly BoardObject[], ids: ReadonlySet<stri
 
 /** `o` after `changes`, without an opacity, which goes by the group. */
 export function restyledObject(o: BoardObject, changes: StyleChanges): BoardObject {
-  const { color, noteColor, width, fill, outline, ends, shapeKind, arcStart, arcEnd, hole, radius, connector, startExact, endExact, textColor, textSize, textWidth, font, weight, letterSpacing, textFit, textAlign, markdown, wrapCode, keepRatio } = changes;
+  const { color, noteColor, width, fill, outline, ends, shapeKind, arcStart, arcEnd, hole, radius, smooth, connector, startExact, endExact, textColor, textSize, textWidth, font, weight, letterSpacing, textFit, textAlign, markdown, wrapCode, keepRatio } = changes;
   let out = color === undefined ? o : recoloured(o, color);
   if (noteColor !== undefined) out = repapered(out, noteColor);
   if (width !== undefined) out = rewidened(out, width);
@@ -88,6 +91,7 @@ export function restyledObject(o: BoardObject, changes: StyleChanges): BoardObje
   if (shapeKind !== undefined) out = reshaped(out, shapeKind);
   if (arcStart !== undefined || arcEnd !== undefined || hole !== undefined) out = rearced(out, { ...(arcStart !== undefined && { arcStart }), ...(arcEnd !== undefined && { arcEnd }), ...(hole !== undefined && { hole }) });
   if (radius !== undefined) out = reradiused(out, radius);
+  if (smooth !== undefined) out = smoothed(out, smooth);
   if (connector !== undefined) out = reconnected(out, connector);
   // After what decides whether it has an open end.
   if (ends !== undefined && showsEnds(out)) out = withEnds(out, ends);
@@ -177,12 +181,30 @@ function updated(objects: readonly BoardObject[], ids: ReadonlySet<string>, chan
  * selection"). */
 export function restyle(objects: readonly BoardObject[], ids: ReadonlySet<string>, changes: StyleChanges, measure: Measure): Op | null {
   const styled = restyling(objects, ids, changes, measure);
-  return updated(objects, ids, (before) => {
+  const op = updated(objects, ids, (before) => {
     const after = styled(before);
     // A shape that grows stays as tall as its text needs, also in another kind or size.
     return after.type === "shape" && after !== before ? grown(after, measure) : after;
   });
+  return op?.kind === "update" && changes.smooth !== undefined ? { ...op, items: withEndsKept(objects, op.items, measure) } : op;
 }
+
+/** `items`, which give polygons another outline, with the connectors whose ends would be outside it. */
+function withEndsKept(objects: readonly BoardObject[], items: readonly Change[], measure: Measure): Change[] {
+  const after = new Map(items.map((item) => [item.before.id, item.after] as [string, BoardObject]));
+  for (const { after: polygon } of items) {
+    if (polygon.type !== "shape") continue;
+    for (const o of objects) {
+      const line = after.get(o.id) ?? o;
+      if (line.type !== "connector") continue;
+      const kept = keptOnOutline(line, polygon, measure);
+      if (!sameEnd(line.start, kept.start) || !sameEnd(line.end, kept.end)) after.set(o.id, kept);
+    }
+  }
+  return objects.flatMap((before) => (after.has(before.id) ? [{ before, after: after.get(before.id)! }] : []));
+}
+
+const sameEnd = (a: Binding | undefined, b: Binding | undefined) => a === b || (!!a && !!b && Math.abs(a.fx - b.fx) + Math.abs(a.fy - b.fy) < 1e-9);
 
 /** Lets the shapes `ids` that grow with their text be as tall as it needs. */
 export function regrow(objects: readonly BoardObject[], ids: ReadonlySet<string>, measure: Measure): Op | null {

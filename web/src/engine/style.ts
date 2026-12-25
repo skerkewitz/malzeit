@@ -281,6 +281,8 @@ export function reshaped(object: BoardObject, kind: ShapeEntry): BoardObject {
   }
   if (kind === "polygon") next.corners = cornersFrom(object);
   else delete next.corners;
+  // As its corners, kept only from polygon to polygon.
+  if (kind !== "polygon" || object.shape !== "polygon") delete next.smooth;
   if (kind !== "arc") {
     delete next.arcStart;
     delete next.arcEnd;
@@ -306,6 +308,13 @@ function cornersFrom(o: ShapeObject): PolygonCorner[] {
   const points = outline.flatMap((s) => (s.op === "M" || s.op === "L" ? [{ x: s.p[0], y: s.p[1] }] : []));
   const straight = o.shape !== "polygon" && outline.every((s) => s.op !== "C" && s.op !== "Q");
   return straight && o.w > 0 && o.h > 0 ? polygonThrough(points).corners : [...PENTAGON];
+}
+
+/** A polygon with all its corners `smooth`, or sharp; anything else is left as it is. */
+export function smoothed(object: BoardObject, smooth: boolean): BoardObject {
+  if (object.type !== "shape" || object.shape !== "polygon" || !object.corners) return object;
+  const { smooth: _, ...sharp } = object;
+  return smooth ? { ...sharp, smooth: object.corners.map((_, i) => i) } : sharp;
 }
 
 /** A shape, image or note that keeps its proportions when `on`, without changing its size;
