@@ -51,5 +51,9 @@
   {"name": "The angles of an arc left on another kind", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "arcStart": 10, "arcEnd": 20, "hole": 0.5, "ends": "flat"}},
   {"name": "A line with flat ends", "object": {"id": "o", "type": "connector", "x1": 0, "y1": 0, "x2": 200, "y2": 100, "color": "#1971c2", "width": 3, "ends": "flat"}},
   {"name": "Faded, in two faded groups", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "opacity": 0.5, "groups": ["inner", "outer"], "groupOpacity": {"inner": 0.4, "outer": 0}}},
-  {"name": "A stroke that cannot be seen", "object": {"id": "o", "type": "stroke", "points": "AAoKoK", "color": "#1e1e1e", "width": 3, "opacity": 0}}
+  {"name": "A stroke that cannot be seen", "object": {"id": "o", "type": "stroke", "points": "AAoKoK", "color": "#1e1e1e", "width": 3, "opacity": 0}},
+  {"name": "A linear gradient", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "fill": "#a5d8ff", "gradient": {"kind": "linear", "from": [0.5, 0], "to": [0.5, 1], "stops": [[1, "#1971c2"]]}}},
+  {"name": "A radial gradient with its centre off the middle, on an arc, to a see-through colour", "object": {"id": "o", "type": "shape", "shape": "arc", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "fill": "#a5d8ff", "gradient": {"kind": "radial", "from": [0.35, 0.3], "to": [1.1, 0.6], "stops": [[1, "#1971c280"]]}}},
+  {"name": "A gradient far outside the shape", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "fill": "#a5d8ff", "gradient": {"kind": "linear", "from": [-10, 0], "to": [10, 1], "stops": [[1, "#1971c2"]]}}},
+  {"name": "A gradient left without a fill", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "gradient": {"kind": "linear", "from": [0.5, 0], "to": [0.5, 1], "stops": [[1, "#1971c2"]]}}}
 ]

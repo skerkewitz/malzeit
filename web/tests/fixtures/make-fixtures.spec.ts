@@ -437,6 +437,18 @@ test("make the fixtures of this version", async ({ page }) => {
     await page.keyboard.press("Enter");
     await page.keyboard.press("Escape");
   }
+  // And a rectangle with a linear gradient and an ellipse with a radial one.
+  await page.keyboard.press("r");
+  await page.getByRole("button", { name: "Rectangle", exact: true }).first().click();
+  await press(page, "Light blue");
+  if (await press(page, "Linear fill")) {
+    await drag(page, [[720, 640], [760, 680]]);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("r");
+    await press(page, "Radial fill");
+    await page.getByRole("button", { name: "Ellipse", exact: true }).first().click();
+    await drag(page, [[800, 640], [840, 680]]);
+  }
   await page.keyboard.press("v");
   // From format 20: the image at an angle, and later the polygon and the text that wraps. Only a version that has the
   // field for one of them shows it when that is selected.

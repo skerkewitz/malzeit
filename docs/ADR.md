@@ -146,5 +146,6 @@ checks that the table and the files agree and that every record cited exists.
 | ADR-6J43QH7Q | [The search goes through every text on the board with each letter, without an index](adr/6J43QH7Q-the-search-goes-through-every-text-on-the-board.md) | Accepted | 2026-12-25 |
 | ADR-6J451XDN | [Weights are words, letter spacing is a share of the text size, and joined scripts have none](adr/6J451XDN-weights-are-words-letter-spacing-is-a-share-of-the.md) | Accepted | 2026-12-25 |
 | ADR-6J4VT1RN | [An object's opacity is its own, a group's is carried by every member](adr/6J4VT1RN-an-object-s-opacity-is-its-own-a-group-s-is.md) | Accepted | 2026-12-25 |
+| ADR-6J4WBMCP | [A gradient goes on from a shape's fill, between two places in shares of its box](adr/6J4WBMCP-a-gradient-goes-on-from-a-shape-s-fill-between-two.md) | Accepted | 2026-12-25 |
 | ADR-6J4X1K7F | [Scaling is a resize that also changes every length, and each type of object lists its lengths](adr/6J4X1K7F-scaling-is-a-resize-that-also-changes-every-length.md) | Accepted | 2026-12-25 |
 | ADR-6J4ZK2WZ | [The outline of a polygon curves through the corners marked smooth](adr/6J4ZK2WZ-the-outline-of-a-polygon-curves-through-the.md) | Accepted; amends ADR-6J0Z795P | 2026-12-25 |

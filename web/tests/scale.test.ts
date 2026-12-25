@@ -1,6 +1,7 @@
 // Scaling as a picture (move-and-resize spec, "What scaling changes" and "Limits while scaling"; ADR-6J4X1K7F).
 import { describe, expect, it } from "vitest";
 import { bindTo } from "../src/engine/connectors";
+import { directionOf, fillOf } from "../src/engine/gradient";
 import { scale, scaled, scaledWith, scalesMore } from "../src/engine/scale";
 import { MAX_RADIUS } from "../src/engine/shapes";
 import { selectionFrame } from "../src/engine/tools/handles";
@@ -57,6 +58,14 @@ describe("what scaling changes", () => {
     const same = { ...look, groups: ["g"] };
     expect(one(shape("a", { ...same, text: "Gain" }), 2)).toMatchObject({ ...same, textSize: 48 });
     expect(one(text(same), 2)).toMatchObject({ ...same, size: 48 });
+  });
+
+  it("a gradient is in shares of the box and stays, so it looks the same in the scaled shape", () => {
+    const look = { fill: "#d0ebff", gradient: { kind: "linear", from: [0.2, 0], to: [0.5, 1.5], stops: [[1, "#1971c2"]] } } satisfies Partial<ShapeObject>;
+    const before = shape("a", look);
+    const after = one(before, 2);
+    expect(after).toMatchObject({ w: 200, h: 120, ...look });
+    expect([directionOf(after, after.gradient!), fillOf(after)]).toEqual([directionOf(before, before.gradient!), { ...(fillOf(before) as object), from: { x: 40, y: 0 }, to: { x: 100, y: 180 } }]);
   });
 
   it("a text: its size and its width", () => {

@@ -355,8 +355,8 @@ width, and all of them in words in the heading's tooltip.
 - **THEN** its heading shows red and 6, and its tooltip says red, width 6 and dashed
 
 #### Scenario: A section of one setting
-- **WHEN** the user selects a rectangle
-- **THEN** Fill has no button to collapse it, and its colours stay in sight when the other sections are collapsed
+- **WHEN** the user selects a note
+- **THEN** Fill has no button to collapse it, and its colours stay in sight when Text is collapsed
 
 #### Scenario: Collapse with the keyboard
 - **WHEN** a rectangle is selected, the heading of Outline has the keyboard focus and the user presses Enter
@@ -839,3 +839,31 @@ objects as they are. Neither SHALL be chosen while the corners differ (see "Smoo
 #### Scenario: Make all corners smooth
 - **WHEN** a polygon with one smooth corner is selected, and the user chooses Smooth in the inspector and then presses Ctrl+Z
 - **THEN** neither button is chosen at first, then all corners are smooth and Smooth is chosen, and then only the one is smooth again
+
+
+
+### Requirement: Gradients in the inspector
+While shapes are selected or the shape tool is active, the Fill section SHALL offer Plain, Linear and Radial. While one of the shapes has a
+gradient, it SHALL also show the second colour, chosen as the fill is, and a button that swaps the two colours. What the shapes do not share SHALL show as
+"Mixed" or with nothing selected.
+
+#### Scenario: Settings once there is a gradient
+- **WHEN** a rectangle with a plain fill is selected and the user picks Linear
+- **THEN** the second colour, the swap and the angle appear, which were not there before
+
+#### Scenario: The second colour and its swap
+- **WHEN** the user picks light green as the second colour and then swaps the colours
+- **THEN** the gradient starts light green and ends in the colour it had started with
+
+### Requirement: The place of a gradient in numbers
+For linear gradients of shapes on the board the Fill section SHALL show the direction in degrees from the top, clockwise, and for radial ones the
+centre in percent of the width and the height and the reach in percent, where 50 goes from the middle to the edges. A typed angle SHALL turn the
+gradient about its middle, and it covers as much of the shape as before. For new shapes the numbers SHALL NOT show.
+
+#### Scenario: The centre and the reach
+- **WHEN** a shape with a radial gradient is selected and the user types 25 as the centre's X and 100 as the reach
+- **THEN** the gradient starts a quarter from the left and reaches as far as the shape is wide
+
+#### Scenario: Type the direction
+- **WHEN** a shape with a gradient from top to bottom is selected and the user types 90 as the angle
+- **THEN** the gradient goes from the left edge to the right one

@@ -379,3 +379,12 @@ A PNG and an SVG SHALL show the curved sides of a polygon as the board does, wit
 #### Scenario: A curve in an SVG
 - **WHEN** the user exports a filled polygon whose curves run out of its box as SVG
 - **THEN** the SVG has the curves as curves, and the picture is larger than the box by what is outside
+
+
+
+### Requirement: Gradients in an export
+A PNG and an SVG SHALL show gradients as the board does, with the opacity of their colours.
+
+#### Scenario: Gradients in an SVG
+- **WHEN** the user exports a shape with a gradient to a see-through colour as SVG
+- **THEN** it holds a gradient with both colours, the second with its opacity

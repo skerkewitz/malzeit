@@ -80,6 +80,14 @@ class HelpersTest(unittest.TestCase):
         self.assertEqual(with_colours({"x": 1, "text": "red"}, "shape"), {"x": 1, "text": "red"})
         self.assertEqual(with_colours({"color": "red"}, None), {"color": "red"})
 
+    def test_the_second_colour_of_a_gradient_goes_by_its_name_as_a_fill_does(self):
+        gradient = {"kind": "linear", "from": [0.5, 0], "to": [0.5, 1], "stops": [[1, "blue"]]}
+        named = with_colours({"gradient": gradient}, "shape")["gradient"]
+        self.assertEqual(named, {**gradient, "stops": [[1, COLOURS["note"]["blue"]]]})
+        self.assertEqual(gradient["stops"], [[1, "blue"]])
+        for broken in ("blue", {"stops": 1}, {"stops": ["blue"]}, {"stops": [[1]]}, {"stops": [[1, ["blue"]]]}):
+            self.assertEqual(with_colours({"gradient": broken}, "shape"), {"gradient": broken})
+
     def test_a_highlighter_has_its_own_colours_and_width(self):
         marks = COLOURS["highlight"]
         self.assertEqual(with_colours({"color": "yellow"}, "stroke", True), {"color": marks["yellow"]})

@@ -29,6 +29,7 @@ import { cornerCursor, Cropping, sideCursor, type PictureDrag } from "./crop";
 import { Connecting } from "./connecting";
 import { dotAt, dotSource, drawPlace, drawPoints, endingAt, endingHints, type ConnectChoice, type Ending, type Side, type Source } from "./dots";
 import { ERASER_REACH } from "./eraser";
+import { drawGradientLine, gradientDragged, gradientEndAt, gradientLine, type GradientEnd, type GradientLine } from "./gradientLine";
 import { arcHandles, type ArcEnd, connectorHandles, cornersOf, drawAngle, END_REACH, drawHighlight, drawNewCorner, endHandles, frameCorners, HANDLE_REACH, MIN_SIZE, polygonHandles, ROTATE_REACH, rotateHandle, selectedObjects, selectionBox, selectionFrame, singleArc, singleLine, singlePolygon, textSides, type Frame, type TextSide } from "./handles";
 import { snapHints, type KeyHint } from "./keyHints";
 import { LOCKED, NEW_CORNER, ROTATE, SELECT_LESS, SELECT_MORE, SLIDE_TEXT } from "./pointers";
@@ -81,6 +82,8 @@ type Drag =
   | { kind: "corner"; start: Point; original: ShapeObject; points: CornerPoint[]; index: number; adds: boolean; moved: boolean; switches: boolean; targets: SnapTargets }
   /** The start or the end of an arc, turned about its middle; its angles count from its own top. */
   | { kind: "arc"; start: Point; original: ShapeObject; which: ArcEnd; moved: boolean }
+  /** An end of the gradient of a shape; nothing changes until the pointer has `moved` past a click. */
+  | { kind: "gradient"; start: Point; original: ShapeObject; end: GradientEnd; moved: boolean }
   /** The text on a connector's line, slid along it; `at` is where its middle was (connector-text
    * spec, "Slide the text along the line"). */
   | { kind: "label"; start: Point; original: ConnectorObject; at: Point }
@@ -303,6 +306,16 @@ export class SelectTool implements Tool {
         this.put([rearced(drag.original, { [drag.which]: onClock(Math.round(degreesAt(drag.original, ownPlace(p, drag.original)) / step) * step) })]);
         return;
       }
+      case "gradient": {
+        if (!drag.moved && this.distance(drag.start, p) < CLICK_DISTANCE) return;
+        drag.moved = true;
+        const { zoom } = this.ctx.view();
+        const dragged = gradientDragged(drag.original, drag.end, p, e.shiftKey, this.freely ? 0 : SNAP_REACH / zoom, zoom);
+        if (!dragged) return;
+        this.guides = dragged.guides;
+        this.put([dragged.shape], false);
+        return;
+      }
       case "label":
         this.put([withTextAt(drag.original, { x: drag.at.x + p.x - drag.start.x, y: drag.at.y + p.y - drag.start.y }, this.freely ? 0 : MIDDLE_REACH / this.ctx.view().zoom)], false);
         return;
@@ -371,6 +384,7 @@ export class SelectTool implements Tool {
       case "end":
       case "point":
       case "arc":
+      case "gradient":
       case "label":
       case "side":
         this.recordChanges([drag.original]);
@@ -420,7 +434,7 @@ export class SelectTool implements Tool {
     if (drag.kind === "dot") this.connecting.cancel();
     else if (drag.kind === "resize") this.restore(drag.whole);
     else if (drag.kind === "move" || drag.kind === "rotate") this.restore(drag.originals);
-    else if (drag.kind === "end" || drag.kind === "elbow" || drag.kind === "point" || drag.kind === "corner" || drag.kind === "arc" || drag.kind === "label" || drag.kind === "side" || drag.kind === "picture") this.restore([drag.original]);
+    else if (drag.kind === "end" || drag.kind === "elbow" || drag.kind === "point" || drag.kind === "corner" || drag.kind === "arc" || drag.kind === "gradient" || drag.kind === "label" || drag.kind === "side" || drag.kind === "picture") this.restore([drag.original]);
     this.ctx.previewChanged();
   }
 
@@ -434,6 +448,8 @@ export class SelectTool implements Tool {
     this.cropping.draw(c, this.hot);
     if (this.newCorner) drawNewCorner(c, this.newCorner, this.ctx.view().zoom);
     this.connecting.draw(c, this.dotted());
+    const gradient = this.gradient();
+    if (gradient) drawGradientLine(c, gradient, this.hot, this.ctx.view().zoom);
     if (drag.kind === "end" && drag.ending) {
       if (drag.ending.target) drawHighlight(c, drag.ending.target, this.ctx.measure, this.ctx.view().zoom);
       drawPoints(c, drag.ending, this.ctx.measure, this.ctx.view().zoom);
@@ -521,6 +537,11 @@ export class SelectTool implements Tool {
         return drag.moved ? snapHints(drag.targets, at) : [];
       case "arc":
         return [{ keys: ["shift"], does: "steps of 15°" }];
+      case "gradient": {
+        const { original, end } = drag;
+        const steps: KeyHint[] = original.gradient?.kind === "radial" && end === "from" ? [] : [{ keys: ["shift"], does: "steps of 15°" }];
+        return [...steps, { keys: ["ctrl"], does: "snap to nothing" }];
+      }
       case "end":
         return drag.moved ? endingHints(this.ctx, at, () => this.ctx.snapTargets(new Set())) : [];
       case "dot":
@@ -654,6 +675,7 @@ export class SelectTool implements Tool {
       case "corner":
         return going ? "grabbing" : drag.adds ? NEW_CORNER : "grab";
       case "arc":
+      case "gradient":
         return going ? "grabbing" : "grab";
       case "label":
         return SLIDE_TEXT;
@@ -694,6 +716,7 @@ export class SelectTool implements Tool {
       const arc = singleArc(board.objects, selection);
       return (arc && arcHandles(arc, zoom).find((h) => h.which === drag.which)) ?? null;
     }
+    if (drag.kind === "gradient") return this.gradient()?.shown[drag.end] ?? null;
     const line = singleLine(board.objects, selection);
     if (!line) return null;
     if (drag.kind === "end") return endHandles(line, board.objects, measure, zoom)[drag.which - 1];
@@ -862,6 +885,14 @@ export class SelectTool implements Tool {
     if (this.drag.kind !== "none" && this.drag.kind !== "pressed") return null;
     if (editing.size && !this.writing) return null;
     return dotSource(board.objects, editing.size ? editing : selection, this.ctx.view().zoom);
+  }
+
+  /** The line of the selected shape's gradient, while nothing else is going on. */
+  private gradient(): GradientLine | null {
+    const { board, selection, editing, measure } = this.ctx;
+    const { kind } = this.drag;
+    if ((kind !== "none" && kind !== "pressed" && kind !== "gradient") || editing.size) return null;
+    return gradientLine(board.objects, selection, measure, this.ctx.view().zoom);
   }
 
   /** Takes a press at `p` on the dot at `side` of the object `id`, which becomes the only selected
@@ -1043,6 +1074,10 @@ export class SelectTool implements Tool {
       };
     }
     if (corner) return corner;
+    // Last, so that it is in the way of no other handle.
+    const gradient = this.gradient();
+    const gradientEnd = gradient && gradientEndAt(gradient, p, zoom);
+    if (gradient && gradientEnd) return { kind: "gradient", start: p, original: gradient.shape, end: gradientEnd, moved: false };
     const side = this.sideAt(p);
     return side && { kind: "side", start: p, original: side.text, side: side.side, box: ownBox(side.text, measure), targets: this.targetsFor([side.text]), moved: false };
   }

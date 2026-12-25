@@ -112,6 +112,16 @@ async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
           expect(await shows(board, await at(n.x + n.w / 2, n.y + n.h), String(o.color)), `the gap of ${o.id}`).toBe(false);
           break;
         }
+        // From format 20 its fill can be a gradient: here from a light colour to a darker one.
+        if (o.gradient) {
+          const { from, to } = o.gradient as { from: [number, number]; to: [number, number] };
+          const light = async (f: number) => {
+            const [x, y] = await at(n.x + (from[0] + (to[0] - from[0]) * f) * n.w, n.y + (from[1] + (to[1] - from[1]) * f) * n.h);
+            return parseInt((await board.colorAt(x, y, 0)).slice(1, 3), 16);
+          };
+          expect(await light(0.15), `gradient of ${o.id}`).toBeGreaterThan((await light(0.85)) + 25);
+          break;
+        }
         // From format 20 it can have no outline: then its fill begins at its edge, with nothing outside it.
         if (o.outline === "none") {
           expect(await shows(board, await at(n.x + 3, n.y + n.h / 2), String(o.fill)), `${o.shape} ${o.id}`).toBe(true);

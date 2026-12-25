@@ -8,6 +8,7 @@ import type { Change, Op } from "./board";
 import { refaded } from "./fades";
 import { deletedWith, isFrame, without } from "./frames";
 import { paletteOf } from "./boardPalette";
+import { gradientOf, regraded, type GradientChanges } from "./gradient";
 import { gridOf, isObject } from "./grid";
 import { checkedGrids, type LayoutGrid } from "./layoutGrid";
 import { Groups } from "./groups";
@@ -17,10 +18,10 @@ import { keptOnOutline } from "./connectors";
 import { LINE_ENDS, showsEnds, withEnds } from "./lineEnds";
 import { isLetterSpacing, isTextFont, isTextWeight } from "./palette";
 import { canLackOutline, grown, isShapeEntry, OUTLINE_STYLES, pickedTextSize } from "./shapes";
-import { realigned, reconnected, recoloured, reended, refilled, refitted, refonted, rekept, remarked, reoutlined, repapered, reradiused, reshaped, respaced, retextSized, retextWidened, reweighted, rewidened, rewrapped, rewritten, smoothed, widthOf, type ConnectorStyle, type RadiusChange, type Style } from "./style";
+import { newFormIn, realigned, reconnected, recoloured, reended, refilled, refitted, refonted, rekept, remarked, reoutlined, repapered, reradiused, reshaped, respaced, retextSized, retextWidened, reweighted, rewidened, rewrapped, rewritten, smoothed, widthOf, type ConnectorStyle, type RadiusChange, type Style } from "./style";
 import type { Measure } from "./text";
 import { keptInPlace } from "./transform";
-import type { Binding, BoardEntry, BoardObject, LineEnds, OutlineStyle, ShapeEntry, TextAlign, TextFit, TextFont, TextWeight } from "./types";
+import type { Binding, BoardEntry, BoardObject, LineEnds, OutlineStyle, ShapeEntry, ShapeObject, TextAlign, TextFit, TextFont, TextWeight } from "./types";
 
 /** What a change of style sets; what is left out stays. Values an object cannot take leave it
  * as it is. */
@@ -32,6 +33,8 @@ export interface StyleChanges {
   width?: number;
   /** null for no fill. */
   fill?: string | null;
+  /** What makes the fill of shapes a gradient, and changes one. */
+  gradient?: GradientChanges;
   /** "none" leaves shapes that have nothing else to be seen by as they are. */
   outline?: OutlineStyle;
   /** The ends of arcs and connectors where one shows. */
@@ -81,11 +84,12 @@ export function restyling(objects: readonly BoardObject[], ids: ReadonlySet<stri
 
 /** `o` after `changes`, without an opacity, which goes by the group. */
 export function restyledObject(o: BoardObject, changes: StyleChanges): BoardObject {
-  const { color, noteColor, width, fill, outline, ends, shapeKind, arcStart, arcEnd, hole, radius, smooth, connector, startExact, endExact, textColor, textSize, textWidth, font, weight, letterSpacing, textFit, textAlign, markdown, wrapCode, keepRatio } = changes;
+  const { color, noteColor, width, fill, gradient, outline, ends, shapeKind, arcStart, arcEnd, hole, radius, smooth, connector, startExact, endExact, textColor, textSize, textWidth, font, weight, letterSpacing, textFit, textAlign, markdown, wrapCode, keepRatio } = changes;
   let out = color === undefined ? o : recoloured(o, color);
   if (noteColor !== undefined) out = repapered(out, noteColor);
   if (width !== undefined) out = rewidened(out, width);
   if (fill !== undefined) out = refilled(out, fill);
+  if (gradient !== undefined) out = regraded(out, gradient);
   // After the fill, which decides whether the shape can do without an outline.
   if (outline !== undefined && (outline !== "none" || (out.type === "shape" && canLackOutline(out)))) out = reoutlined(out, outline);
   if (shapeKind !== undefined) out = reshaped(out, shapeKind);
@@ -124,13 +128,14 @@ export const styledKind = (o: BoardObject): StyledKind => (o.type === "stroke" &
 const LINED: readonly StyledKind[] = ["stroke", "connector", "shape", "text"];
 
 /** The style of new objects after `changes` were picked for objects of the kinds `of`; `style` itself when it
- * stays the same (drawing-style spec, "What new objects take over"). Colour, width, fill, outline, the ends of lines, the kind of
+ * stays the same (drawing-style spec, "What new objects take over"). Colour, width, fill, its gradient, outline, the ends of lines, the kind of
  * shape, the style of connectors, the font, and the weight and letter spacing of texts and shapes are one for all, but the highlighter has a colour and a width of its own. Markdown is remembered for notes, and for shapes,
  * connectors and texts together; the text size for each of those three. Corners, the angles and the hole of an arc, text colour, text width,
  * text fit, text alignment, the wrapping of code, opacity, where ends are drawn and Keep proportions belong to the objects they
- * are set on, and no new object starts with them. */
-export function styleAfter(style: Style, changes: StyleChanges, of: ReadonlySet<StyledKind>): Style {
-  const { width, fill, outline, ends, shapeKind, connector, textSize, font, weight, letterSpacing, markdown } = changes;
+ * are set on, and no new object starts with them. `shape` is the first shape that took the changes: a new shape has the fill and the
+ * gradient of that one, so that the two belong together. */
+export function styleAfter(style: Style, changes: StyleChanges, of: ReadonlySet<StyledKind>, shape?: ShapeObject): Style {
+  const { width, fill, gradient, outline, ends, shapeKind, connector, textSize, font, weight, letterSpacing, markdown } = changes;
   const next: Style = { ...style };
   const color = colorIn(changes.color);
   const wide = width === undefined ? null : widthOf(width);
@@ -145,6 +150,13 @@ export function styleAfter(style: Style, changes: StyleChanges, of: ReadonlySet<
   }
   next.noteColor = colorIn(changes.noteColor) ?? style.noteColor;
   next.fill = fill === null ? null : (colorIn(fill) ?? style.fill);
+  if (fill === null) next.gradient = null;
+  if (gradient !== undefined || (shape && fill !== undefined)) {
+    // Without a shape on the board, that of the next one, whose box nobody knows yet.
+    const taken = shape ?? regraded<ShapeObject>({ id: "", type: "shape", shape: "rect", x: 0, y: 0, w: 1, h: 1, color: next.color, width: next.width, ...newFormIn(next) }, gradient!);
+    next.gradient = gradientOf(taken);
+    if (next.gradient) next.fill = taken.fill!;
+  }
   if (OUTLINE_STYLES.some((o) => o.value === outline)) next.outline = outline!;
   if (LINE_ENDS.some((e) => e.value === ends)) next.ends = ends!;
   if (shapeKind !== undefined && isShapeEntry(shapeKind)) next.shapeKind = shapeKind;

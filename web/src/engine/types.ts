@@ -150,6 +150,19 @@ export type TextFit = "shrink" | "grow" | "overflow";
 /** How a shape's text lies in it from left to right (shape-text spec, "Text alignment"). */
 export type TextAlign = "center" | "left";
 
+/** How a gradient runs: along a line, or outwards from a centre. */
+export type GradientKind = "linear" | "radial";
+/** How the fill of a shape goes on after its first colour, which is `fill` (gradient.ts). */
+export interface Gradient {
+  kind: GradientKind;
+  /** Where the first colour is, and where the last one: of a linear gradient the ends of its line, of a radial one its centre and
+   * a place on the ellipse it reaches to. Both are shares of the shape's box, and may lie outside it. */
+  from: [number, number];
+  to: [number, number];
+  /** The colours after the first, each with its share of the way: for now a single one, at 1. */
+  stops: [number, string][];
+}
+
 /** A shape of any kind, stored normalised: (x, y) is the top left corner of the box it fills,
  * w and h >= 0. Properties at their default are left out: no fill, a solid outline, no text,
  * text size 24, text that shrinks, centred and shown as typed (design of add-shapes,
@@ -168,6 +181,8 @@ export interface ShapeObject extends Arranged, Turned, Lettered {
   width: number;
   /** "#rrggbb" or "#rrggbbaa". */
   fill?: string;
+  /** Makes the fill a gradient; left out for a plain one, and not drawn without a fill. Read it through `gradientOf`. */
+  gradient?: Gradient;
   /** "none" counts only while the shape has a fill or a text, on an arc only a fill; read it through `outlineOf` (ADR-6J3V3P0S). */
   outline?: "dashed" | "dotted" | "none";
   /** As that of a connector, for an arc that is a line. */

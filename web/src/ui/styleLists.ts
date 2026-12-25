@@ -1,6 +1,6 @@
 // The values the style controls offer, each with its name and icon, for the quick bar's menus,
 // the inspector's rows and the toolbar's row: one list wherever a value can be chosen.
-import { COLORS, DASH_STYLES, familyOf, FILL_COLORS, HEAD_SHAPES, HIGHLIGHT_COLORS, inPaletteOf, LINE_ENDS, MORE_SHAPES, NOTE_COLORS, opacityOf, opaque, OUTLINE_STYLES, ownPaletteColors, paletteRows, RADII, ROUTES, SHAPE_KINDS, SHAPE_MEANINGS, TEXT_ALIGNS, TEXT_COLORS, TEXT_FITS, TEXT_FONTS, TEXT_SIZES, TEXT_WEIGHTS, type HeadShape, type LineEnds, type NamedColor, type OutlineStyle, type Route, type ShapeEntry, type TextAlign, type TextFit, type TextFont, type TextWeight } from "../engine";
+import { COLORS, DASH_STYLES, familyOf, FILL_COLORS, FILL_KINDS, HEAD_SHAPES, HIGHLIGHT_COLORS, inPaletteOf, LINE_ENDS, MORE_SHAPES, NOTE_COLORS, opacityOf, opaque, OUTLINE_STYLES, ownPaletteColors, paletteRows, RADII, ROUTES, SHAPE_KINDS, SHAPE_MEANINGS, TEXT_ALIGNS, TEXT_COLORS, TEXT_FITS, TEXT_FONTS, TEXT_SIZES, TEXT_WEIGHTS, type FillKind, type HeadShape, type LineEnds, type NamedColor, type OutlineStyle, type Route, type ShapeEntry, type TextAlign, type TextFit, type TextFont, type TextWeight } from "../engine";
 import { boardPalette } from "./boardPalette.svelte";
 import type { Choice, ChoiceGroup } from "./choice";
 import type { IconName } from "./icons";
@@ -52,6 +52,11 @@ export const isColor = (value: string | null): value is string => value !== null
 
 export const textColors = (): Choice[] => [{ ...AS_OUTLINE, spoken: "Text as the outline" }, ...few(TEXT_COLORS).map((c) => ({ ...c, spoken: `${c.name} text` }))];
 export const fills = (): Choice[] => [NO_FILL, ...few(FILL_COLORS)];
+
+/** How a shape can be filled, and the colours a gradient can end with. */
+const ABOUT_FILL: Record<FillKind, string> = { plain: "One colour", linear: "From one colour to another along a line", radial: "From one colour in the middle to another around it" };
+export const FILL_CHOICES: Choice<FillKind>[] = FILL_KINDS.map((k) => ({ ...k, detail: ABOUT_FILL[k.value], spoken: `${k.name} fill` }));
+export const secondColors = (): Choice[] => few(FILL_COLORS).map((c) => ({ ...c, spoken: `${c.name} as the second colour` }));
 
 const inRows = (): NamedColor[] => paletteRows(boardPalette()).flatMap((row) => [...row.colors]);
 export const inPalette = (color: string): boolean => inRows().some((c) => c.value === color);

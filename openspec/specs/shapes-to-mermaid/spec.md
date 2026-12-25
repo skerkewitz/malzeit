@@ -135,3 +135,10 @@ An arc SHALL become a rectangle with its text and colours, as a polygon does.
 #### Scenario: An arc becomes a box
 - **WHEN** an arc "Load" with an arrow to a diamond "Full?" is converted
 - **THEN** the diagram has a rectangle "Load" with an arrow to the diamond
+
+### Requirement: Gradients in a converted flowchart
+A shape with a gradient SHALL become a node filled with the first colour.
+
+#### Scenario: A gradient becomes its first colour
+- **WHEN** a box with a gradient from light blue to blue is converted
+- **THEN** its node is filled light blue

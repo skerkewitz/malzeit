@@ -36,6 +36,7 @@ import type { Arranged, BoardEntry, BoardObject } from "./types";
  * - images, shapes and texts that are turned (ADR-6J3VPXSA);
  * - strokes of the highlighter (ADR-6J3XA533);
  * - arcs (ADR-6J3Y3344), and lines with flat ends (ADR-6J3Y33PA);
+ * - gradients as the fill of shapes (ADR-6J4WBMCP);
  * - texts and shapes with a weight and a letter spacing (ADR-6J451XDN);
  * - the opacity of objects and groups as a whole (ADR-6J4VT1RN);
  * - smooth corners of polygons (ADR-6J4ZK2WZ).
