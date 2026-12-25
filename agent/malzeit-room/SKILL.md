@@ -81,6 +81,8 @@ The tool estimates how large texts are, with nobody's browser. It is usually wit
 - `warnings` names text that is shrunk to much less than its size, text that runs out of its shape, objects that run out of their frame,
   objects that partly cover each other, and connectors that run through a text. The change is made all the same. The worst come first;
   `more_warnings` counts those left out.
+- A shape with neither a fill nor an outline counts only where its words are, so labels may stand close together. A shadow
+  without a fill is not drawn and does not count. Without words its outline is drawn after all, and it counts whole.
 - What the change left as it was is not told again: when you move a frame, you hear of what it covers now, not of what
   it holds. `--try` gives no sizes for what only moves either.
 - Give shrunk text a larger shape or fewer words. Take a connector round with another `route`, other sides (`fx`, `fy`) or `legs`.

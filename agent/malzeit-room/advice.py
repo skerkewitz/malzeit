@@ -9,7 +9,7 @@ import math
 from typing import Any, Iterable, Iterator, NamedTuple
 
 from board import GEOMETRY, NOT_OBJECTS, PLACE, Step, holders, in_order, place_ends
-from drawn import NOTE_SIZE, TEXT_SIZE, WRAP, Box, Loop, Way, box_around, corners_of, crosses, labels_of, outline, overlap, room_in, text_area, text_in, text_margin, way_of
+from drawn import NOTE_SIZE, TEXT_SIZE, WRAP, Box, Loop, Way, box_around, corners_of, crosses, labels_of, outline, outline_width, overlap, room_in, text_area, text_in, text_margin, way_of
 from measure import text_layout, text_size
 from objects import mistakes, turned_loop
 
@@ -70,9 +70,15 @@ def _shift(before: Object | None, after: Object, x: str = "x", y: str = "y") -> 
     return round(after[x] - before.get(x, math.inf), 3), round(after[y] - before.get(y, math.inf), 3)
 
 
+def _got_a_form(step: Step) -> bool:
+    """Whether a change gave a shape a fill or an outline that had only its words before, so that it covers more."""
+    before, after = step.before, step.after
+    return before is not None and after is not None and not (mistakes(before) or mistakes(after)) and _is_bare(before) and not _is_bare(after)
+
+
 def warnings(board: list[Object], steps: list[Step], names: dict[str, str]) -> dict[str, Any]:
     """The warnings for `board` after `steps`, for the answer of a change. `names` has the agent's names by id."""
-    counted = [s for s in steps if s.after is not None and (s.before is None or any(s.before.get(k) != s.after.get(k) for k in COUNTS))]
+    counted = [s for s in steps if s.after is not None and (s.before is None or any(s.before.get(k) != s.after.get(k) for k in COUNTS) or _got_a_form(s))]
     found = sorted(_Look(board, counted, names).all(), key=lambda w: -w.weight) if counted else []
     out: dict[str, Any] = {"warnings": [w.text for w in found[:MOST]]}
     if len(found) > MOST:
@@ -137,7 +143,7 @@ class _Look:
                 loop = _covered(obj)
                 if loop:
                     self.loops[i] = loop
-                    box = (obj["x"], obj["y"], obj["w"], obj["h"]) if obj["type"] != "text" else None
+                    box = (obj["x"], obj["y"], obj["w"], obj["h"]) if obj["type"] != "text" and not _is_bare(obj) else None
                     if box is None or obj.get("angle"):
                         box = box_around(loop)
                     elif obj.get("smooth"):
@@ -153,6 +159,8 @@ class _Look:
         for i in self.ways:
             self.shifts[i] = self.shift_of_line(self.held[i], before.get(i, self.held[i]))
         self.changed = {i for i, shift in self.shifts.items() if shift != STILL}
+        self.formed = {s.id for s in steps if _got_a_form(s)} & self.loops.keys()
+        """The shapes that had only their words before: what they cover is new, wherever they are."""
 
     def shift_of_line(self, line: Object, before: Object | None) -> Shift:
         """A connector goes along with what its ends stick to."""
@@ -166,6 +174,10 @@ class _Look:
         """Whether the change left two objects to each other as they were, so that nothing new is to be said of them."""
         shift = self.shifts.get(i, STILL)
         return shift is not None and shift == self.shifts.get(j, STILL)
+
+    def covers_as_before(self, i: str, j: str) -> bool:
+        """The same, for what they cover of each other."""
+        return self.as_before(i, j) and i not in self.formed and j not in self.formed
 
     def add_connector(self, i: str, obj: Object) -> None:
         line = self.held[i] = place_ends(obj, self.held)
@@ -223,7 +235,7 @@ class _Look:
         out: dict[str, list[tuple[float, str]]] = {}
         for i in self.loops:
             frame = self.frames.get(i)
-            if frame not in self.loops or self.as_before(i, frame):
+            if frame not in self.loops or self.covers_as_before(i, frame):
                 continue
             (x, y, w, h), (fx, fy, fw, fh) = self.areas.boxes[i], self.areas.boxes[frame]
             by = max(fx - x, fy - y, x + w - fx - fw, y + h - fy - fh)
@@ -240,12 +252,12 @@ class _Look:
         """Objects that cover a part of each other and lie neither in one another nor in a group together."""
         pairs: dict[tuple[str, str], tuple[float, float, float]] = {}
         partners: dict[str, list[str]] = {}
-        for i in self.changed & self.loops.keys():
+        for i in (self.changed | self.formed) & self.loops.keys():
             if _has_gaps(self.held[i]):
                 continue
             for j in self.areas.near(self.areas.boxes[i]):
                 pair = (i, j) if self.at[i] < self.at[j] else (j, i)
-                if i == j or pair in pairs or self.as_before(i, j) or self.belong(i, j) or _has_gaps(self.held[j]):
+                if i == j or pair in pairs or self.covers_as_before(i, j) or self.belong(i, j) or _has_gaps(self.held[j]):
                     continue
                 a, b = self.areas.boxes[i], self.areas.boxes[j]
                 w, h = min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0]), min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1])
@@ -333,19 +345,38 @@ def _is_opaque(obj: Object) -> bool:
     return all(len(p) == 7 or p[7:].lower() == "ff" for p in papers)
 
 
+def _is_bare(obj: Object) -> bool:
+    """Whether nothing is seen of a shape but its words, as of a label: it has neither a fill nor an outline. A shadow
+    is not drawn without a fill, and one without words too is drawn with its outline all the same (ADR-6J3V3P0S)."""
+    return obj["type"] == "shape" and not obj.keys() & {"fill", "gradient"} and outline_width(obj) == 0
+
+
+def _around_words(lines: list[Box], size: float) -> Box:
+    """The box around lines of text without the air above and below, which letters leave free in their line."""
+    x, y, w, h = box_around([p for line in lines for p in corners_of(line)])
+    air = 0.15 * size
+    return x, y + air, w, h - 2 * air
+
+
 def _covered(obj: Object) -> Loop | None:
     """What an object covers for certain, None when its form is not known."""
     if obj["type"] == "text":
         lines = [line for line in text_layout(obj).lines if line.w > 0]
         if not lines:
             return None
-        x, y, w, h = box_around([p for line in lines for p in corners_of(line)])
-        # Letters fill the middle of their line.
-        air = 0.15 * obj["size"]
-        return turned_loop(corners_of((obj["x"] + x, obj["y"] + y + air, w * (1 - ERROR), h - 2 * air)), obj)
+        x, y, w, h = _around_words(lines, obj["size"])
+        return turned_loop(corners_of((obj["x"] + x, obj["y"] + y, w * (1 - ERROR), h)), obj)
     loop = outline(obj)
     if loop is None or obj["w"] <= 0 or obj["h"] <= 0:
         return None
+    if _is_bare(obj):
+        text = text_in(obj)
+        if text is None or not text.lines():
+            return None
+        x, y, w, h = _around_words(text.lines(), text.laid.size)
+        # Of words that run out of their shape only the part in it: the rest has a warning of its own.
+        top, bottom = max(y, obj["y"]), min(y + h, obj["y"] + obj["h"])
+        return turned_loop(corners_of((x + ERROR * w, top, w * (1 - 2 * ERROR), bottom - top)), obj) if bottom > top else None
     hull = _hull(loop)
     if obj.get("shape") == "polygon" and _size(loop) < 0.95 * _size(hull):
         # A polygon with dents covers less than what is around it.
