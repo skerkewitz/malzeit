@@ -2,6 +2,7 @@
 // add-selection). The objects travel in the `data-malzeit` attribute of an HTML fragment,
 // because the Windows clipboard history keeps HTML and drops formats of our own.
 import { boardData, readBoard, type PictureLookup } from "./format";
+import { withLinksTo } from "./boardLinks";
 import { newId } from "./ids";
 import { isObject } from "./grid";
 import type { Measure } from "./text";
@@ -45,7 +46,7 @@ export function fromHtml(html: string): { objects: BoardObject[]; pictures: Pict
 
 /**
  * Copies of `objects` to add to the board: new ids, also for their groups, bindings and frames
- * kept only between the copies, unlocked, on top, and moved so that the centre of their bounds is at
+ * kept only between the copies, links between them leading to the copies, unlocked, on top, and moved so that the centre of their bounds is at
  * (cx, cy).
  */
 export function copiesAt(objects: BoardObject[], cx: number, cy: number, measure: Measure): BoardObject[] {
@@ -54,7 +55,7 @@ export function copiesAt(objects: BoardObject[], cx: number, cy: number, measure
   const box = boundsOf(objects, measure);
   const t = box ? translation(cx - (box.x + box.w / 2), cy - (box.y + box.h / 2)) : translation(0, 0);
   return objects.map((o) => {
-    const copy = { ...transform(o, t), id: ids.get(o.id)! };
+    const copy = { ...withLinksTo(transform(o, t), ids), id: ids.get(o.id)! };
     delete copy.locked;
     const frame = copy.frame && ids.get(copy.frame);
     // In the copy of its frame it stays behind the frames there; all others keep their order as a list.

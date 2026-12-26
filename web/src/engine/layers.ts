@@ -3,6 +3,7 @@
 // the grids of frames; the live layer has the active tool's preview, the selection and the others'
 // pointers and everyone's laser trails, which change more often than the board does.
 import type { Board } from "./board";
+import { deadLinks } from "./boardLinks";
 import type { Writing } from "./connectorText";
 import { deriveConnectors } from "./connectors";
 import type { Area, Other } from "./engine";
@@ -248,7 +249,7 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
       // An object being written in a field: a text is left out, the others drawn without theirs.
       const seen = [...drawn, ...begun.filter((o) => !isFrame(o))].filter((o) => !hidden.has(o.id) && !(editing.has(o.id) && o.type === "text"));
       shadows.begin(isZooming(view.zoom));
-      drawObjects(new CanvasPainter(sceneCtx, 1 / view.zoom, context.diagram, context.picture, shadows), seen, measure, (painter, o) => {
+      drawObjects(new CanvasPainter(sceneCtx, 1 / view.zoom, context.diagram, context.picture, shadows, deadLinks(board.objects)), seen, measure, (painter, o) => {
         const pale = isFrame(o) && fading?.has(o.id);
         if (pale) sceneCtx.globalAlpha = FADED;
         definitionOf(o).draw(painter, o, measure, inner.has(o.id) || (editing.has(o.id) && (context.writing(o.id) ?? true)));

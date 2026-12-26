@@ -201,7 +201,7 @@ SHALL act on the bar's objects, also a pinned bar's. Escape or a click elsewhere
 
 #### Scenario: The items and their keys
 - **WHEN** one rectangle is selected and the user opens More in its quick bar
-- **THEN** the menu shows Copy Ctrl+C, Cut Ctrl+X, Duplicate Ctrl+D, Copy style Ctrl+Shift+C, Edit text Enter, Rotate right Shift+R, Rotate left Shift+L, Scale…, Bring to front PgUp, Bring forward Shift+PgUp, Send backward Shift+PgDn, Send to back PgDn, Lock Ctrl+Shift+L, Convert to Mermaid, Export… Ctrl+Shift+E and Delete Delete, in that order
+- **THEN** the menu shows Copy Ctrl+C, Cut Ctrl+X, Duplicate Ctrl+D, Copy style Ctrl+Shift+C, Copy link, Edit text Enter, Rotate right Shift+R, Rotate left Shift+L, Scale…, Bring to front PgUp, Bring forward Shift+PgUp, Send backward Shift+PgDn, Send to back PgDn, Lock Ctrl+Shift+L, Convert to Mermaid, Export… Ctrl+Shift+E and Delete Delete, in that order
 
 #### Scenario: Edit source in the menu
 - **WHEN** one diagram is selected and the user opens More
@@ -272,11 +272,11 @@ when they can be rotated (see "What can be rotated" in `move-and-resize`), Scale
 
 ### Requirement: The quick bar of locked objects
 For locked objects the quick bar SHALL hold only Unlock and More, and More only Copy, Duplicate,
-Copy style where they have one, Unlock (Ctrl+Shift+L), Convert to Mermaid where there is something to convert, and Export….
+Copy style where they have one, Copy link for one object, Unlock (Ctrl+Shift+L), Convert to Mermaid where there is something to convert, and Export….
 
 #### Scenario: Locked objects in the menu
 - **WHEN** a locked rectangle is selected and the user opens More
-- **THEN** the menu shows Copy, Duplicate, Copy style, Unlock, Convert to Mermaid and Export…, and choosing Unlock unlocks the rectangle
+- **THEN** the menu shows Copy, Duplicate, Copy style, Copy link, Unlock, Convert to Mermaid and Export…, and choosing Unlock unlocks the rectangle
 
 ### Requirement: Align in the quick bar
 When at least two of the bar's objects or groups can be aligned (see `layout`), the bar SHALL hold
@@ -576,3 +576,15 @@ yet, so that the board shows the old value again. A press outside SHALL close it
 #### Scenario: Escape in the text size control
 - **WHEN** a text of size 24 is selected, and the user types 48 into the quick bar's text size control and presses Escape
 - **THEN** the board showed the text at 48, it is at 24 again, the control is closed, the text is selected and there is no change to undo for it
+
+### Requirement: Copy link in the More menu
+As the last of the clipboard actions, More SHALL hold Copy link, without a key, when the bar has one object, also a locked one. It SHALL copy
+what Copy link in the inspector does (see "Copy a link to an object" in `inspector`).
+
+#### Scenario: Copy link from the menu
+- **WHEN** a rectangle with the text "API" is selected and the user chooses Copy link in More
+- **THEN** the clipboard holds a link to it with the text "API"
+
+#### Scenario: No link to several objects
+- **WHEN** two rectangles are selected and the user opens More
+- **THEN** the menu has no Copy link

@@ -37,7 +37,8 @@ export interface TreePlace {
 
 export type TreeMove = { op: Op; moved: string[] } | { refused: string };
 
-function labelOf(o: BoardObject): string {
+/** The first line of the text or name of `o` as one reads it, or its type for one without. */
+export function labelOf(o: BoardObject): string {
   for (const { text } of definitionOf(o).reads(o)) {
     const line = text.split("\n").map((l) => l.trim()).find((l) => l !== "");
     if (line) return line.slice(0, 200);

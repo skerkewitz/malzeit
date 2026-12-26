@@ -98,6 +98,8 @@ Close to these:
 - **Picture** is the pixels an image shows; two images can show the same picture.
 - **Group** is several objects that are picked and moved as one. A frame is no group: it has a name, an
   area and a look of its own, and an object goes in or out of it by being moved.
+- **Link on the board** is a link in a text that leads to an object of the same board, made with Copy link. "Link" alone may also be one to a web
+  address, and the room link is something else. A **dead link** leads to an object that is not on the board.
 - **Legend** is an ordinary group of objects that explains the meanings used on the board.
 
 ## Connectors
