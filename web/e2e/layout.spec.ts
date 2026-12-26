@@ -1,7 +1,7 @@
 // Where the controls are and what the menu and the bottom left controls do (page-layout spec;
 // canvas-navigation, "Show and reset the zoom"; undo-history, "Undo and redo").
 import { expect, test, toolbar } from "./fixtures";
-import { readFile } from "node:fs/promises";
+import { save } from "./files";
 import { readFileSync } from "node:fs";
 
 const VERSION = (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }).version;
@@ -35,10 +35,8 @@ test.describe("The menu", () => {
   test("Save from the menu: the file is downloaded and the menu closed", async ({ board, page }) => {
     await board.press("r");
     await board.drag([[200, 200], [300, 300]]);
-    await page.getByRole("button", { name: "Main menu" }).click();
-    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: "Save", exact: true }).click()]);
-    expect(download.suggestedFilename()).toMatch(/\.malzeit$/);
-    const data = JSON.parse(await readFile((await download.path())!, "utf8")) as { objects: { type: string; shape?: string }[] };
+    const { name, data } = await save(board, () => board.menu("Save"));
+    expect(name).toMatch(/\.malzeit$/);
     expect(data.objects.map((o) => [o.type, o.shape])).toEqual([["shape", "rect"]]);
     await expect(page.getByRole("menu")).toHaveCount(0);
   });

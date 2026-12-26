@@ -366,7 +366,7 @@ export interface PaletteColor {
   place?: number;
 }
 
-/** What a board's palette has other than malzeit's: the one other entry that is no object. Its id is
+/** What a board's palette has other than malzeit's: another entry that is no object. Its id is
  * always "palette". Each colour, `#rrggbb`, is a property of its own, so that two people changing
  * different ones both keep their change; `false` takes one of malzeit's colours out. */
 export interface PaletteEntry {
@@ -375,8 +375,17 @@ export interface PaletteEntry {
   [color: `#${string}`]: PaletteColor | false;
 }
 
+/** What a board is about (about.ts): an entry that is no object, too. Its id is always "about". Each tag
+ * is a property of its own under its lower case, so that two people adding different ones both keep theirs. */
+export interface AboutEntry {
+  id: string;
+  type: "about";
+  description?: string;
+  [tag: `tag:${string}`]: string;
+}
+
 /** What a board's list holds, in files, in a room and in the shared board. */
-export type BoardEntry = BoardObject | GridEntry | PaletteEntry;
+export type BoardEntry = BoardObject | GridEntry | PaletteEntry | AboutEntry;
 
 /** What part of the canvas the window shows: canvas point p appears at (p - (x, y)) * zoom. */
 export interface View {

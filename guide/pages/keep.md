@@ -1,11 +1,11 @@
 ---
-specs: [board-files, board-export, rooms, board-storage]
+specs: [board-files, board-description, board-export, rooms, board-storage]
 ---
 
 # Keep it
 
 A room does not last: it is gone a day after the last person left it, or when the server is stopped. Everybody in the room can
-keep the board, and it takes one click in the main menu at the top left. Your browser has a copy of the rooms you were in last and
+keep the board, with Save in the main menu at the top left. Your browser has a copy of the rooms you were in last and
 offers it when a room is gone, but only a file is safe.
 
 ![The main menu, open, with Open, Save and Export at the top.](./pictures/menu.png)
@@ -16,6 +16,10 @@ offers it when a room is gone, but only a file is safe.
 does dropping the file on the page. In a room, opening a file replaces the board for everybody, so malzeit asks first.
 
 Type a name into the field beside the menu, and the file gets that name.
+
+The first time, malzeit asks for a **description**: a sentence that says what the board is about. It is written into the file with the
+**tags** you give it, so that you, or an AI tool you ask, can find the right file among many. **Description and tags** in the main menu
+changes both later.
 
 ## Export, to show it
 

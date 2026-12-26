@@ -2,6 +2,7 @@
 // (design of add-collaboration, "Changes as patches, ordered by the server"). A `set` names
 // only the properties that changed, so two people changing different properties of one object
 // both keep their change, and the last change of one property wins.
+import { ABOUT_ID, DEFAULT_ABOUT } from "./about";
 import { DEFAULT_PALETTE, PALETTE_ID } from "./boardPalette";
 import { DEFAULT_GRID, GRID_ID, gridEntry } from "./grid";
 import type { Op } from "./board";
@@ -134,9 +135,9 @@ export class IndexedObjects {
   }
 
   /** Where the object at `index` among the objects stands in the list, which may hold the entries of
-   * the grid and the palette before it. */
+   * the grid, the palette and the description before it. */
   listed(index: number): number {
-    const others = [GRID_ID, PALETTE_ID].filter((id) => this.byId.has(id)).map((id) => this.position(id));
+    const others = [GRID_ID, PALETTE_ID, ABOUT_ID].filter((id) => this.byId.has(id)).map((id) => this.position(id));
     for (const at of others.sort((a, b) => a - b)) if (at <= index) index++;
     return index;
   }
@@ -195,7 +196,7 @@ export function patchesOf(op: Op, base: readonly BoardEntry[]): Patch[] {
   // The place an object just left: on screen, where the tool sees it, and in the list, where the
   // patch must put what comes in its stead. The two differ once objects have an order key.
   let left: { shown: number; listed: number } | null = null;
-  /** Changes the grid's or the palette's entry, `now` as it is where the board has none. */
+  /** Changes the entry of the grid, the palette or the description, `now` as it is where the board has none. */
   const change = (now: BoardEntry, props: Props): void => {
     if (Object.keys(props).length === 0) return;
     const patches: Patch[] = [{ set: now.id, props }];
@@ -236,6 +237,11 @@ export function patchesOf(op: Op, base: readonly BoardEntry[]): Patch[] {
       }
       case "palette": {
         const now = work.get(PALETTE_ID) ?? DEFAULT_PALETTE;
+        change(now, diff(now, part.to));
+        return;
+      }
+      case "about": {
+        const now = work.get(ABOUT_ID) ?? DEFAULT_ABOUT;
         change(now, diff(now, part.to));
         return;
       }

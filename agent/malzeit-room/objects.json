@@ -23,7 +23,7 @@
     "shadow": ["raised", "sunken"],
     "look": ["board", "mermaid", "plain"]
   },
-  "limits": {"source": 50000, "frame-name": 200, "image-name": 200, "description": 5000, "groups": 100, "via": 200, "legs": 200, "grids": 20, "bands": 100, "length": 10000, "radius": 9999, "polygon": 100, "gradient": 10, "shadow-offset": 200, "shadow-blur": 100, "step": 10000, "letter-spacing-least": -0.05, "letter-spacing": 0.5},
+  "limits": {"board-description": 500, "tag": 30, "tags": 20, "source": 50000, "frame-name": 200, "image-name": 200, "description": 5000, "groups": 100, "via": 200, "legs": 200, "grids": 20, "bands": 100, "length": 10000, "radius": 9999, "polygon": 100, "gradient": 10, "shadow-offset": 200, "shadow-blur": 100, "step": 10000, "letter-spacing-least": -0.05, "letter-spacing": 0.5},
   "every": {"locked": "switch", "order": "order", "frame": "id", "groups": "groups", "opacity": "share", "groupOpacity": "shares"},
   "types": {
     "shape": {

@@ -1,7 +1,7 @@
 // board-files, and opening in undo-history.
 import { createHash } from "node:crypto";
 import { Board, expect, test, toolbar, kindOf, type BoardObject } from "./fixtures";
-import { dragFiles, dropEdge, dropLine, openFile, question, save } from "./files";
+import { descriptionDialog, dragFiles, dropEdge, dropLine, openFile, question, save } from "./files";
 import { images, pastePicture } from "./pictures";
 import { FORMAT_VERSION, storedObject } from "../src/engine/format";
 import type { BoardObject as EngineObject } from "../src/engine/types";
@@ -93,10 +93,9 @@ test("Save with the key: Ctrl+S downloads the board as a .malzeit file", async (
   expect(await board.objects()).toHaveLength(2);
 });
 
-test("Save from the menu: Save downloads the board", async ({ board, page }) => {
+test("Save from the menu: Save downloads the board", async ({ board }) => {
   await board.drag([[200, 300], [400, 300]]);
-  const [download] = await Promise.all([page.waitForEvent("download"), board.menu("Save")]);
-  expect(download.suggestedFilename()).toMatch(/\.malzeit$/);
+  expect((await save(board, () => board.menu("Save"))).name).toMatch(/\.malzeit$/);
 });
 
 test("Save while writing: the note is finished and saved", async ({ board, page }) => {
@@ -204,6 +203,7 @@ test("Ctrl+S does nothing during a drag", { tag: "@regression" }, async ({ board
   await page.mouse.up();
   await board.frame();
   expect(downloads).toBe(0);
+  await expect(descriptionDialog(board)).toHaveCount(0);
   expect(await board.objects()).toHaveLength(1);
 });
 

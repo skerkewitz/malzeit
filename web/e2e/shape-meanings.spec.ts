@@ -154,7 +154,7 @@ test("Meanings come back: a step, a decision and a person from a file", async ({
   const { name, data } = await save(board);
   await board.press("Control+a");
   await board.press("Delete");
-  await openFile(board, name, JSON.stringify(data));
+  await openFile(board, name, JSON.stringify(data), { answer: "Replace" });
   expect(await board.objects()).toEqual(objects);
   await board.press("v");
   await board.click(...(await place(board, 100, 360)));

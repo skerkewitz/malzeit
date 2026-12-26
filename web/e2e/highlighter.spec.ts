@@ -286,7 +286,7 @@ test("A mark in a file: it is saved as one, and opens again as it was", async ({
   expect(data.objects.find((o) => o.type === "stroke")).toMatchObject({ highlight: true });
   await board.press("Control+a");
   await board.press("Delete");
-  await openFile(board, "again.malzeit", JSON.stringify(data));
+  await openFile(board, "again.malzeit", JSON.stringify(data), { answer: "Replace" });
   expect(await board.objects()).toEqual([drawn]);
 });
 

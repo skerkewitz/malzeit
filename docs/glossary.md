@@ -58,6 +58,7 @@ More parts of the page:
 | opacity | The slider and field below them: how much shows of an object or a group as a whole, in percent. A colour has an opacity of its own, set in its picker | `opacity`, `groupOpacity`, `OpacityControl.svelte` |
 | viewing page | What phones and tablets show: the board, to look at only | |
 | keyboard shortcuts | The dialog with all keys and what they do, which `?` opens. Not the key hints, which are the keys of the present action | `ShortcutsDialog.svelte`, with the table in `keys.ts` of the engine |
+| Description and tags | The dialog with the board's description and its tags, and its item in the main menu. Saving opens it when the description is missing. Its fields are Description and Tags. Not About malzeit, which is about the program | `DescriptionDialog.svelte`, `about.ts` in the engine |
 | user guide | The pages on the web that explain how to work with malzeit, opened with User guide in the main menu. "The guide" for short. Not the keyboard shortcuts, nor the help What shapes mean | `guide/` |
 | Zen Mode | Only the board shows, without the controls, and the person who switched it on cannot change it. Not the viewing page, not full screen and not a presentation, which would have slides | `zen` in `App.svelte` |
 
@@ -65,7 +66,9 @@ More parts of the page:
 
 | Name | What it is | Not |
 |---|---|---|
-| board | Everything that was drawn, with its grid and its palette. It is what is saved, shared and exported | drawing, document, page |
+| board | Everything that was drawn, with its grid, its palette, its description and its tags. It is what is saved, shared and exported | drawing, document, page |
+| description | A short text that says what the board is about. Saving asks for it. An image has a description of its own, for who cannot see it | summary, comment, title. The board's name is the file's name |
+| tag | One of the short words given to a board, so that its file is found again | label, topic, keyword |
 | canvas | The endless grey surface the board is drawn on. Use it only for the surface, as in "pan the canvas" | |
 | view | The part of the canvas the window shows, and its zoom | viewport, camera (`camera.ts` in the code) |
 | object | Any one thing on the board | element, item, entity |

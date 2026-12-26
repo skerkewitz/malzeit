@@ -1,0 +1,15 @@
+[
+  {"name": "Neither a description nor tags", "entry": {"id": "about", "type": "about"}, "taken": true},
+  {"name": "A description and two tags", "entry": {"id": "about", "type": "about", "description": "How login works\nand who asks whom", "tag:api": "API", "tag:sign-in": "sign-in"}, "taken": true},
+  {"name": "A tag of other letters under its lower case", "entry": {"id": "about", "type": "about", "tag:öffnen": "Öffnen"}, "taken": true},
+  {"name": "As long as they can be", "entry": {"id": "about", "type": "about", "description": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "tag:yyyyyyyyyyyyyyyyyyyyyyyyyyyyyy": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"}, "taken": true},
+  {"name": "More tags than a board can be given, as after two people added some at once", "entry": {"id": "about", "type": "about", "tag:00": "00", "tag:01": "01", "tag:02": "02", "tag:03": "03", "tag:04": "04", "tag:05": "05", "tag:06": "06", "tag:07": "07", "tag:08": "08", "tag:09": "09", "tag:10": "10", "tag:11": "11", "tag:12": "12", "tag:13": "13", "tag:14": "14", "tag:15": "15", "tag:16": "16", "tag:17": "17", "tag:18": "18", "tag:19": "19", "tag:20": "20", "tag:21": "21"}, "taken": true},
+  {"name": "A description that is too long", "entry": {"id": "about", "type": "about", "description": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}, "taken": false},
+  {"name": "A description that is no text", "entry": {"id": "about", "type": "about", "description": ["How login works"]}, "taken": false},
+  {"name": "A tag that is too long", "entry": {"id": "about", "type": "about", "tag:yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"}, "taken": false},
+  {"name": "A tag that is no text", "entry": {"id": "about", "type": "about", "tag:api": true}, "taken": false},
+  {"name": "An empty tag", "entry": {"id": "about", "type": "about", "tag:": ""}, "taken": false},
+  {"name": "A tag with a blank at its end", "entry": {"id": "about", "type": "about", "tag:api ": "API "}, "taken": false},
+  {"name": "A tag under another one's name", "entry": {"id": "about", "type": "about", "tag:api": "Login"}, "taken": false},
+  {"name": "A tag that is not under its lower case", "entry": {"id": "about", "type": "about", "tag:API": "API"}, "taken": false}
+]

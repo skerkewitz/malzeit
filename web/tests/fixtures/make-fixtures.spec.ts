@@ -514,6 +514,21 @@ test("make the fixtures of this version", async ({ page }) => {
   }
   await frame(page);
 
+  // What the board is about, where the version asks for it on saving.
+  await page.getByRole("button", { name: "Main menu" }).click();
+  const about = page.getByRole("menuitem", { name: "Description and tags" });
+  if (await about.count()) {
+    await about.click();
+    const dialog = page.getByRole("dialog", { name: "Description and tags" });
+    await dialog.getByRole("textbox", { name: "Description" }).fill("One of each kind of object");
+    for (const tag of ["Test", "API"]) {
+      await dialog.getByRole("textbox", { name: "Tags" }).fill(tag);
+      await page.keyboard.press("Enter");
+    }
+    await dialog.getByRole("button", { name: "Done" }).click();
+  } else await page.keyboard.press("Escape");
+  await frame(page);
+
   const held = await objects(page);
   const [download] = await Promise.all([page.waitForEvent("download"), page.keyboard.press("Control+s")]);
   await download.saveAs(join(OUT!, `${VERSION}.malzeit`));

@@ -207,7 +207,7 @@ a finished product (ADR-6J3TZBBB).
 | Feature | Why |
 |---|---|
 | Importers for databases and cloud accounts | A coding agent reads the source and draws what is asked for (ADR-6J6642C7). |
-| A store for boards | Boards are files and are kept elsewhere, for example in a Git repository (ADR-6J6642C7). A file has a line for each object, so that Git shows what changed (ADR-6J683VJX). A description and tags (issue #527) will make boards easier to find there. |
+| A store for boards | Boards are files and are kept elsewhere, for example in a Git repository (ADR-6J6642C7). A file has a line for each object, so that Git shows what changed (ADR-6J683VJX). A description, which saving asks for, and tags stand in one line near its start, so that a text search or a coding agent finds the right file (ADR-6J6ERJ3R). |
 | Several versions of a board | Out of scope. |
 | Asking the coding agent from the board | The agent runs on one person's machine with that person's rights, and a room has no accounts. If text on the board counted as an instruction, everyone with the link could tell the agent what to do (issue #284). |
 | Integrations with Jira and the like | Not what malzeit's users need. A way to add plugins may be worth a thought much later. |

@@ -3,7 +3,7 @@
 The root `CLAUDE.md` comes first. This file holds what a session working in `web/` otherwise
 finds out again each time.
 
-- The browser tests in `e2e/` read the board through `window.malzeit`: its objects, how they show with a drag or a preview (`drawn`), the
+- The browser tests in `e2e/` read the board through `window.malzeit`: its objects, its description and tags (`about`), how they show with a drag or a preview (`drawn`), the
   selection, the view, the people in the room, the pictures, and how the formatted text of a
   Markdown note, shape or text is laid out (`formattedText`: its place, lines, runs, fonts, what each run of code is, markers
   and links, as the tests read no glyphs; `noteLayout` gives a note's layout alone), and where the texts
@@ -34,6 +34,9 @@ finds out again each time.
   does; those of `server` and `room-server` are proven by `../server/tests/`.
 - `e2e/late.ts` holds back the scripts or the pictures a page asks for until the test lets them come, for what is
   pasted, inserted or restyled and ready only later (ADR-6J2T828A, ADR-6J2ZX14D).
+- Saving asks for the board's description when it has none. `save` in `e2e/files.ts` answers that dialog and gives the file; a test that
+  counts changes or undoes after a save calls `describe` first, as the answer is a change of the board. No test handles the dialog itself but
+  `about.spec.ts` and `about-room.spec.ts`.
 - `Board.tip(control)` rests the pointer on a control and gives its tooltip as
   "Name [key] detail"; the controls have no `title` to read.
 - The inspector shows a setting only in the popup of its row, so a test opens the row first: `Board.open(row)` gives the popup, and

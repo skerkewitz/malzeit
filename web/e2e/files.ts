@@ -2,11 +2,51 @@
 import { readFile } from "node:fs/promises";
 import type { Board, BoardObject } from "./fixtures";
 
-/** Presses `key` (Ctrl+S by default) and returns the downloaded file's name and content. */
-export async function save(board: Board, key = "Control+s"): Promise<{ name: string; text: string; data: { malzeit: number; objects: BoardObject[]; images?: Record<string, { type: string; data: string }> } }> {
-  const [download] = await Promise.all([board.page.waitForEvent("download"), board.page.keyboard.press(key)]);
+/** What the tests write into the dialog that asks for a description. */
+export const DESCRIPTION = "A board of the tests";
+
+/** The dialog Description and tags. */
+export const descriptionDialog = (board: Board) => board.page.getByRole("dialog", { name: "Description and tags" });
+
+/** Describes the board from the main menu, so that the next save asks for nothing: for a test in which that would be one
+ * more change of the board between two others. */
+export async function describe(board: Board, description = DESCRIPTION, ...tags: string[]): Promise<void> {
+  const dialog = descriptionDialog(board);
+  await board.menu("Description and tags");
+  await dialog.getByRole("textbox", { name: "Description" }).fill(description);
+  for (const tag of tags) {
+    await dialog.getByRole("textbox", { name: "Tags" }).fill(tag);
+    await dialog.getByRole("textbox", { name: "Tags" }).press("Enter");
+  }
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await dialog.waitFor({ state: "detached" });
+}
+
+type Entry = BoardObject & Record<string, unknown>;
+interface Saved {
+  name: string;
+  /** The file as it is, with the line of the description. */
+  text: string;
+  /** What the file holds, its description and tags apart from the other entries. */
+  data: { malzeit: number; objects: BoardObject[]; about: Entry | undefined; images?: Record<string, { type: string; data: string }> };
+}
+
+/** Saves the board with `key` or by what `key` does (Ctrl+S by default) and returns the downloaded file's name
+ * and content. The one place where the tests answer the dialog that asks for a description: it shows
+ * exactly when the board has none, and gets DESCRIPTION. */
+export async function save(board: Board, key: string | (() => Promise<void>) = "Control+s"): Promise<Saved> {
+  const missing = !(await board.about()).description;
+  const downloaded = board.page.waitForEvent("download");
+  await (typeof key === "string" ? board.page.keyboard.press(key) : key());
+  if (missing) {
+    await descriptionDialog(board).getByRole("textbox", { name: "Description" }).fill(DESCRIPTION);
+    await descriptionDialog(board).getByRole("button", { name: "Save" }).click();
+  }
+  const download = await downloaded;
   const text = await readFile((await download.path())!, "utf8");
-  return { name: download.suggestedFilename(), text, data: JSON.parse(text) };
+  const { objects, ...rest } = JSON.parse(text) as { malzeit: number; objects: Entry[] };
+  const isAbout = (o: Entry) => (o.type as string) === "about";
+  return { name: download.suggestedFilename(), text, data: { ...rest, objects: objects.filter((o) => !isAbout(o)), about: objects.find(isAbout) } };
 }
 
 /** Opens a file with the given name and content through the file chooser, which `trigger`
