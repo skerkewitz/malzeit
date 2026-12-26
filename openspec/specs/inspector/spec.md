@@ -915,7 +915,7 @@ objects are; the choices SHALL be in the row's popup and nowhere in the panel. A
 
 ### Requirement: The order of the rows
 The rows SHALL keep one order for every selection and tool. First come the colours: Fill, Outline or Line, Text and Paper. Then come Shape, Corners, Arc, Stroke,
-Shadow, Shadow colour, Route, Start, End, Font, Layout and Format. The row for the line colour SHALL be called Outline for shapes alone, and Line when a
+Shadow, Shadow colour, Route, Start, End, Font, Layout and Format. The row for the line colour SHALL be called Outline for shapes and frames alone, and Line when a
 connector or a pen stroke is selected as well.
 
 #### Scenario: The rows of an arrow
@@ -1050,7 +1050,7 @@ Whether it is unfolded SHALL hold until the page is reloaded.
 - **THEN** the outline is `#d0bfff`, and the popup is open with the palette unfolded, also when the user goes on to Fill
 
 ### Requirement: The kinds in the colour popup
-The popup of Fill SHALL have None, Plain, Linear and Radial at its top, that of an outline None and Plain. Text of shapes SHALL have As the outline and Own colour. The colours of lines, of
+The popup of Fill SHALL have None, Plain, Linear and Radial at its top, that of an outline None and Plain, and for frames Thin between them. Text of shapes SHALL have As the outline and Own colour. The colours of lines, of
 other texts and of notes SHALL have no kinds. Without a colour, the wheel, the sliders and the hex field SHALL NOT show, and a click on a colour SHALL choose Plain or Own
 colour with it. Where the objects differ, no kind SHALL look selected.
 
@@ -1124,7 +1124,7 @@ heading. They SHALL work in the panel itself and open no popup, but for the colo
 
 #### Scenario: A frame alone
 - **WHEN** one frame is selected
-- **THEN** the inspector shows its position and size, no row for a style, and its name and grids
+- **THEN** the inspector shows its position and size, the rows of its fill and its outline, and below them its name and grids
 
 ### Requirement: The colour of a text without its own
 Where a selected text takes its colour from the row Outline or Line, as the text of a connector and a loose text beside a shape do, the popup of that row SHALL say that these texts have the colour too.
@@ -1133,3 +1133,23 @@ For texts alone the row SHALL be called Text.
 #### Scenario: A loose text beside a shape with a text
 - **WHEN** a rectangle with a text and a loose text are selected, and the user picks white in the popup of Text and red in that of Outline
 - **THEN** the text in the rectangle is white, the loose text and the outline are red, and the popup of Outline says that other texts have its colour
+
+### Requirement: The style of a frame in the inspector
+Selected frames SHALL have the rows Fill, Outline and Stroke, with the popups shapes have. While a frame has its thin edge, Outline and Stroke SHALL say Thin, and while none of them has an outline there SHALL be no row Stroke. Thin in the popup of
+Outline SHALL give the selected frames their thin edge back and leave shapes as they are; Plain SHALL give a frame a solid line.
+
+#### Scenario: A new frame in the inspector
+- **WHEN** the user selects a new frame
+- **THEN** the rows are Fill `#ffffff`, Outline Thin and Stroke Thin, and below them stand its name and its grids
+
+#### Scenario: Away from the thin edge and back
+- **WHEN** a new frame is selected and the user picks a width of 6, then dashed, and then Thin in the popup of Outline
+- **THEN** its outline is grey and 6 wide, then dashed, and then the thin edge
+
+### Requirement: When a frame can have None
+For frames, None in the popup of Fill SHALL be greyed out while none of them has an outline, and None in the popup of Outline while none of
+them has a fill. The tooltip SHALL say why.
+
+#### Scenario: None for one and then for the other
+- **WHEN** a frame is selected and the user picks None as its outline, looks at Fill, picks Thin again and None as its fill, and looks at Outline
+- **THEN** None is greyed out in Fill the first time and in Outline the second time

@@ -162,17 +162,17 @@ describe("the controls", () => {
   const { outline: _, ...bare } = shape({ id: "b", width: 6 });
 
   it("offer None, and colour and width, only where they say something", () => {
-    expect(objectsStyle([bare])).toMatchObject({ colors: true, widths: true, shape: { outline: "solid", canLackOutline: false } });
-    expect(objectsStyle([filled])).toMatchObject({ colors: false, widths: false, width: null, shape: { outline: "none", canLackOutline: true } });
-    expect(objectsStyle([filled, { ...bare, color: "#1971c2" }])).toMatchObject({ colors: true, color: "#1971c2", widths: true, width: 6, shape: { outline: "solid", outlined: null, canLackOutline: true } });
+    expect(objectsStyle([bare])).toMatchObject({ colors: true, widths: true, area: { outline: "solid", canLackOutline: false } });
+    expect(objectsStyle([filled])).toMatchObject({ colors: false, widths: false, width: null, area: { outline: "none", canLackOutline: true } });
+    expect(objectsStyle([filled, { ...bare, color: "#1971c2" }])).toMatchObject({ colors: true, color: "#1971c2", widths: true, width: 6, area: { outline: "solid", edge: null, canLackOutline: true } });
     expect(objectsStyle([filled, arrow])).toMatchObject({ colors: true, color: "#1e1e1e", width: 2 });
-    expect(objectsStyle([shape()])).toMatchObject({ colors: true, width: 12, shape: { outline: "solid", canLackOutline: false } });
+    expect(objectsStyle([shape()])).toMatchObject({ colors: true, width: 12, area: { outline: "solid", canLackOutline: false } });
   });
 
   it("show for the shape tool what the next shape will have", () => {
     const state = { ...DEFAULT_STYLE, tool: "shape", outline: "none" } as const;
-    expect(toolStyle({ ...state, fill: BLUE })).toMatchObject({ colors: false, widths: false, shape: { outline: "none", canLackOutline: true } });
-    expect(toolStyle({ ...state, fill: null })).toMatchObject({ colors: true, widths: true, shape: { outline: "solid", canLackOutline: false } });
+    expect(toolStyle({ ...state, fill: BLUE })).toMatchObject({ colors: false, widths: false, area: { outline: "none", canLackOutline: true } });
+    expect(toolStyle({ ...state, fill: null })).toMatchObject({ colors: true, widths: true, area: { outline: "solid", canLackOutline: false } });
     expect(toolStyle({ ...state, tool: "pen", fill: BLUE })).toMatchObject({ colors: true, widths: true });
   });
 });

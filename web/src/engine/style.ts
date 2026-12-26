@@ -1,9 +1,10 @@
 // The colours and widths new objects are drawn with, and the fill, outline and kind of new
 // shapes (drawing-style and shape-tools specs).
-import { cornersOf, DEFAULT_TEXT_SIZE, isEven, isRadius, formOf, isFormMeaning, isShapeEntry, kindOf, meaningOf, OUTLINE_STYLES, pickedTextSize, ROUNDED_RADIUS, shapePaths, storedCorners } from "./shapes";
+import { cornersOf, DEFAULT_TEXT_SIZE, isEven, isRadius, formOf, isFormMeaning, isShapeEntry, kindOf, meaningOf, OUTLINE_STYLES, pickedTextSize, outlineOf, ROUNDED_RADIUS, shapePaths, storedCorners } from "./shapes";
 import { CURVE_DEPTH, headsOf, routeOf, viaOf } from "./connectorPath";
 import { CONNECTOR_TEXT_SIZE } from "./connectorText";
 import { colorIn } from "./color";
+import { asRect, relooked } from "./frameLook";
 import { holdsEnds } from "./lineEnds";
 import { hasCodeBlock } from "./markdown";
 import { definitionOf } from "./objects";
@@ -191,10 +192,11 @@ export function newEndsIn({ ends }: Pick<Style, "ends">, o: BoardObject): { ends
   return ends === "flat" && holdsEnds(o) ? { ends } : {};
 }
 
-/** `object` with the line colour `color`; notes, diagrams, images and frames are left as they are,
+/** `object` with the line colour `color`, a frame as its outline; notes, diagrams and images are left as they are,
  * and so is everything for what is no colour (drawing-style spec, "Style applies to the
  * selection"). */
 export function recoloured(object: BoardObject, color: string): BoardObject {
+  if (object.type === "frame") return relooked(object, (rect) => recoloured(rect, color), true);
   const next = colorIn(color);
   return next && definitionOf(object).look === "line" ? ({ ...object, color: next } as BoardObject) : object;
 }
@@ -272,9 +274,10 @@ export function rewrapped(object: BoardObject, wrap: boolean): BoardObject {
   return next;
 }
 
-/** `object` at `width`: lines and shapes take the width; texts, notes, diagrams and images are
+/** `object` at `width`: lines, shapes and frames take the width; texts, notes, diagrams and images are
  * left as they are, and so is everything for what is no width. */
 export function rewidened(object: BoardObject, width: number): BoardObject {
+  if (object.type === "frame") return relooked(object, (rect) => rewidened(rect, width), true);
   const next = widthOf(width, widthsFor(object).most);
   if (next === null || !("width" in object) || definitionOf(object).look !== "line") return object;
   return { ...object, width: next } as BoardObject;
@@ -367,8 +370,10 @@ export function reradiused(object: BoardObject, change: RadiusChange): BoardObje
   return next;
 }
 
-/** A shape with the fill `fill`, or none for null. A gradient goes on from the new colour, and goes with the fill; anything else is left as it is. */
+/** A shape or a frame with the fill `fill`, or none for null. A gradient goes on from the new colour, and goes with the fill; anything else is
+ * left as it is, and so is a frame that would have neither a fill nor an outline. */
 export function refilled(object: BoardObject, fill: string | null): BoardObject {
+  if (object.type === "frame") return fill === null && outlineOf(asRect(object)) === "none" ? object : relooked(object, (rect) => refilled(rect, fill));
   if (object.type !== "shape") return object;
   const color = fill === null ? undefined : colorIn(fill);
   if (color === null) return object;
@@ -392,8 +397,9 @@ export function rewritten(object: BoardObject, textColor: string | null): BoardO
   return next;
 }
 
-/** A shape with the outline style `outline`; anything else is left as it is. */
+/** A shape or a frame with the outline style `outline`; anything else is left as it is. */
 export function reoutlined(object: BoardObject, outline: OutlineStyle): BoardObject {
+  if (object.type === "frame") return relooked(object, (rect) => reoutlined(rect, outline), outline !== "none");
   if (object.type !== "shape" || !OUTLINE_STYLES.some((o) => o.value === outline)) return object;
   const next = { ...object };
   if (outline === "solid") delete next.outline;

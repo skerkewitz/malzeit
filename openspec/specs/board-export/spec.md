@@ -387,11 +387,16 @@ A PNG and an SVG SHALL show the curved sides of a polygon as the board does, wit
 - **WHEN** the user exports a filled polygon whose curves run out of its box as SVG
 - **THEN** the SVG has the curves as curves, and the picture is larger than the box by what is outside
 
-
-
 ### Requirement: Gradients in an export
 A PNG and an SVG SHALL show gradients as the board does, with the opacity of their colours.
 
 #### Scenario: Gradients in an SVG
 - **WHEN** the user exports a shape with a gradient to a see-through colour as SVG
 - **THEN** it holds a gradient with both colours, the second with its opacity
+
+### Requirement: Frames in an exported image
+An exported image SHALL show the fill and the outline of frames as the board does at 100%, a thin edge as one unit wide, and SHALL hold all of a thick outline.
+
+#### Scenario: Export a styled frame
+- **WHEN** the user exports a frame with a gradient and a dashed outline 24 wide as SVG
+- **THEN** the image has the gradient and the dashed line, and reaches 12 units further on each side than the frame, besides its margin

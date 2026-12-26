@@ -1,5 +1,5 @@
 {
-  "version": 20,
+  "version": 21,
   "colours": {
     "line": {"black": "#1e1e1e", "red": "#e03131", "blue": "#1971c2", "green": "#2f9e44", "orange": "#f08c00", "grey": "#868e96"},
     "note": {"yellow": "#ffec99", "orange": "#ffd8a8", "pink": "#fcc2d7", "purple": "#d0bfff", "blue": "#a5d8ff", "green": "#b2f2bb"},
@@ -53,7 +53,7 @@
     },
     "frame": {
       "needs": {"x": "number", "y": "number", "w": "above 0", "h": "above 0", "name": "text frame-name"},
-      "can": {"grids": "grids", "layer": "switch"}
+      "can": {"grids": "grids", "layer": "switch", "fill": "colour fill-or-none", "gradient": "gradient", "outline": "word outline", "color": "colour line", "width": "above 0"}
     },
     "image": {
       "needs": {"x": "number", "y": "number", "w": "above 0", "h": "above 0", "picture": "picture"},

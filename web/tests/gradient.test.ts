@@ -92,10 +92,10 @@ describe("what the controls make of a fill", () => {
   });
 
   it("shows what the shapes share", () => {
-    expect(objectsStyle([graded()]).shape!.gradient).toEqual({ kind: "linear", second: { value: DARK }, linear: { angle: 180 }, radial: null });
-    expect(objectsStyle([graded(radial)]).shape!.gradient).toMatchObject({ radial: { x: 50, y: 50, reach: 50 } });
-    expect(objectsStyle([graded(), plain]).shape!.gradient).toMatchObject({ kind: null, second: { value: DARK } });
-    expect(objectsStyle([plain]).shape!.gradient).toEqual({ kind: "plain", second: null, linear: null, radial: null });
+    expect(objectsStyle([graded()]).area!.gradient).toEqual({ kind: "linear", second: { value: DARK }, linear: { angle: 180 }, radial: null });
+    expect(objectsStyle([graded(radial)]).area!.gradient).toMatchObject({ radial: { x: 50, y: 50, reach: 50 } });
+    expect(objectsStyle([graded(), plain]).area!.gradient).toMatchObject({ kind: null, second: { value: DARK } });
+    expect(objectsStyle([plain]).area!.gradient).toEqual({ kind: "plain", second: null, linear: null, radial: null });
   });
 });
 

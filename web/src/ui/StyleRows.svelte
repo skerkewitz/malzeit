@@ -3,7 +3,7 @@
   // "The popup of a row"). Which rows there are and what they say is worked out in inspectorRows.ts. The parent makes a new one for another
   // selection, so that what was typed or dragged goes to the objects it was meant for.
   import { untrack } from "svelte";
-  import { outlineOf, type BoardObject, type StyleChanges } from "../engine";
+  import { areaOf, outlineOf, type BoardObject, type StyleChanges } from "../engine";
   import ArcPopup from "./ArcPopup.svelte";
   import ChoiceRow from "./ChoiceRow.svelte";
   import ColorPopup from "./ColorPopup.svelte";
@@ -54,7 +54,7 @@
     preview: (changes, of) => onpreview(changes, of ?? ids),
   };
   /** What has a line, for the settings of lines. */
-  let lined = $derived(selected.length ? selected.filter((o) => o.type !== "shape" || outlineOf(o) !== "none").map((o) => o.id) : undefined);
+  let lined = $derived(selected.length ? selected.filter((o) => (areaOf(o) ? outlineOf(areaOf(o)!) !== "none" : true)).map((o) => o.id) : undefined);
 
   let last: Row[] = [];
   let rows = $derived.by(() => (last = kept(inspectorRows(choice, drawn), last)));
@@ -70,8 +70,8 @@
 </script>
 
 {#snippet popup(id: RowId)}
-  {#if id === "fill" && choice.shape}
-    <FillPopup shape={choice.shape} {give} />
+  {#if id === "fill" && choice.area}
+    <FillPopup area={choice.area} {give} />
   {:else if id === "line"}
     <LinePopup {choice} name={lineName(choice)} follows={textsFollow(drawn)} {give} />
   {:else if id === "text" && choice.shape?.textColor}

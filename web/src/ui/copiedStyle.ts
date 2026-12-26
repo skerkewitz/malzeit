@@ -69,6 +69,7 @@ function shown(name: StyleAttribute, value: StyleDifference["from"]): ShownValue
   if (name === "gradient") return { text: nameOf(FILL_CHOICES, "plain") };
   if (typeof value === "object" && value !== null && !("blur" in value)) return { text: new Set(value).size === 1 ? round(value[0]) : value.map(round).join(", ") };
   if (name === "letterSpacing") return { text: `${shownSpacing(Number(value))}%` };
+  if (name === "width" && value === 0) return { text: "Thin" };
   if (name === "opacity") return { text: `${round(Number(value) * 100)}%` };
   const key = (value as string | number | null) ?? (name === "textColor" ? AS_OUTLINE : name === "font" ? SYSTEM_FONT : NO_FILL).value;
   const colours = COLOURS[name];

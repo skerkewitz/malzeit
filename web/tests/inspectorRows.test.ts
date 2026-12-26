@@ -27,7 +27,8 @@ describe("the rows and their order", () => {
     expect(names(note)).toEqual(["Paper", "Font", "Format"]);
     expect(names(text)).toEqual(["Text", "Font", "Layout", "Format"]);
     expect(names(stroke)).toEqual(["Line", "Stroke"]);
-    expect(names({ id: "f", type: "frame", x: 0, y: 0, w: 9, h: 9, name: "" })).toEqual([]);
+    expect(names({ id: "f", type: "frame", x: 0, y: 0, w: 9, h: 9, name: "" })).toEqual(["Fill", "Outline", "Stroke"]);
+    expect(names({ id: "i", type: "image", x: 0, y: 0, w: 9, h: 9, picture: "p" })).toEqual(["Shadow"]);
   });
 
   it("keep it for objects of several kinds, with the paper of the note beside the line", () => {

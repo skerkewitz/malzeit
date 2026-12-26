@@ -2,7 +2,7 @@
   // The colours, widths and shape controls of a StyleChoice in one row, for the quick bar and the tool option bars; the inspector has its own
   // (StyleRows.svelte). Line colours come with the widths; note colours
   // come alone. Shapes add their kind and fill, as
-  // menus, when only shapes are selected, and the corners when only rectangles are (quick-bar
+  // menus, when only shapes are selected, frames their fill, and the corners when only rectangles are (quick-bar
   // spec, "Shapes in the quick bar", "Text colour in the quick bar", "Corners in the quick bar"). The quick bar shows the line
   // colour as one button that opens the palette (`colorMenu`), right after the fill; the tool option bar of the pen and the highlighter
   // shows them side by side (quick-bar spec, "The line colour in the
@@ -39,6 +39,7 @@
 
   let connector = $derived(choice.connector);
   let shape = $derived(choice.shape);
+  let area = $derived(choice.area);
   let onNotes = $derived(choice.kind === "note");
   let colors = $derived(onNotes ? noteFills() : choice.highlights ? highlightColors() : lineColors());
   /** The highlighter's colours have names of their own, and stand first in the quick bar's palette. */
@@ -74,14 +75,23 @@
   <span class={["letter", { mixed: now === null }]} style:--ink={now === AS_OUTLINE.value ? (choice.color ?? undefined) : swatchOf(now)}>A</span>
 {/snippet}
 
+{#snippet fillButton()}
+  {#if area}
+    <ColorMenu label="Fill" tip={{ label: "Fill", detail: colorName(area.fill) }} value={area.fill} none={area.canLackFill ? NO_FILL : undefined} onpick={(fill) => onchange(fillChange(fill))} onpreview={preview(fillChange)} triggerClass="ui-icon-btn ui-small menu-btn">
+      {#snippet trigger(now)}<span class={["ui-color fill", swatchLook(now)]} style:background={swatchOf(now)}></span><Icon name="chevronDown" size={10} />{/snippet}
+    </ColorMenu>
+  {/if}
+{/snippet}
+
+{#if area?.onlyFrames}
+  {@render fillButton()}
+{/if}
 {#if choice.kind}
   {#if shape && choice.onlyShapes}
     <ChoiceMenu label="Shape" tip={{ label: "Shape", detail: nameOf(KINDS, shape.kind) }} groups={KIND_GROUPS} selected={shape.kind} onpick={(shapeKind) => onchange({ shapeKind })} triggerClass="ui-icon-btn ui-small menu-btn">
       {#snippet trigger()}<Icon name={kindIcon(shape?.kind ?? null)} size={16} /><Icon name="chevronDown" size={10} />{/snippet}
     </ChoiceMenu>
-    <ColorMenu label="Fill" tip={{ label: "Fill", detail: colorName(shape.fill) }} value={shape.fill} none={NO_FILL} onpick={(fill) => onchange(fillChange(fill))} onpreview={preview(fillChange)} triggerClass="ui-icon-btn ui-small menu-btn">
-      {#snippet trigger(now)}<span class={["ui-color fill", swatchLook(now)]} style:background={swatchOf(now)}></span><Icon name="chevronDown" size={10} />{/snippet}
-    </ColorMenu>
+    {@render fillButton()}
     {#if colorFirst && choice.colors}{@render colorButton()}{/if}
     {#if shape.textColor}
       {const value = $derived(shape.textColor.value)}

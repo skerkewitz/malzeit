@@ -36,6 +36,7 @@ export {
   type Picture,
   type PictureSettings,
 } from "./picture";
+export { areaOf, EDGE_COLOR, isThin } from "./frameLook";
 export { directionOf, FILL_KINDS, gradientOf, reachOf, secondOf, type FillKind } from "./gradient";
 export { endOf, isArcLine, MAX_HOLE, startOf } from "./arc";
 export { kindOfShadow, MAX_SHADOW_BLUR, MAX_SHADOW_OFFSET, SHADOW_KINDS, shadowLookOf, type ShadowKind } from "./shadow";

@@ -1,7 +1,7 @@
 // The rows of the inspector (inspector spec, "One row for each property"): which there are for a selection or a tool, in
 // what order, and what each says. Everything here is worked out from the style and the objects as they show now, so that the
 // rows follow a drag, a preview and the others in the room. StyleRows.svelte draws them and has the popup of each.
-import { connectorTextSize, cornersOf, DEFAULT_TEXT_SIZE, directionOf, endOf, endsOf, entryOf, gradientOf, isArcLine, kindOfShadow, outlineOf, secondOf, shadowLookOf, showsEnds, smoothness, startOf, wrapsCode, type BoardObject, type DashStyle, type HeadShape, type ShapeObject } from "../engine";
+import { areaOf, connectorTextSize, cornersOf, DEFAULT_TEXT_SIZE, directionOf, EDGE_COLOR, endOf, endsOf, entryOf, gradientOf, isArcLine, isThin, kindOfShadow, outlineOf, secondOf, shadowLookOf, showsEnds, smoothness, startOf, wrapsCode, type BoardObject, type DashStyle, type HeadShape, type ShapeObject } from "../engine";
 import type { Choice } from "./choice";
 import type { IconName } from "./icons";
 import type { StyleChoice } from "./styleChoice";
@@ -43,6 +43,9 @@ interface Paint {
 
 const plainPaint = (color: string): Paint => ({ says: color, dot: swatchOf(color)!, isColor: true });
 const NO_PAINT: Paint = { says: "None", dot: "none", isColor: false };
+/** The thin edge of a frame. */
+const THIN = "Thin";
+const THIN_PAINT: Paint = { says: THIN, dot: EDGE_COLOR, isColor: false };
 
 function fillPaint(o: ShapeObject): Paint {
   const g = gradientOf(o);
@@ -69,23 +72,28 @@ function painted(paints: readonly Paint[]): Pick<InspectorRow, "value" | "dots" 
 const given = <T>(objects: readonly BoardObject[], of: (o: BoardObject) => readonly T[], next: readonly (T | null | undefined)[]): T[] => (objects.length ? objects.flatMap(of) : next.filter((v): v is T => v !== null && v !== undefined));
 
 const ifShape = <T>(o: BoardObject, of: (s: ShapeObject) => T): T[] => (o.type === "shape" ? [of(o)] : []);
+const ifArea = <T>(o: BoardObject, of: (area: ShapeObject) => T): T[] => {
+  const area = areaOf(o);
+  return area ? [of(area)] : [];
+};
 const ifLine = <T>(o: BoardObject, of: (l: Lines) => T): T[] => (o.type === "connector" ? [of(o)] : []);
 
-/** What the row for the colour of lines is called: only a shape has an outline, and only for texts is it the text's. */
+/** What the row for the colour of lines is called: only shapes and frames have an outline, and only for texts is it the text's. */
 export function lineName(choice: StyleChoice): "Outline" | "Line" | "Text" {
-  return choice.lines ? "Line" : choice.shape ? "Outline" : choice.texts ? "Text" : "Line";
+  return choice.lines ? "Line" : choice.area ? "Outline" : choice.texts ? "Text" : "Line";
 }
 
 /** Whether texts of `objects` take the colour of the row Outline or Line without being its name. */
 export function textsFollow(objects: readonly BoardObject[]): boolean {
-  const loose = objects.some((o) => o.type === "text") && objects.some((o) => o.type === "shape" || o.type === "connector" || o.type === "stroke");
+  const loose = objects.some((o) => o.type === "text") && objects.some((o) => o.type === "shape" || o.type === "frame" || o.type === "connector" || o.type === "stroke");
   return loose || objects.some((o) => o.type === "connector" && [o.text, o.startText, o.endText].some((t) => t?.trim()));
 }
 
 function linePaints(choice: StyleChoice, objects: readonly BoardObject[]): Paint[] {
-  if (!objects.length) return [choice.shape?.outlined === false ? NO_PAINT : plainPaint(choice.color!)];
+  if (!objects.length) return [choice.area?.edge === "none" ? NO_PAINT : plainPaint(choice.color!)];
   return objects.flatMap((o) => {
-    if (o.type === "shape") return [outlineOf(o) === "none" ? NO_PAINT : plainPaint(o.color)];
+    const area = areaOf(o);
+    if (area) return [outlineOf(area) === "none" ? NO_PAINT : o.type === "frame" && isThin(o) ? THIN_PAINT : plainPaint(area.color)];
     return o.type === "connector" || o.type === "stroke" || o.type === "text" ? [plainPaint(o.color)] : [];
   });
 }
@@ -113,22 +121,25 @@ function arcRow(objects: readonly BoardObject[]): string {
 }
 
 function strokeRow(choice: StyleChoice, objects: readonly BoardObject[]): Omit<InspectorRow, "id" | "name"> {
-  const lined = objects.filter((o) => o.type !== "shape" || outlineOf(o) !== "none");
-  const widths = distinct(given(lined, (o) => (o.type === "shape" || o.type === "connector" || o.type === "stroke" ? [o.width] : []), [choice.width])).sort((a, b) => a - b);
+  // Shapes, and frames as the rectangles they look like; the thin edge has no width and no line style.
+  const lined = objects.flatMap((o) => (o.type === "frame" && isThin(o) ? [] : [areaOf(o) ?? o])).filter((o) => o.type !== "shape" || outlineOf(o) !== "none");
+  const thin = !!choice.area?.thin;
+  const next = objects.length ? [] : [choice.width];
+  const widths = distinct(given(lined, (o) => (o.type === "shape" || o.type === "connector" || o.type === "stroke" ? [o.width] : []), next)).sort((a, b) => a - b);
   const styles = distinct(
     given<DashStyle>(
       lined,
       (o) => (o.type === "shape" ? [outlineOf(o) as DashStyle] : o.type === "connector" ? [o.dash ?? "solid"] : o.type === "stroke" ? ["solid"] : []),
-      [choice.connector?.dash ?? (choice.shape?.outline as DashStyle | undefined) ?? "solid"],
+      objects.length ? [] : [choice.connector?.dash ?? (choice.area?.outline as DashStyle | undefined) ?? "solid"],
     ),
   );
   const ends = distinct(given(objects, (o) => (showsEnds(o) ? [endsOf(o)] : []), [choice.ends?.value]));
   const flat = ends.length > 1 ? ["some flat"] : ends[0] === "flat" ? ["flat"] : [];
-  const value = [listed(widths.map(String), "widths"), ...flat].join(", ");
+  const value = [listed([...(thin ? [THIN] : []), ...widths.map(String)], "widths"), ...flat].join(", ");
   return {
     value,
     says: [value, ...styles].join(", "),
-    ...(styles.length === 1 && { line: { width: widths.length === 1 ? widths[0] : 2, dash: styles[0] } }),
+    ...(styles.length === 1 && !thin && { line: { width: widths.length === 1 ? widths[0] : 2, dash: styles[0] } }),
   };
 }
 
@@ -178,17 +189,17 @@ function formatRow(choice: StyleChoice, objects: readonly BoardObject[]): string
 /** The rows from top to bottom, for `objects` as they show now, or without any for the next ones of a tool. A new row goes here; its popup
  * is in StyleRows.svelte. */
 export function inspectorRows(choice: StyleChoice, objects: readonly BoardObject[]): InspectorRow[] {
-  const { shape, connector, shadow } = choice;
+  const { area, shape, connector, shadow } = choice;
   const nextFill = (): Paint[] => {
-    if (!shape || !shape.fill || !isColor(shape.fill)) return [NO_PAINT];
-    const { kind, second } = shape.gradient;
-    return [kind === "linear" || kind === "radial" ? gradientPaint(kind, shape.fill, second!.value!, 180) : plainPaint(shape.fill)];
+    if (!area || !area.fill || !isColor(area.fill)) return [NO_PAINT];
+    const { kind, second } = area.gradient;
+    return [kind === "linear" || kind === "radial" ? gradientPaint(kind, area.fill, second!.value!, 180) : plainPaint(area.fill)];
   };
   const textPaints = () => objects.flatMap((o) => (o.type === "shape" && o.text ? [o.textColor === undefined ? { says: "As the outline", dot: swatchOf(o.color)!, isColor: false } : plainPaint(o.textColor)] : []));
   const custom = objects.map(shadowLookOf).flatMap((look) => (look && typeof look === "object" ? [plainPaint(look.color)] : []));
   const rows: (InspectorRow | null | false)[] = [
-    !!shape && { id: "fill", name: "Fill", ...painted(objects.length ? objects.flatMap((o) => ifShape(o, fillPaint)) : nextFill()) },
-    (choice.colors || !!shape) && { id: "line", name: lineName(choice), ...painted(linePaints(choice, objects)) },
+    !!area && { id: "fill", name: "Fill", ...painted(objects.length ? objects.flatMap((o) => ifArea(o, fillPaint)) : nextFill()) },
+    (choice.colors || !!area) && { id: "line", name: lineName(choice), ...painted(linePaints(choice, objects)) },
     !!shape?.textColor && { id: "text", name: "Text", ...painted(textPaints()) },
     !!choice.paper && { id: "paper", name: "Paper", ...painted(given(objects, (o) => (o.type === "note" ? [o.color] : []), [choice.paper.value]).map(plainPaint)) },
     !!shape && { id: "shape", name: "Shape", ...choiceRow(given(objects, (o) => ifShape(o, entryOf), [shape.kind]), KINDS, "shapes", kindIcon) },

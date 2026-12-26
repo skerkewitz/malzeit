@@ -41,8 +41,10 @@ import type { Arranged, BoardEntry, BoardObject } from "./types";
  * - the opacity of objects and groups as a whole (ADR-6J4VT1RN);
  * - smooth corners of polygons (ADR-6J4ZK2WZ);
  * - shadows of shapes and images (ADR-6J5JK3YK).
+ * Version 21, of malzeit 0.16.0, adds:
+ * - frames with a fill and an outline (ADR-6J68EGTA).
  * Files with a higher one come from a newer malzeit. */
-export const FORMAT_VERSION = 20;
+export const FORMAT_VERSION = 21;
 /** The version whose strokes hold their points as compact text (ADR-6HRH9JCS). */
 const COMPACT_VERSION = 4;
 /** The version malzeit 0.2.0 wrote, the first with the `images` table. */
@@ -194,6 +196,8 @@ export function readBoard(data: unknown, options: { picturesElsewhere?: boolean 
   // - `opacity` and `groupOpacity`: without them an object and its groups show in full (ADR-6J4VT1RN).
   // - `shadow` of shapes and images: without it they have none (ADR-6J5JK3YK).
   // - `smooth` on polygons: without it all corners are sharp (ADR-6J4ZK2WZ).
+  // Nor the one to version 21, which only adds:
+  // - `fill`, `gradient`, `outline`, `color` and `width` of frames: without them one is white with a thin edge, as before (ADR-6J68EGTA).
   const compact = data.malzeit >= COMPACT_VERSION;
   for (const raw of data.objects) {
     const o = compact ? readStored(raw) : checkedEntry(raw);

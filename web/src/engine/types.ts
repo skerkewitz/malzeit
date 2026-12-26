@@ -336,6 +336,14 @@ export interface FrameObject extends Arranged {
   /** It stands in the drawing order with all it holds as one thing; without it, it lies below
    * everything beside it (order.ts). */
   layer?: true;
+  /** Its look, by the names a shape has for it (frameLook.ts, which reads them): white when left out, and "none" for no fill. */
+  fill?: string;
+  gradient?: Gradient;
+  /** "none" counts only while the frame has a fill. */
+  outline?: "dashed" | "dotted" | "none";
+  color?: string;
+  /** Left out for the thin edge, which is a pixel wide at every zoom; then there is no colour, and no line style but "none". */
+  width?: number;
 }
 
 export type BoardObject = Stroke | ConnectorObject | ShapeObject | TextObject | NoteObject | MermaidObject | ImageObject | FrameObject;

@@ -289,11 +289,11 @@ end the menu SHALL hold the switch Keep first in place, which leaves it open.
 - **THEN** their tops are level, and the menu offered no Distribute
 
 ### Requirement: Grids in the quick bar
-When the selection is one frame, the quick bar SHALL hold Grids, Delete and More.
+When the selection is one frame, the quick bar SHALL hold Fill, Grids, Delete and More.
 
 #### Scenario: A frame
 - **WHEN** one frame is selected
-- **THEN** the quick bar shows Grids, Delete and More
+- **THEN** the quick bar shows Fill, Grids, Delete and More
 
 ### Requirement: Grids popover
 Grids SHALL open a popover with the frame's list of grids (see `frames`): for each grid its kind,
@@ -576,3 +576,10 @@ yet, so that the board shows the old value again. A press outside SHALL close it
 #### Scenario: Escape in the text size control
 - **WHEN** a text of size 24 is selected, and the user types 48 into the quick bar's text size control and presses Escape
 - **THEN** the board showed the text at 48, it is at 24 again, the control is closed, the text is selected and there is no change to undo for it
+
+### Requirement: The fill of frames in the quick bar
+When only frames are selected, the quick bar SHALL hold their fill, as for shapes, and nothing of their outline. It SHALL offer No fill only while one of them has an outline.
+
+#### Scenario: Fill a frame from the bar
+- **WHEN** a frame is selected and the user picks a colour under Fill in the quick bar
+- **THEN** the frame has that fill, and the bar has neither a line colour nor a width

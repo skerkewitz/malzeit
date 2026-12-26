@@ -22,7 +22,7 @@
   import type { StyleAction } from "./copiedStyle";
   import ScalePopover from "./ScalePopover.svelte";
   import StyleControls from "./StyleControls.svelte";
-  import { barStyle } from "./styleChoice";
+  import { barStyle, barTargets } from "./styleChoice";
   import { bands, hierarchyPanel, overviewMap, searchPanel, takesPlace } from "./overBoard.svelte";
   import { coversPage } from "./Popup.svelte";
   import { tooltip } from "./tooltip.svelte";
@@ -119,10 +119,12 @@
     return engine.describe(ids);
   });
   let style = $derived(barStyle(objects));
+  /** What the style in the bar is for. */
+  let styled = $derived(barTargets(objects).map((o) => o.id));
 
   /** The bar changes its own objects, a pinned one in place of the selected ones; new objects take over the style
    * from either. */
-  const restyle = (changes: StyleChanges, of?: string[]) => engine.applyStyle(changes, of ?? ids);
+  const restyle = (changes: StyleChanges, of?: string[]) => engine.applyStyle(changes, of ?? styled);
 
   // --- the words for connectors (quick-bar spec, "Connectors in the quick bar") ----------------
 
@@ -343,7 +345,7 @@
     {#if locked}
       <Button class="ui-text-btn" tip={{ label: unlocking, key: KEYS.lock, detail: "Locked objects cannot be changed" }} icon="unlock" iconSize={14} text={unlocking} onclick={arrange("unlock")} />
     {:else}
-      <StyleControls choice={style} {ids} colorMenu onchange={restyle} onpreview={(changes, of) => engine.previewStyle(changes, of ?? ids)} />
+      <StyleControls choice={style} ids={styled} colorMenu onchange={restyle} onpreview={(changes, of) => engine.previewStyle(changes, of ?? styled)} />
       {#if style.onlyConnectors}
         <ChoiceMenu label="Word" tip={{ label: "Word on the line", detail: ARROW_RULE }} items={words} selected={word} onpick={pickWord} triggerClass="ui-text-btn">
           {#snippet trigger()}Word<Icon name="chevronDown" size={10} />{/snippet}
@@ -398,7 +400,7 @@
           onclick={() => (popPinnedHere ? onshowpinned(frame.id) : details ? closeDetails() : (details = true))}
         />
       {/if}
-      {#if style.colors || style.onlyShapes || info.diagram || image || info.frame}<span class="ui-divider"></span>{/if}
+      {#if style.colors || style.onlyShapes || info.diagram || image || style.area?.onlyFrames}<span class="ui-divider"></span>{/if}
       {#if aligning.length}<MoreMenu items={aligning} option={{ label: KEEP_FIRST.label, on: es.keepFirst, set: (on) => engine.setKeepFirst(on) }} label="Align" icon="align" tip={{ label: "Align", detail: "Lines the objects up or spaces them evenly" }} />{/if}
       <!-- Spelled out for frames alone, whose bar has the room. -->
       {const inWords = $derived(info.selection.contents && info.selection.onlyFrames)}

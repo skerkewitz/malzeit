@@ -419,7 +419,7 @@
               <p class="ui-hint" role="status">No shape found.</p>
             {/if}
           </section>
-        {:else if !es.diagramLook && !image && !frame && !selectionStyle.kind && !selectionStyle.font && es.selection.alignable < MIN_TO_ALIGN}
+        {:else if !es.diagramLook && !image && !selectionStyle.area && !selectionStyle.kind && !selectionStyle.font && es.selection.alignable < MIN_TO_ALIGN}
           <p class="ui-hint footnote">
             Select a Mermaid diagram to see and edit its source here, an image to see its details and name it, or pen strokes to tidy them up
             into shapes.
