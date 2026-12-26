@@ -2,9 +2,11 @@
 // export and on the overview map. The rules without a browser are in tests/frame-look.test.ts, and people in a room and the
 // coding agent in frame-style-room.spec.ts.
 import { readFile } from "node:fs/promises";
+import * as links from "./boardLinks";
 import { openFile, save } from "./files";
 import { type Board, type BoardObject, expect, test } from "./fixtures";
 import { open, rows } from "./inspectorRows";
+import { zen } from "./zen";
 
 const [RED, BLACK, GREY, WHITE, LIGHT_BLUE] = ["#e03131", "#1e1e1e", "#adb5bd", "#ffffff", "#d0ebff"];
 /** A frame from (300, 300) to (700, 550). */
@@ -267,4 +269,69 @@ test("A dark frame on the map: it is black there too", async ({ board }) => {
       return [...c.getContext("2d")!.getImageData(Math.round(((x - box.left) * c.width) / box.width), Math.round(((y - box.top) * c.height) / box.height), 1, 1).data];
     }, middle);
   await expect.poll(seen).toEqual([30, 30, 30, 255]);
+});
+
+test("a styled frame in Zen Mode keeps its fill and outline, without its grid", { tag: "@regression" }, async ({ board }) => {
+  const columns = { kind: "columns", count: 2, align: "stretch", gutter: 20, margin: 20, size: 60, offset: 0, color: RED, opacity: 1 };
+  await open(board, frame({ fill: BLACK, color: LIGHT_BLUE, width: 24, grids: [columns] }));
+  await away(board);
+  // In the first column, between the two, and on the outer half of the outline.
+  const seen = async () => [await colour(board, 400, 450), await colour(board, 500, 450), await colour(board, 294, 450)];
+  expect(await seen()).toEqual([RED, BLACK, LIGHT_BLUE]);
+  await zen(board);
+  await board.frame();
+  expect(await seen()).toEqual([BLACK, BLACK, LIGHT_BLUE]);
+  await board.press("Escape");
+  await board.frame();
+  expect(await seen()).toEqual([RED, BLACK, LIGHT_BLUE]);
+});
+
+test("a frame's style that is taken back gives the same file, also with Thin", { tag: "@regression" }, async ({ board }) => {
+  await open(board, frame({ fill: LIGHT_BLUE, gradient, outline: "dashed", color: BLACK, width: 6 }));
+  const styled = await save(board);
+  await board.press("Control+a");
+  await (await board.style("No fill")).click();
+  await expect.poll(async () => (await get(board)).fill).toBe("none");
+  await board.press("Control+z");
+  expect((await save(board)).text).toBe(styled.text);
+  await openFile(board, "again.malzeit", styled.text);
+  expect((await save(board)).text).toBe(styled.text);
+
+  await open(board, frame());
+  const plain = await save(board);
+  await board.press("Control+a");
+  await board.width(6);
+  await (await board.style("Thin edge")).click();
+  await expect.poll(() => get(board)).toEqual(frame());
+  expect((await save(board)).text).toBe(plain.text);
+});
+
+test("a link to a styled frame: More and the inspector copy it, and in an SVG it leads to the frame's fill, outline and name", { tag: "@regression" }, async ({ board, page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const copied = () => page.evaluate(() => navigator.clipboard.readText());
+  await links.open(board, { ...links.frame("Retro", 700, 300), fill: LIGHT_BLUE, gradient, outline: "dashed", color: RED, width: 12 }, links.note("[topics](#3f2a91bc)"));
+  await board.click(700, 450);
+  expect(await board.selection()).toEqual([links.FRAME]);
+  await board.quickBar().getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Copy link", exact: true }).click();
+  await expect.poll(copied).toBe("[Retro](#3f2a91bc)");
+  await page.evaluate(() => navigator.clipboard.writeText(""));
+  await board.inspector().getByRole("button", { name: "About this object" }).click();
+  await page.getByRole("menuitem", { name: "Copy link", exact: true }).click();
+  await expect.poll(copied).toBe("[Retro](#3f2a91bc)");
+  await board.press("Escape");
+
+  await board.press("Control+a");
+  await board.press("Control+Shift+E");
+  const dialog = page.getByRole("dialog", { name: "Export" });
+  const [file] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: "Download SVG" }).click()]);
+  const svg = await readFile((await file.path())!, "utf8");
+  const other = await context.newPage();
+  const target = await other.evaluate((svg) => {
+    const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
+    const target = doc.getElementById(doc.querySelector("a")!.getAttribute("href")!.slice(1))!;
+    return { name: target.textContent!.trim(), filled: target.querySelector('[fill^="url(#fill-gradient"]') !== null, dashed: target.querySelector("[stroke-dasharray]") !== null };
+  }, svg);
+  await other.close();
+  expect(target).toEqual({ name: "Retro", filled: true, dashed: true });
 });

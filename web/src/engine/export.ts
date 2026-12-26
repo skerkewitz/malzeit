@@ -1,6 +1,7 @@
 // Images of the board, drawn from its objects (board-export spec, ADR-6J5CE0DS): a PNG through
 // the board's own drawing code, and an SVG written from the same geometry, with each Mermaid
 // diagram as the SVG Mermaid drew.
+import { deadLinks, targetOf } from "./boardLinks";
 import { innerFrames } from "./frames";
 import { around, type Box } from "./box";
 import { opacityOf, opaque } from "./color";
@@ -68,7 +69,7 @@ export function pictureScale(area: Box): number {
 
 /** A canvas that shows `area` with `objects` drawn as the board draws them, at `scale` pixels per board
  * unit. At `zoom`, the titles of frames are as large as on a board zoomed to it; those of `untitled`, else
- * of the frames in others of `objects`, are not drawn. */
+ * of the frames in others of `objects`, are not drawn. `isDead` says which links lead nowhere on the board, of which `objects` can be a part. */
 export function drawArea(
   objects: BoardObject[],
   area: Box,
@@ -79,6 +80,7 @@ export function drawArea(
   picture?: PictureLook,
   zoom = 1,
   untitled: ReadonlySet<string> = innerFrames(objects),
+  isDead: (href: string) => boolean = deadLinks(objects),
 ): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.min(PNG_MAX_SIDE, Math.round(area.w * scale)));
@@ -89,7 +91,7 @@ export function drawArea(
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
   ctx.setTransform(scale, 0, 0, scale, -area.x * scale, -area.y * scale);
-  drawObjects(new CanvasPainter(ctx, 1 / zoom, look, picture), objects, measure, (p, o) => definitionOf(o).draw(p, o, measure, untitled.has(o.id)));
+  drawObjects(new CanvasPainter(ctx, 1 / zoom, look, picture, undefined, isDead), objects, measure, (p, o) => definitionOf(o).draw(p, o, measure, untitled.has(o.id)));
   return canvas;
 }
 
@@ -101,9 +103,10 @@ export function drawPng(
   look?: DiagramLook,
   picture?: PictureLook,
   untitled?: ReadonlySet<string>,
+  isDead?: (href: string) => boolean,
 ): HTMLCanvasElement | null {
   const area = exportArea(objects, measure, untitled);
-  return area && drawArea(objects, area, pngScale(area), measure, background, look, picture, 1, untitled);
+  return area && drawArea(objects, area, pngScale(area), measure, background, look, picture, 1, untitled, isDead);
 }
 
 /** An SVG document of `objects` in board units, or null for none. `look` gives the drawings of
@@ -117,11 +120,21 @@ export function toSvg(
   look?: DiagramLook,
   pictureOf?: (name: string) => Picture | undefined,
   untitled: ReadonlySet<string> = innerFrames(objects),
+  isDead: (href: string) => boolean = deadLinks(objects),
 ): string | null {
   const area = exportArea(objects, measure, untitled);
   if (!area) return null;
-  const painter = new SvgPainter(ascent, look, pictureOf);
-  drawObjects(painter, objects, measure, (p, o) => definitionOf(o).draw(p, o, measure, untitled.has(o.id)));
+  const painter = new SvgPainter(ascent, look, pictureOf, isDead, (href) => targetOf(objects, href)?.id ?? null);
+  const places: { id: string; from: number; to: number }[] = [];
+  drawObjects(painter, objects, measure, (p, o) => {
+    const from = painter.body.length;
+    definitionOf(o).draw(p, o, measure, untitled.has(o.id));
+    places.push({ id: o.id, from, to: painter.body.length });
+  });
+  // What a link leads to is one element with an id; the places are in drawing order and do not overlap.
+  for (const { id, from, to } of places.reverse()) {
+    if (painter.linked.has(id)) painter.body.splice(from, to - from, `<g id="${attr(svgId(id))}">`, ...painter.body.slice(from, to), "</g>");
+  }
   const fonts = embeddedFonts(painter.used.files());
   const defs = [...(fonts ? [`<style>\n${fonts}\n</style>`] : []), ...painter.defs];
   const body = [...(background === "white" ? [`<rect ${boxAttributes(area)} fill="#ffffff"/>`] : []), ...painter.body];
@@ -134,6 +147,9 @@ export function toSvg(
   ].join("\n");
 }
 
+/** The id of the object `id` in an SVG: a name there cannot start with a digit. */
+const svgId = (id: string): string => `object-${id}`;
+
 /** The attributes of `line` without its colour. */
 function strokeOf({ width, flat, dash }: Omit<NonNullable<Paint["line"]>, "color">): string {
   return ` stroke-width="${n(width)}" stroke-linecap="${flat ? "butt" : "round"}" stroke-linejoin="round"${dash?.length ? ` stroke-dasharray="${dash.map(n).join(" ")}"` : ""}`;
@@ -145,6 +161,8 @@ class SvgPainter implements Painter {
   readonly defs: string[] = [];
   readonly body: string[] = [];
   readonly used = new UsedCharacters();
+  /** The objects that links in it lead to. */
+  readonly linked = new Set<string>();
   private papers = 0;
   /** The ids of the clip paths so far. */
   private readonly clips = new Set<string>();
@@ -157,8 +175,11 @@ class SvgPainter implements Painter {
 
   constructor(
     private readonly ascent: Ascent,
-    private readonly look?: DiagramLook,
-    private readonly pictureOf?: (name: string) => Picture | undefined,
+    private readonly look: DiagramLook | undefined,
+    private readonly pictureOf: ((name: string) => Picture | undefined) | undefined,
+    readonly isDead: (href: string) => boolean,
+    /** The ID of the object in the SVG that a link on the board leads to, or null. */
+    private readonly targetIn: (href: string) => string | null,
   ) {}
 
   /** Rectangles and ellipses stay SVG rectangles and ellipses, which other programs edit as
@@ -271,10 +292,19 @@ class SvgPainter implements Painter {
         const family = familyOf(r.font);
         const font = `${letters(r.font)}${r.font.italic ? ' font-style="italic"' : ""}${family === common ? "" : ` font-family="${attr(family)}"`}`;
         const element = `<text x="${n(r.middle === undefined ? r.x : middleOf(r.middle, r.size, r.font))}" y="${n(r.top + HALF_LEADING * r.size + this.ascent(r.size, r.font))}" font-size="${n(r.size)}"${r.color ? ` ${colored("fill", r.color)}` : ""}${r.middle === undefined ? "" : ' text-anchor="middle"'}${font} xml:space="preserve" style="white-space: pre">${text(r.text)}</text>`;
-        return r.link ? `<a href="${attr(r.link)}" target="_blank" rel="noopener noreferrer">${element}</a>` : element;
+        return r.link ? this.linkAround(r.link, element) : element;
       }),
       "</g>",
     );
+  }
+
+  /** `element` as a link to `href`; a link to an object that is not in the SVG stays text. */
+  private linkAround(href: string, element: string): string {
+    if (!href.startsWith("#")) return `<a href="${attr(href)}" target="_blank" rel="noopener noreferrer">${element}</a>`;
+    const id = this.targetIn(href);
+    if (id === null) return element;
+    this.linked.add(id);
+    return `<a href="#${attr(svgId(id))}">${element}</a>`;
   }
 
   /** The attribute that cuts what is drawn to `within`, the clip path made for the last note. */

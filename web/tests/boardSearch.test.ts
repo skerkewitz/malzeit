@@ -159,3 +159,20 @@ describe("the words at an angle", () => {
     expect([x + w / 2, y + h / 2, angle]).toEqual([expect.closeTo(500), expect.closeTo(350), 30]);
   });
 });
+
+describe("going to the target of a link (formatted-text spec, 'Going to an object by a link')", () => {
+  it("moves the view as to a hit, with the search closed", () => {
+    open([note("far", 5000, 5000, "x"), note("near", 400, 300, "")]);
+    search.close();
+    search.showObject("near");
+    expect(view).toEqual({ x: 0, y: 0, zoom: 1 });
+    expect(went).toBe(1);
+    search.showObject("far");
+    expect(view.zoom).toBe(1);
+    expect(view.x + 500).toBeCloseTo(5050);
+    expect(selected).toEqual([]);
+    expect(search.state()).toBeNull();
+    search.showObject("gone");
+    expect(went).toBe(2);
+  });
+});

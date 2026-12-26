@@ -178,9 +178,10 @@ frames around what is in sight stay at the top of the list, so that one always s
 **Zen Mode leaves only the board.** For showing a board in a call, `Z` or the button in the bottom left corner takes every control away and
 makes the board read-only for this person (ADR-6J3F3EKB). The button that leaves it is at the same place, so a second click undoes the first. It is faint, so
 that it does not disturb what is shown, and says "Leave Zen Mode" with its key once the pointer or the keyboard focus is on it. That stands in the place
-of a tooltip, as Zen Mode shows no tooltips and no key hints. Notices and the message that the connection is lost still show. A new control does not
-show in Zen Mode, and what it has open ends before Zen Mode begins. A key that only moves the view, such as `1`, works there, as the wheel and Space do.
-The laser pointer works there with its key too, as its trail is not on the board, and the mouse pointer alone says that it is on (ADR-6J41JTXY).
+of a tooltip, as Zen Mode shows no tooltips and no key hints. Notices and the message that the connection is lost still show. The grids
+are not drawn, as they are aids for drawing, and no setting changes for that. A new control does not show in Zen Mode, and what it has open ends before Zen Mode begins. A key that only moves the view, such as `1`, works there, as the wheel and Space do.
+The laser pointer is on there from the start, as one wants to circle things while showing a board and its trail is not on it (ADR-6J41JTXY); the mouse pointer
+alone says so, and `K` lets a drag move the view instead.
 
 **Typing ends the same way everywhere.** What was typed goes to the object it was typed for, also when the next press is on
 another one. Enter takes it, and Escape leaves the field: a text is kept, a number dropped (ADR-6J34TPM6). Then the keys are the
@@ -286,7 +287,7 @@ description or a diagram's source. A popup would only hide them.
 **The heading says what is selected.** It names one object by its kind, several of one kind by their number,
 and mixed ones as objects, with the kinds in the tooltip. A Mermaid diagram goes by its type with "(Mermaid)", as a
 flowchart can also be drawn with shapes. The start of the ID is in the menu with three dots beside the name of one object, because
-only few need it: people who tell a coding agent which object they mean. A click copies it. A heading below does
+only few need it: people who tell a coding agent which object they mean. A click copies it. Copy link stands below it, as a link is made from the same ID. A heading below does
 not repeat the name. The names come from the engine's definition of each type of object, so a new type brings its
 own. A long name takes a second line; the menu keeps its place.
 
@@ -299,7 +300,7 @@ at that end, where the hand is, and it goes away with Escape or a press beside i
 
 **Actions on a selection go into the quick bar's More menu.** More (⋮), at the end of the quick
 bar before the pin, lists everything that can be done with the bar's objects, each with its key:
-clipboard actions first (Copy, Cut, Duplicate, Copy style, and Paste style and Paste parts of style… once a style is copied), then editing (Edit text, for a connector also Edit text at start and Edit text at end, Swap heads when two heads of a connector differ, Edit mind map, Edit source, Convert to shapes for a flowchart, Rename), then
+clipboard actions first (Copy, Cut, Duplicate, Copy style, Paste style and Paste parts of style… once a style is copied, and Copy link for one object), then editing (Edit text, for a connector also Edit text at start and Edit text at end, Swap heads when two heads of a connector differ, Edit mind map, Edit source, Convert to shapes for a flowchart, Rename), then
 arranging (Select connected when lines or arrows lead to more, Group, Ungroup or Remove frame, Rotate right and Rotate left, Scale…, the drawing order, Lock), then what makes something else of the objects and leaves them as they are (Convert to Mermaid, Export…), and Delete last. A new action
 on a selection
 joins the group it belongs to there; only one used very often also gets a button on the bar, as
@@ -420,8 +421,8 @@ Build it from the shared components in `web/src/ui/`, so that it behaves like th
 Every control but a button that says all in its text gets a tooltip, never a `title`: `tip` on a `Button`, and `{@attach tooltip(…)}` from
 `web/src/ui/tooltip.svelte.ts` on what is no button.
 Something on the board that does more than its object, such as a link in a note, gets the same
-tooltip through `tipAt`, with the click that does it as its key: Ctrl+click opens a link
-(ADR-6HWPPGJK) and ticks a box of a checklist (ADR-6HX080GS), so that a plain click still picks
+tooltip through `tipAt`, with the click that does it as its key: Ctrl+click opens a link, or goes to the object on the board it leads to
+(ADR-6J688RHJ), and ticks a box of a checklist (ADR-6HX080GS), so that a plain click still picks
 the object.
 
 Its icon comes from [Lucide](https://lucide.dev), the set the other standard icons come from

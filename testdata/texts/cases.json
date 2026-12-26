@@ -36,6 +36,7 @@
    {"id":"plain","type":"text","x":0,"y":0,"text":"nothing special","size":24,"color":"#1e1e1e","font":"sans","markdown":true},
    {"id":"marks","type":"text","x":0,"y":0,"text":"a*b*c __bold__ ***both*** \\*no\\* 2 * 3 * 4 _in_word_ **open `x` ~~~no~~~ ``a ` b``","size":24,"color":"#1e1e1e","font":"sans","markdown":true},
    {"id":"links","type":"text","x":0,"y":0,"text":"(see https://example.com/a_(b).) [x](javascript:alert(1)) [**b**](mailto:a@b.c) https://","size":24,"color":"#1e1e1e","font":"sans","markdown":true},
+   {"id":"links to objects","type":"text","x":0,"y":200,"text":"[Retro](#3f2a91bc) [\\*all\\*](#3F2A91BC-5d1e-4c07-9a3b-0e6f7d8c9b1a) [x](#Retro) [y](#3f2a91b) [z](#3f2a91bc-5d1e)","size":24,"color":"#1e1e1e","font":"sans","markdown":true},
    {"id":"nested","type":"text","x":0,"y":0,"text":"- a\n  - b\n    - c\n - d\n12) e\n+ f\n### g ##","size":24,"color":"#1e1e1e","font":"sans","markdown":true}
   ], "expected": {
    "md": {"w":748.608,"h":318},
@@ -49,6 +50,7 @@
    "plain": {"w":172.224,"h":30},
    "marks": {"w":673.128,"h":30},
    "links": {"w":729.984,"h":30},
+   "links to objects": {"w":647.88,"h":30},
    "nested": {"w":100.104,"h":214.5}
   }},
  {"name": "notes", "objects": [

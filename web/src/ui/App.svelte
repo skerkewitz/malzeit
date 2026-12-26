@@ -11,6 +11,7 @@
     DEFAULT_PALETTE,
     DEFAULT_STYLE,
     boardData,
+    fileText,
     isMindmap,
     newBoard,
     parseBoard,
@@ -261,8 +262,6 @@
   function onPageKey(e: KeyboardEvent): void {
     if (viewing || e.repeat || e.defaultPrevented || takesTyping(e.target as Element | null)) return;
     const id = keyOf(e, "board");
-    // The laser pointer ends before Zen Mode does.
-    if (zen && id === "leave" && engine?.endLaser()) return e.preventDefault();
     const key = id && pageKeys[zen && id === "leave" ? "zen" : id];
     if (!key || (zen && !key.zen) || engine?.busy()) return;
     e.preventDefault();
@@ -270,9 +269,9 @@
   }
 
   $effect(() => {
-    const [current, on, links] = [engine, looking, !viewing];
+    const [current, on, inZen] = [engine, looking, !viewing && zen];
     if (viewing) zen = false;
-    untrack(() => current?.setViewOnly(on, links));
+    untrack(() => current?.setViewOnly(on, inZen));
     if (!on) return;
     source = null;
     mindmap = null;
@@ -311,7 +310,8 @@
   $effect.pre(() => {
     overviewMap.at = mapAt;
     searchPanel.at = searchAt;
-    if (searchAt) engine?.search.setCovered({ ...bands, panel: searchAt, map: mapAt });
+    // Zen Mode has no controls, and links on the board work there too.
+    engine?.search.setCovered({ ...(looking ? { top: 0, bottom: 0 } : bands), panel: searchAt ?? { x: 0, y: 0, w: 0, h: 0 }, map: mapAt });
   });
 
   /** Opens the search on the board, or goes back into its field. What is being written or edited ends as with a press elsewhere. */
@@ -511,7 +511,7 @@
     if (absent.size) await Promise.all([...absent].map((n) => pictures.whenSettled(n)));
     name ??= defaultName(new Date());
     const { data, missing } = boardData(objects, (n) => pictures.get(n));
-    download(name + EXTENSION, boardBlob(JSON.stringify(data)));
+    download(name + EXTENSION, boardBlob(fileText(data)));
     if (missing) message = "Some pictures could not be loaded, so their images are not in the file.";
     unsaved = missing > 0;
     rooms.keeper.detailsChanged();
@@ -785,7 +785,8 @@
         return tipAt(hover.rect, { label: target.smooth ? "Smooth corner" : "Sharp corner", key: keyLabel("Alt+click"), detail });
       }
       const key = keyLabel("Ctrl+click");
-      tipAt(hover.rect, target.kind === "link" ? { label: "Open link", key, detail: target.href } : { label: target.checked ? "Untick" : "Tick", key });
+      if (target.kind === "link" && target.to === null) return tipAt(hover.rect, { label: "Dead link", detail: "The object is not on this board" });
+      tipAt(hover.rect, target.kind === "link" ? { label: target.to === undefined ? "Open link" : "Go to", key, detail: target.to ?? target.href } : { label: target.checked ? "Untick" : "Tick", key });
     });
     const stopHints = created.onKeyHints((next) => (hints = next));
     const stopConflicts = created.onTextConflict((next) => (conflict = next));

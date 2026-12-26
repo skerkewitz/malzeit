@@ -7,6 +7,7 @@ export { MIN_TO_ALIGN, MIN_TO_DISTRIBUTE, type AlignCommand } from "./align";
 export type { ArrangeCommand } from "./arrange";
 export { canSwapHeads, type StyleChanges } from "./commands";
 export { hasStyle, type StyleAttribute, type StyleDifference } from "./copiedStyle";
+export { linkTo, SHORT_ID } from "./boardLinks";
 export type { SearchState } from "./boardSearch";
 export { notForBoard, takesTyping } from "./boardEvents";
 export {
@@ -22,7 +23,7 @@ export { HELD_KEYS, KEY_SECTIONS, KEY_TABLE, keyOf, type KeyId, type KeysAt } fr
 export { PICTURE_FILE_TYPES } from "./boardClipboard";
 export type { BoardPicture } from "./boardPicture";
 export type { Background, Shown } from "./export";
-export { boardData, checkedEntry, FORMAT_VERSION, parseBoard, readStored, storedForm, storedObject, storedPatch, type BoardError } from "./format";
+export { boardData, checkedEntry, fileText, FORMAT_VERSION, parseBoard, readStored, storedForm, storedObject, storedPatch, type BoardError } from "./format";
 export { applyPatches, IndexedObjects, patchedIds, type Patch } from "./patch";
 export { decodePoints } from "./strokes";
 export { mended, textIn } from "./ticks";

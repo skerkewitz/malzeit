@@ -27,6 +27,7 @@ import { legendFor } from "./legend";
 import { forgetLayouts } from "./layoutCache";
 import { createLayers } from "./layers";
 import { keyOnTop } from "./order";
+import { deadLinks, targetOf } from "./boardLinks";
 import { createSearch, type BoardSearch } from "./boardSearch";
 import { createOverview, type Overview, type OverviewState } from "./overview";
 import { canRotate, rotate, type RotateCommand } from "./rotate";
@@ -273,9 +274,11 @@ export interface Engine {
   resetZoom(): void;
   /** Whether the board is only looked at: every press on it moves the view, and the keys and pasting
    * change nothing (page-layout spec, "The viewing page does not change the board"). Turning it on ends what
-   * is being drawn or written and selects nothing. The commands of this interface work as before. With
-   * `openLinks`, Ctrl+click opens a link (formatted-text spec, "Opening a link in Zen Mode"). */
-  setViewOnly(on: boolean, openLinks?: boolean): void;
+   * is being drawn or written and selects nothing. The commands of this interface work as before. `inZen` says that
+   * it is for Zen Mode, not the viewing page: the laser pointer is on at first (laser-pointer spec, "The laser pointer in
+   * Zen Mode"), no grid is drawn (page-layout spec, "No grids in Zen Mode"), and Ctrl+click
+   * opens a link (formatted-text spec, "Opening a link in Zen Mode"). */
+  setViewOnly(on: boolean, inZen?: boolean): void;
   /** The box around the objects `ids` that are on the board, in screen pixels from the
    * canvas's top left corner; null when none is. Read-only, for controls placed beside them. */
   boxOf(ids: string[]): Area | null;
@@ -467,8 +470,6 @@ export interface Engine {
   receiveTrails(id: string, pieces: unknown): void;
   /** Sets the colour of the user's own trails, that of their pointer in the room, or null for the one without a room. */
   setLaserColor(color: string | null): void;
-  /** Goes from the laser pointer back to panning in Zen Mode; false when it is not on there. */
-  endLaser(): boolean;
   /** Where the pointer is on the board, or null while it is not over the board. */
   pointerPosition(): { x: number; y: number } | null;
   /** The part of the board the canvas shows. */
@@ -630,11 +631,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   let press: Press = { at: [0, 0], moved: false, selection: null, live: [], view: null };
   /** Whether the board is only looked at (setViewOnly). */
   let viewOnly = false;
-  /** Whether Ctrl+click opens links while it is. */
-  let linksOpen = false;
+  /** Whether it is so for Zen Mode, and not on the viewing page. */
+  let zen = false;
   /** Whether the laser pointer is on in Zen Mode, where a drag then draws its trail in place of panning. `tool` is then
    * the laser, while `toolName` stays the one that is active after leaving. */
-  const lasing = (): boolean => viewOnly && linksOpen && tool === tools.laser;
+  const lasing = (): boolean => zen && tool === tools.laser;
   const trails = new OwnTrails();
   let laserColor = LASER_RED;
   /** Whether the last press on the canvas was a finger's; a double click does not say what made it. */
@@ -662,6 +663,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     view: () => view,
     tool: () => tool,
     writing: (id) => connectorWriter.writing(id),
+    drawsGrids: () => !zen,
     keepFirst: () => keepFirst,
     diagram: (o) => diagrams.look(o),
     picture: (o) => images.look(o),
@@ -794,6 +796,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       for (const listener of editorListeners) listener(id, at ? { x, y } : null);
     },
     openLink(href) {
+      if (href.startsWith("#")) {
+        const target = targetOf(board.objects, href);
+        if (target) search.showObject(target.id);
+        return;
+      }
       window.open(href, "_blank", "noopener,noreferrer");
     },
     tick(id, line, place) {
@@ -932,7 +939,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   /** The link that a click at `at` with the keys `keys` opens while the board is only looked at. */
   function linkToOpen(at: ScreenPoint, keys: Held): string | null {
-    if (!viewOnly || !linksOpen || !keys.ctrl || keys.shift || keyboard.space()) return null;
+    if (!zen || !keys.ctrl || keys.shift || keyboard.space()) return null;
     const [x, y] = toCanvas(view, ...at);
     return tools.select.linkAt({ x, y });
   }
@@ -1799,10 +1806,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   /** Escape during a drag: the board, the selection and the view are as at the press, but for what others
    * changed since, and nothing is recorded. What the press itself ended, such as writing, stays ended. The
-   * button may still be down; what it does until it comes up is ignored. In Zen Mode, which opens links, only the
-   * view can have changed; the viewing page takes no notice of the key. False without a drag. */
+   * button may still be down; what it does until it comes up is ignored. In Zen Mode only the view
+   * and the trail of the laser pointer can have changed; the viewing page takes no notice of the key. False without a drag. */
   function giveUpDrag(): boolean {
-    if (gesture.kind === "none" || (viewOnly && !linksOpen)) return false;
+    if (gesture.kind === "none" || (viewOnly && !zen)) return false;
     const { kind } = gesture;
     gesture = { kind: "none" };
     if (kind === "tool") {
@@ -1995,8 +2002,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
   }
 
   /** See Engine. */
-  function setViewOnly(on: boolean, openLinks = false): void {
-    linksOpen = openLinks;
+  function setViewOnly(on: boolean, inZen = false): void {
+    if (zen !== (on && inZen)) sceneChanged();
+    zen = on && inZen;
     if (on === viewOnly) return;
     if (gesture.kind === "tool") {
       gesture = { kind: "none" };
@@ -2013,6 +2021,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       clearSelection();
       context.targetHovered(null);
       settle();
+      if (zen) tool = tools.laser;
     }
     viewOnly = on;
     hoverAgain();
@@ -2020,11 +2029,12 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     if (gesture.kind === "none") arrivals.dragEnded();
   }
 
-  /** Switches the laser pointer in Zen Mode; the tool that was active before is so again after leaving. */
-  function setLasing(on: boolean): boolean {
-    if (!viewOnly || !linksOpen || gesture.kind !== "none" || on === lasing()) return false;
+  /** Goes from the laser pointer to panning in Zen Mode, or back; false elsewhere and during a drag. The tool that was
+   * active before is so again after leaving. */
+  function toggleLaser(): boolean {
+    if (!zen || gesture.kind !== "none") return false;
     // Select does nothing here: a press pans.
-    tool = on ? tools.laser : tools[toolName === "laser" ? "select" : toolName];
+    tool = lasing() ? tools.select : tools.laser;
     updateCursor();
     return true;
   }
@@ -2058,7 +2068,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       insertDiagram: () => void insertDiagram(),
       toggleGrid: () => setGrid({ on: !board.grid().on }),
       toggleKeepTool: () => setKeepTool(!keepTool),
-      toggleLaser: () => setLasing(!lasing()),
+      toggleLaser,
       openSelected,
       backToSelect() {
         if (toolName === "select") return false;
@@ -2337,9 +2347,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       // the image is made.
       const drawn = Promise.all([whenFontsReady(FONTS_WAIT), ...objects.flatMap((o) => (o.type === "mermaid" || o.type === "image" ? [doneDrawing(o)] : []))]);
       if (format === "svg")
-        return drawn.then(() => new Blob([toSvg(objects, measure, ascent, background, diagrams.look, (name) => images.pictures.get(name), untitled)!], { type: "image/svg+xml" }));
+        return drawn.then(() => new Blob([toSvg(objects, measure, ascent, background, diagrams.look, (name) => images.pictures.get(name), untitled, deadLinks(board.objects))!], { type: "image/svg+xml" }));
       return drawn.then(() => {
-        const canvas = drawPng(objects, measure, background, diagrams.look, images.look, untitled)!;
+        const canvas = drawPng(objects, measure, background, diagrams.look, images.look, untitled, deadLinks(board.objects))!;
         return new Promise<Blob>((resolve, reject) =>
           canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("The browser could not draw the image."))), "image/png"),
         );
@@ -2415,7 +2425,6 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       liveChanged();
       updateCursor();
     },
-    endLaser: () => setLasing(false),
     pointerPosition() {
       if (!pointer) return null;
       const [x, y] = toCanvas(view, ...pointer);

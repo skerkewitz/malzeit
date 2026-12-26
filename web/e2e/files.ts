@@ -3,9 +3,10 @@ import { readFile } from "node:fs/promises";
 import type { Board, BoardObject } from "./fixtures";
 
 /** Presses `key` (Ctrl+S by default) and returns the downloaded file's name and content. */
-export async function save(board: Board, key = "Control+s"): Promise<{ name: string; data: { malzeit: number; objects: BoardObject[]; images?: Record<string, { type: string; data: string }> } }> {
+export async function save(board: Board, key = "Control+s"): Promise<{ name: string; text: string; data: { malzeit: number; objects: BoardObject[]; images?: Record<string, { type: string; data: string }> } }> {
   const [download] = await Promise.all([board.page.waitForEvent("download"), board.page.keyboard.press(key)]);
-  return { name: download.suggestedFilename(), data: JSON.parse(await readFile((await download.path())!, "utf8")) };
+  const text = await readFile((await download.path())!, "utf8");
+  return { name: download.suggestedFilename(), text, data: JSON.parse(text) };
 }
 
 /** Opens a file with the given name and content through the file chooser, which `trigger`

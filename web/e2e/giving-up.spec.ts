@@ -344,6 +344,17 @@ test("Give up a drag while cropping: the drag before it stays, and the second Es
 
 test("Give up panning in Zen Mode: the view goes back, and the next Escape leaves Zen Mode", async ({ board, page }) => {
   await zen(board);
+  await page.mouse.move(600, 400);
+  await page.mouse.down({ button: "middle" });
+  await page.mouse.move(700, 450, { steps: 3 });
+  await board.frame();
+  expect((await board.view()).x).toBe(-100);
+  await board.press("Escape");
+  await page.mouse.up({ button: "middle" });
+  expect((await board.view()).x).toBe(0);
+  await expect(leaveZen(page)).toBeVisible();
+  // The left button, after K.
+  await board.press("k");
   const before = await board.view();
   await hold(board, [600, 400], [700, 450]);
   expect((await board.view()).x).toBe(before.x - 100);
@@ -375,7 +386,7 @@ test("a drag and Zen Mode: Z does nothing during a drag, Escape gives it up with
   // With the button still held.
   await zen(board);
   await letGo(board);
-  // Z does nothing during a pan either.
+  // Z does nothing while a trail is drawn either.
   await hold(board, [600, 400], [700, 450]);
   await board.press("z");
   await expect(leaveZen(page)).toBeVisible();

@@ -69,7 +69,7 @@ export interface ToolContext {
   /** A text the user finished would replace someone else's: the UI asks which to keep
    * (shared-board spec, "Asked before a text is replaced"). */
   textConflict(conflict: TextConflict): void;
-  /** Opens the checked address `href` in a new tab that cannot reach this page (ADR-6HWPPGJK). */
+  /** Opens the checked address `href` in a new tab that cannot reach this page, or shows the object on the board it leads to. */
   openLink(href: string): void;
   /** Ticks or unticks the box on line `line` of the text of the object `id`, of a connector the one at
    * `place`, as one change. */
@@ -94,9 +94,9 @@ export interface ToolContext {
   pictureOf(o: ImageObject): CanvasImageSource | null;
 }
 
-/** What Ctrl+click or Cmd+click acts on in a formatted text, with its box on the board: a link,
- * which it opens (ADR-6HWPPGJK), or a box of a checklist, which it ticks (ADR-6HX080GS). */
-export type TextTarget = { kind: "link"; href: string; box: Box } | { kind: "check"; id: string; place: TextPlace; line: number; checked: boolean; box: Box };
+/** What Ctrl+click or Cmd+click acts on in a formatted text, with its box on the board: a link, `to` being the name of the object on the board it leads to or null when that is not there,
+ * which it opens, or a box of a checklist, which it ticks (ADR-6HX080GS). */
+export type TextTarget = { kind: "link"; href: string; box: Box; to?: string | null } | { kind: "check"; id: string; place: TextPlace; line: number; checked: boolean; box: Box };
 
 /** A corner of the selected polygon, which Alt+click switches between sharp and smooth, with the box of its handle on
  * the board; `removable`: a double-click takes it away. */

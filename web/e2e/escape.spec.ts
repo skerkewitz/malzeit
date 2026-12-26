@@ -134,7 +134,7 @@ const STATES: [name: string, begin: (board: Board) => Promise<unknown>, shows: (
   ["the search without a hit, with the pen", (b) => b.press("p").then(() => find(b, "nowhere")), panel],
   ["the overview map, with the pen", (b) => b.press("w").then(() => b.press("p")), (p) => p.getByRole("img", { name: "Overview map" })],
   ["Zen Mode", (b) => b.press("p").then(() => zen(b)), leaveZen],
-  ["the laser pointer in Zen Mode", (b) => b.press("p").then(() => zen(b)).then(() => b.press("k")), leaveZen],
+  ["panning with the left button in Zen Mode", (b) => b.press("p").then(() => zen(b)).then(() => b.press("k")), leaveZen],
 ];
 
 for (const keepTool of [true, false]) {

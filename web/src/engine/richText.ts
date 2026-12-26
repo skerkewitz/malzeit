@@ -1,5 +1,5 @@
 // Formatted text: the parsed form a note's Markdown is read into (markdown.ts), and its layout in
-// lines of runs, each run in one font (ADR-6J5CE0D7), for notes, shapes and texts. Links are a span property, drawn underlined (ADR-6HWPPGJK).
+// lines of runs, each run in one font (ADR-6J5CE0D7), for notes, shapes and texts. Links are a span property, drawn underlined, and one that leads nowhere on the board faint and dashed.
 import type { Box } from "./box";
 import { CODE_COLORS, CODE_PAPER, type CodeInk } from "./codeColors";
 import { colouredCode } from "./codeTokens";
@@ -17,7 +17,7 @@ export interface SpanStyle {
   italic?: true;
   strike?: true;
   code?: true;
-  /** The address the span links to, already checked by allowedLink (markdown.ts). */
+  /** The address the span links to, already checked by allowedLink or boardAddress (markdown.ts). */
   link?: string;
   /** What it is in the code of a block that shows in colours (ADR-6J02G2WY). */
   ink?: CodeInk;
@@ -61,6 +61,9 @@ const CODE_GAP = 0.2;
 /** The room between a table and the text above and below, and how much of the text's colour its lines have. */
 const TABLE_GAP = 0.25;
 const RULE_OPACITY = 0.4;
+/** How much of the text's colour a link that leads nowhere has, and the dashes of its line, in font sizes. */
+const DEAD_OPACITY = 0.5;
+const DEAD_DASH = [0.2, 0.2];
 /** How much further than its own indent a line of code goes on when it wraps, in its font size, and
  * at most how far that is, as a share of the block. */
 const CODE_HANG = 1.2;
@@ -464,10 +467,12 @@ export function drawRich(painter: Painter, placed: PlacedText, color: string): v
     const shown = y + line.height <= bottom + 1e-6;
     if (shown && line.marker) drawMarker(painter, line.marker, x, y, size, color, runs);
     for (const run of line.runs) {
+      const dead = run.link !== undefined && painter.isDead?.(run.link);
+      const ink = dead ? withOpacity(color, DEAD_OPACITY * opacityOf(color)) : run.ink && CODE_COLORS[run.ink];
       if (run.code && shown) painter.path(polySegs(boxCorners(x + run.x - 0.15 * size, y + 0.1 * line.height, run.width + 0.3 * size, 0.8 * line.height), true), { fill: codeBackground(color) });
-      if (run.text.trim() !== "") (line.cut ? cut : runs).push({ text: run.text, x: x + run.x, top: y, size, font: run.font, ...(run.link ? { link: run.link } : {}), ...(run.ink ? { color: CODE_COLORS[run.ink] } : {}), ...(line.centred && line.runs.length === 1 ? { middle: x + run.x + run.width / 2 } : {}) });
+      if (run.text.trim() !== "") (line.cut ? cut : runs).push({ text: run.text, x: x + run.x, top: y, size, font: run.font, ...(run.link ? { link: run.link } : {}), ...(ink ? { color: ink } : {}), ...(line.centred && line.runs.length === 1 ? { middle: x + run.x + run.width / 2 } : {}) });
       if (run.strike && shown) underline(painter, x + run.x, y, run.width, size, STRIKE_AT, color);
-      if (run.link && shown) underline(painter, x + run.x, y, run.width, size, UNDERLINE_AT, color);
+      if (run.link && shown) underline(painter, x + run.x, y, run.width, size, UNDERLINE_AT, ink ?? color, dead ? DEAD_DASH : undefined);
     }
   }
   const inItsFace = (list: TextRun[]) => (family || weight || spacing ? list.map((run) => ({ ...run, font: inFace(run.font, placed) })) : list);
@@ -482,9 +487,9 @@ const STRIKE_AT = 0.6;
 const UNDERLINE_AT = 1.02;
 
 /** A line under a run, or through it, `at` font sizes below the top of its glyphs. */
-function underline(painter: Painter, x: number, top: number, width: number, size: number, at: number, color: string): void {
+function underline(painter: Painter, x: number, top: number, width: number, size: number, at: number, color: string, dash?: readonly number[]): void {
   const y = top + (at + (LINE_HEIGHT - 1) / 2) * size;
-  painter.path(polySegs([x, y, x + width, y]), { line: { color, width: Math.max(0.06 * size, 0.01) } });
+  painter.path(polySegs([x, y, x + width, y]), { line: { color, width: Math.max(0.06 * size, 0.01), ...(dash && { dash: dash.map((d) => d * size), flat: true }) } });
 }
 
 /** The line at the point (`px`, `py`) of a placed text, with its top on the board, or null. Only

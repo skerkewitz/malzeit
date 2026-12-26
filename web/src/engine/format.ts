@@ -65,10 +65,11 @@ export interface BoardContent {
 export type PictureLookup = (name: string) => Picture | undefined;
 
 /**
- * The data a board is written as, in files and on the clipboard: version FORMAT_VERSION with
+ * The data a board is written as, in files (fileText) and on the clipboard: version FORMAT_VERSION with
  * the objects as storedObject writes them and, for images, an `images` table that holds each
  * picture once. Images whose picture `pictureOf` does not have are left out; `missing` counts
- * them.
+ * them. What readBoard would drop is left out too, so that a board opened from its file is
+ * written as the same file again.
  */
 export function boardData(objects: readonly BoardEntry[], pictureOf: PictureLookup = () => undefined): { data: Record<string, unknown>; missing: number } {
   const images: Record<string, { type: string; data: string }> = {};
@@ -86,8 +87,7 @@ export function boardData(objects: readonly BoardEntry[], pictureOf: PictureLook
     kept.push(o);
   }
   const ids = new Set(kept.filter(isObject).map((o) => o.id));
-  const clean = missing ? kept.map((o) => withoutLoose(o, ids)) : kept;
-  const form = storedForm(clean);
+  const form = storedForm(kept.map((o) => withoutLeftovers(o, ids)));
   return { data: Object.keys(images).length ? { ...form, images } : form, missing };
 }
 
@@ -122,9 +122,36 @@ export function readStored(raw: unknown, options: { either?: boolean } = {}): Bo
   return points && checkedObject({ ...raw, points });
 }
 
+/** `value` with the properties of every object in it in the order of a file: `id`, `type`, then by name. */
+function inFileOrder(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(inFileOrder);
+  if (!isRecord(value)) return value;
+  const { id, type, ...others } = value;
+  const names = Object.keys(others).sort();
+  return { id, type, ...Object.fromEntries(names.map((name) => [name, inFileOrder(others[name])])) };
+}
+
+/** `items` on lines of their own. The comma stands before an item, so that the line above one that is
+ * added at the end stays as it is. */
+const lines = (items: readonly string[]): string => items.map((item, i) => `\n${i ? "," : ""}${item}`).join("") + "\n";
+
+/** `data` (see boardData) as the text of a `.malzeit` file: JSON with a line for each object and each
+ * picture, and one for everything else at the top, so that Git shows what changed (ADR-6J683VJX). */
+export function fileText(data: Record<string, unknown>): string {
+  const named = (part: Record<string, unknown>, text: (value: unknown, name: string) => string) =>
+    lines(Object.entries(part).map(([name, value]) => `${JSON.stringify(name)}:${text(value, name)}`));
+  const line = (value: unknown) => JSON.stringify(inFileOrder(value));
+  const top = named(data, (value, name) => {
+    if (name === "objects") return `[${lines((value as unknown[]).map(line))}]`;
+    if (name === "images") return `{${named(value as Record<string, unknown>, line)}}`;
+    return line(value);
+  });
+  return `{${top}}\n`;
+}
+
 /** The board as the text of a `.malzeit` file (see boardData). */
 export function serializeBoard(objects: readonly BoardEntry[], pictureOf?: PictureLookup): string {
-  return JSON.stringify(boardData(objects, pictureOf).data);
+  return fileText(boardData(objects, pictureOf).data);
 }
 
 /**
@@ -230,6 +257,18 @@ function withoutLoose(o: BoardEntry, ids: ReadonlySet<string>): BoardEntry {
   const next = { ...o };
   if (next.start && !ids.has(next.start.id)) delete next.start;
   if (next.end && !ids.has(next.end.id)) delete next.end;
+  return next;
+}
+
+/** `o` without what changes that met in a room left on it: ends and a frame that name an object not in
+ * `ids`, and the opacity of a group it is no longer in. */
+function withoutLeftovers(o: BoardEntry, ids: ReadonlySet<string>): BoardEntry {
+  o = withoutLoose(o, ids);
+  if (!isObject(o) || !o.groupOpacity) return o;
+  const next = { ...o };
+  const values = Object.entries(o.groupOpacity).filter(([g]) => o.groups?.includes(g));
+  if (values.length) next.groupOpacity = Object.fromEntries(values);
+  else delete next.groupOpacity;
   return next;
 }
 
