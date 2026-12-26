@@ -44,7 +44,7 @@ certain.
 
 | Feature | Miro | FigJam / Figma | Excalidraw | malzeit |
 |---|---|---|---|---|
-| Frames or sections | Yes | Yes | Yes | Yes: hold what is put in them, each with its own layout grids of squares, columns and rows, as in Figma, and frames in frames; no constraints |
+| Frames or sections | Yes | Yes | Yes | Yes: hold what is put in them, each with its own layout grids of squares, columns and rows, as in Figma, and frames in frames; with a fill, also a gradient, and an outline as shapes have (ADR-6J68EGTA); no constraints |
 | Group, lock, bring to front or back | Yes | Yes | Yes | Yes: groups within groups, locks, front, back and one step past what overlaps |
 | Align, distribute, snap, grid | Yes | Yes | Yes | Yes: snaps to edges and middles while moving, resizing and drawing, to equal gaps in a row or column while moving, and to a grid in three sizes that belongs to the board |
 | Moving with the arrow keys | Yes, further with Shift | Yes, by 1 and with Shift by 10; both can be changed | Not known | Yes: by 1 and with Shift by 10, without snapping; the steps cannot be changed |
@@ -129,6 +129,26 @@ These run in their maker's cloud. Only Boardmix was found to offer an installati
 | [Boardmix](https://boardmix.com/pricing/) | Import from Miro, AI, boards kept on a server; installed at the customer's [on request](https://boardmix.com/articles/miro-enterprise-on-premise/) | 3 boards of 100 objects |
 | [WorkCanvas](https://workcanvas.com/pricing) | Comments, presentation mode, video calls in the paid plan | 3 boards |
 
+### Lucidchart, for explaining software
+
+Lucidchart is the strongest of them for structuring software. Read on 2026-12-26 from Lucid's pages; it was not tried.
+
+| | malzeit | Lucidchart |
+|---|---|---|
+| Starting in a call | The pen is ready at once; the others join with a link and a screen name | A document in Lucid's cloud |
+| Rough sketching | Pen, shape recognition, highlighter, laser pointer | Not compared |
+| Shapes for software | Basic and flowchart shapes, some with a meaning; no libraries | Libraries for [C4](https://lucid.co/blog/c4-model), [entity relationships](https://help.lucid.co/hc/en-us/articles/16471565238292), [UML](https://help.lucid.co/hc/en-us/articles/16262874090900) and more |
+| From an overview to its details | Frames in frames, and links from a text to any frame or object of the board | [Layers that a click on a component opens](https://lucid.co/blog/c4-model) |
+| Diagrams from real systems | A coding agent reads the source and draws it | Imports [database schemas](https://help.lucid.co/hc/en-us/articles/16471565238292) and [AWS, Azure and Google Cloud](https://help.lucid.co/hc/en-us/articles/49028445463060-Use-cloud-frames-to-visualize-cloud-infrastructure-in-Lucidchart) |
+| Mermaid | Every type as a live block; flowcharts also to and from shapes | [11 types as code](https://help.lucid.co/hc/en-us/articles/29549366940948) in the paid plans; [to and from shapes](https://community.lucid.co/community-news-and-announcements-9/new-capabilities-for-the-lucid-mcp-server-generate-mermaid-diagrams-timelines-and-more-14121) through its agent interface |
+| Coding agents | Join the room | [Search, create and edit documents](https://help.lucid.co/hc/en-us/articles/42578801807508) |
+| Where it runs | One's own machine or server | Lucid's cloud; an installation of one's own was not found |
+
+- Imports are no gap. Where Lucidchart may connect to a system, an agent usually may too, and otherwise somebody can export
+  the schema and give it to the agent. An import can be repeated with the same result, though, while an agent can miss a table.
+- Keeping and finding documents is not malzeit's job; a Git repository does it (ADR-6J6642C7).
+- What is missing is shapes for software, and tables. "Later" below has both.
+
 MindNode, which such lists also name, makes mind maps on Apple devices and is no whiteboard.
 
 Coding agents can also work with FigJam, Whimsical, Mural and Lucidchart, so malzeit is not alone in
@@ -158,8 +178,9 @@ a finished product (ADR-6J3TZBBB).
 
 | Feature | Notes |
 |---|---|
+| Tables | Rows of a database, fields of an interface, a comparison of before and after. Needs a brainstorm first (issue #280). |
 | Libraries | Shape libraries with wireframe pieces (window, button, input), BPMN and architecture shapes. Could be a killer feature. One mechanism covers all of them, so BPMN does not go into the core. It needs the shapes and grouping of the second version, which are built. A brainstorm comes first (issue #81). |
-| Formatted text | Markdown in sticky notes, shapes, texts and on connectors is built, with a switch per object between Markdown and plain text, on a text layout of its own (ADR-6J5CE0D7), with code blocks whose long lines wrap or are cut off (ADR-6J5CE1D6), in colours for Gosu, Java, SQL, JSON, JavaScript and TypeScript (ADR-6J02G2WY), with tables as on GitHub (ADR-6J02JGMT), with Ctrl+B, Ctrl+I and Enter in lists to help while writing (ADR-6HVZZK1N). Links open on Ctrl+click, for `http`, `https` and `mailto` addresses only (ADR-6HWPPGJK). A shape's text is centred or aligned left (ADR-6HWXVPPZ). Ctrl+click also ticks a box of a checklist, in notes, shapes, texts (ADR-6HXAY505) and the texts of connectors (ADR-6J37YK5G) alike, and two people can tick different boxes at once (ADR-6HX080GS). Embedding videos, web pages or PDFs is not wanted: a link keeps the file small. |
+| Formatted text | Markdown in sticky notes, shapes, texts and on connectors is built, with a switch per object between Markdown and plain text, on a text layout of its own (ADR-6J5CE0D7), with code blocks whose long lines wrap or are cut off (ADR-6J5CE1D6), in colours for Gosu, Java, SQL, JSON, JavaScript and TypeScript (ADR-6J02G2WY), with tables as on GitHub (ADR-6J02JGMT), with Ctrl+B, Ctrl+I and Enter in lists to help while writing (ADR-6HVZZK1N). Links open on Ctrl+click, for `http`, `https` and `mailto` addresses only, and lead to objects of the same board, such as from an agenda to the frames of its topics (ADR-6J688RHJ). A shape's text is centred or aligned left (ADR-6HWXVPPZ). Ctrl+click also ticks a box of a checklist, in notes, shapes, texts (ADR-6HXAY505) and the texts of connectors (ADR-6J37YK5G) alike, and two people can tick different boxes at once (ADR-6HX080GS). Embedding videos, web pages or PDFs is not wanted: a link keeps the file small. |
 | Comments | Would be nice. People in a call can talk, and a sticky note does much of the job, so it is not urgent. How it should work is open. |
 | Voting, timer, stamps | Nice to have. |
 | Drawing with touch | Fingers pan and zoom, and phones and tablets show a page for looking only (ADR-6J0Z7ER7). Drawing with a pen on a tablet, selecting with a finger and tapping links are left (issue #86). Owners of a tablet will rate it higher. |
@@ -185,6 +206,8 @@ a finished product (ADR-6J3TZBBB).
 
 | Feature | Why |
 |---|---|
+| Importers for databases and cloud accounts | A coding agent reads the source and draws what is asked for (ADR-6J6642C7). |
+| A store for boards | Boards are files and are kept elsewhere, for example in a Git repository (ADR-6J6642C7). A file has a line for each object, so that Git shows what changed (ADR-6J683VJX). A description, which saving asks for, and tags stand in one line near its start, so that a text search or a coding agent finds the right file (ADR-6J6ERJ3R). |
 | Several versions of a board | Out of scope. |
 | Asking the coding agent from the board | The agent runs on one person's machine with that person's rights, and a room has no accounts. If text on the board counted as an instruction, everyone with the link could tell the agent what to do (issue #284). |
 | Integrations with Jira and the like | Not what malzeit's users need. A way to add plugins may be worth a thought much later. |

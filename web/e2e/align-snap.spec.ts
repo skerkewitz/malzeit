@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { type Board, type BoardObject, expect, test } from "./fixtures";
-import { openFile } from "./files";
+import { openFile, save } from "./files";
 import { test as roomTest } from "./room";
 
 type Boxed = BoardObject & { x: number; y: number; w: number; h: number };
@@ -629,8 +629,7 @@ test.describe("a new board", () => {
   test("The grid is in the file: the new board has it, the opened one has none", async ({ board, page }) => {
     await rect(board, 200, 200, 300, 260);
     await board.press("g");
-    const [file] = await Promise.all([page.waitForEvent("download"), board.press("Control+s")]);
-    const text = await readFile(await file.path(), "utf8");
+    const { text } = await save(board);
     await board.menu("New board");
     await page.getByRole("dialog").getByRole("button", { name: "New board" }).click();
     await expect.poll(() => grid(board)).toEqual({ on: true, step: 20 });

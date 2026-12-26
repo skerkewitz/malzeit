@@ -8,12 +8,15 @@
     keyOf,
     takesTyping,
     PICTURE_FILE_TYPES,
+    DEFAULT_ABOUT,
     DEFAULT_PALETTE,
     DEFAULT_STYLE,
     boardData,
+    fileText,
     isMindmap,
     newBoard,
     parseBoard,
+    type AboutEntry,
     type Background,
     type BoardError,
     type Engine,
@@ -43,6 +46,7 @@
   import { styleKey, type StyleAction } from "./copiedStyle";
   import StyleParts from "./StyleParts.svelte";
   import { coversPage } from "./Popup.svelte";
+  import DescriptionDialog from "./DescriptionDialog.svelte";
   import ReplaceDialog from "./ReplaceDialog.svelte";
   import TextConflictDialog from "./TextConflictDialog.svelte";
   import LinkDialog from "./LinkDialog.svelte";
@@ -125,6 +129,7 @@
     keepTool: loadKeepTool(),
     grid: { on: false, step: 20 },
     palette: DEFAULT_PALETTE,
+    about: DEFAULT_ABOUT,
     canUndo: false,
     canRedo: false,
     selection: { count: 0, onlyNotes: false, onlyFrames: false, contents: false, partOfGroup: false, strokes: false, locked: false, groupable: false, grouped: false, alignable: 0, rotatable: false },
@@ -261,8 +266,6 @@
   function onPageKey(e: KeyboardEvent): void {
     if (viewing || e.repeat || e.defaultPrevented || takesTyping(e.target as Element | null)) return;
     const id = keyOf(e, "board");
-    // The laser pointer ends before Zen Mode does.
-    if (zen && id === "leave" && engine?.endLaser()) return e.preventDefault();
     const key = id && pageKeys[zen && id === "leave" ? "zen" : id];
     if (!key || (zen && !key.zen) || engine?.busy()) return;
     e.preventDefault();
@@ -270,9 +273,9 @@
   }
 
   $effect(() => {
-    const [current, on, links] = [engine, looking, !viewing];
+    const [current, on, inZen] = [engine, looking, !viewing && zen];
     if (viewing) zen = false;
-    untrack(() => current?.setViewOnly(on, links));
+    untrack(() => current?.setViewOnly(on, inZen));
     if (!on) return;
     source = null;
     mindmap = null;
@@ -311,7 +314,8 @@
   $effect.pre(() => {
     overviewMap.at = mapAt;
     searchPanel.at = searchAt;
-    if (searchAt) engine?.search.setCovered({ ...bands, panel: searchAt, map: mapAt });
+    // Zen Mode has no controls, and links on the board work there too.
+    engine?.search.setCovered({ ...(looking ? { top: 0, bottom: 0 } : bands), panel: searchAt ?? { x: 0, y: 0, w: 0, h: 0 }, map: mapAt });
   });
 
   /** Opens the search on the board, or goes back into its field. What is being written or edited ends as with a press elsewhere. */
@@ -442,8 +446,8 @@
   });
   let room: RoomState = $state.raw(rooms.state);
 
-  /** Whether the board has nothing to lose: no objects, and malzeit's palette (board-files spec, "The
-   * palette in a file"). */
+  /** Whether the board has nothing to lose: no objects, malzeit's palette, and neither
+   * description nor tags (board-files spec, "The palette in a file" and "Description and tags of an opened file"). */
   const isEmpty = (of: Engine) => of.getEntries().every((e) => e.type === "grid");
 
   /** The inspector's New button: a new board, or in a room a new room (board-files spec,
@@ -500,10 +504,35 @@
     });
   }
 
-  /** Downloads the board (board-files spec, "Save to a file"). */
-  async function save(): Promise<void> {
-    if (!engine || engine.busy()) return;
+  /** The dialog for the description and the tags, while it is open. */
+  let describing: { saving: boolean; answer: (to: AboutEntry | null) => void } | null = $state(null);
+
+  /** Asks for the description and the tags and puts them on the board; false after Cancel. With
+   * `saving` for the file that is saved next (board-description spec). */
+  function describe(saving: boolean): Promise<boolean> {
+    return new Promise((resolve) => {
+      describing = {
+        saving,
+        answer: (to) => {
+          describing = null;
+          if (to) engine?.setAbout(to);
+          resolve(to !== null);
+        },
+      };
+    });
+  }
+
+  function openDescription(): void {
+    if (!engine || engine.busy() || describing) return;
     engine.finishWriting();
+    void describe(false);
+  }
+
+  /** Downloads the board (board-files spec, "Save to a file"), which needs a description. */
+  async function save(): Promise<void> {
+    if (!engine || engine.busy() || describing) return;
+    engine.finishWriting();
+    if (!engineState.about.description && !(await describe(true))) return;
     const objects = engine.getEntries();
     // The file holds the pictures of its images: those not loaded yet are fetched first.
     const pictures = engine.pictures;
@@ -511,7 +540,7 @@
     if (absent.size) await Promise.all([...absent].map((n) => pictures.whenSettled(n)));
     name ??= defaultName(new Date());
     const { data, missing } = boardData(objects, (n) => pictures.get(n));
-    download(name + EXTENSION, boardBlob(JSON.stringify(data)));
+    download(name + EXTENSION, boardBlob(fileText(data)));
     if (missing) message = "Some pictures could not be loaded, so their images are not in the file.";
     unsaved = missing > 0;
     rooms.keeper.detailsChanged();
@@ -535,7 +564,7 @@
   }
 
   async function open(file: File): Promise<void> {
-    if (!engine || engine.busy() || asking || exporting) return;
+    if (!engine || engine.busy() || asking || exporting || describing) return;
     const result = parseBoard(await file.text());
     if ("error" in result) {
       message = REFUSED[result.error];
@@ -654,7 +683,7 @@
     if (!carriesFiles(e)) return;
     e.preventDefault();
     e.dataTransfer!.dropEffect = looking ? "none" : "copy";
-    if (looking || !engine || asking || exporting) return;
+    if (looking || !engine || asking || exporting || describing) return;
     const types = [...e.dataTransfer!.items].filter((i) => i.kind === "file").map((i) => i.type);
     dropping = { hint: dropHint(types, room.id ? "room" : isEmpty(engine) ? "empty" : "own"), x: e.clientX, y: e.clientY };
   }
@@ -725,7 +754,7 @@
     // Opening a file changes the board.
     if (looking && id === "open") return;
     // A dialog waits for its answer first.
-    if (asking || exporting || listing || naming || links || room.phase === "gone" || room.phase === "outdated" || confirming) return;
+    if (asking || exporting || describing || listing || naming || links || room.phase === "gone" || room.phase === "outdated" || confirming) return;
     if (id === "export") openExport();
     else if (id === "save") void save();
     else chooseFile();
@@ -785,7 +814,8 @@
         return tipAt(hover.rect, { label: target.smooth ? "Smooth corner" : "Sharp corner", key: keyLabel("Alt+click"), detail });
       }
       const key = keyLabel("Ctrl+click");
-      tipAt(hover.rect, target.kind === "link" ? { label: "Open link", key, detail: target.href } : { label: target.checked ? "Untick" : "Tick", key });
+      if (target.kind === "link" && target.to === null) return tipAt(hover.rect, { label: "Dead link", detail: "The object is not on this board" });
+      tipAt(hover.rect, target.kind === "link" ? { label: target.to === undefined ? "Open link" : "Go to", key, detail: target.to ?? target.href } : { label: target.checked ? "Untick" : "Tick", key });
     });
     const stopHints = created.onKeyHints((next) => (hints = next));
     const stopConflicts = created.onTextConflict((next) => (conflict = next));
@@ -805,6 +835,7 @@
           objects: () => created.getObjects(),
           drawn: () => created.drawnObjects(created.getObjectIds()),
           grid: () => engineState.grid,
+          about: () => engineState.about,
           selection: () => created.getSelection(),
           view: () => ({ ...view }),
           boardChanges: () => boardChanges,
@@ -910,6 +941,7 @@
         inRoom={room.id !== null}
         onopen={chooseFile}
         onsave={save}
+        ondescription={openDescription}
         onexport={openExport}
         onfind={openSearch}
         onlegend={insertLegend}
@@ -1009,6 +1041,9 @@
 {/if}
 {#if asking}
   <ReplaceDialog fileName={asking.fileName} forEveryone={asking.forEveryone} onanswer={asking.answer} />
+{/if}
+{#if describing}
+  <DescriptionDialog about={engineState.about} saving={describing.saving} onanswer={describing.answer} />
 {/if}
 {#if naming}
   <NameDialog purpose={naming.purpose} initial={loadName()} onanswer={naming.answer} />

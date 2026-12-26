@@ -43,12 +43,12 @@ async function frameWithColumns(board: Board): Promise<string> {
 
 test("A width and a press on another object: the width goes to the rectangle it was typed for", async ({ board }) => {
   const [first, second] = await rectangles(board);
-  await board.widthField().fill("12");
+  await (await board.widthField()).fill("12");
   await board.click(500, 550);
   expect(await board.selection()).toEqual([second]);
   expect((await get(board, first)).width).toBe(12);
   expect((await get(board, second)).width).toBe(3);
-  await expect(board.widthField()).toHaveValue("3");
+  await expect(await board.widthField()).toHaveValue("3");
 });
 
 test("A frame's name and a press on the board: the frame has the name", async ({ board }) => {
@@ -79,16 +79,15 @@ test("A number and a press on a tool: the frame has the columns", async ({ board
 
 test("corners, opacity and an emptied number are settled by a press on the board", { tag: "@regression" }, async ({ board }) => {
   const [first] = await rectangles(board);
-  await number(board.inspector(), "Corner radius").fill("20");
+  await (await board.setting("spinbutton", "Corner radius")).fill("20");
   await board.click(800, 700);
   expect((await get(board, first)).radius).toBe(20);
   await board.click(100, 550);
-  await board.style("Each corner").click();
-  await number(board.inspector(), "Top left radius").fill("0");
+  await (await board.setting("spinbutton", "Top left radius")).fill("0");
   await board.click(800, 700);
   expect((await get(board, first)).radius).toEqual([0, 20, 20, 20]);
   await board.click(100, 550);
-  await board.widthField().fill("");
+  await (await board.widthField()).fill("");
   await board.click(500, 550);
   expect((await get(board, first)).width).toBe(3);
 
@@ -100,14 +99,14 @@ test("corners, opacity and an emptied number are settled by a press on the board
 
 test("a width typed after a drag of the track is taken, also the one from before the drag", { tag: "@regression" }, async ({ board }) => {
   const [first] = await rectangles(board);
-  const track = (await board.inspector().getByRole("slider", { name: "Width" }).boundingBox())!;
+  const track = (await (await board.setting("slider", "Width")).boundingBox())!;
   await board.page.mouse.move(track.x + track.width / 2, track.y + 10);
   await board.page.mouse.down();
   await board.page.mouse.move(track.x + track.width - 2, track.y + 10);
   await board.page.mouse.up();
   await expect.poll(async () => (await get(board, first)).width).toBe(24);
-  await board.widthField().fill("3");
-  await board.widthField().press("Enter");
+  await (await board.widthField()).fill("3");
+  await (await board.widthField()).press("Enter");
   expect((await get(board, first)).width).toBe(3);
 });
 
@@ -195,10 +194,10 @@ test("Escape keeps a frame's name and the source of a diagram", { tag: "@regress
 
 test("Escape drops a number: the old width shows again and nothing changed", async ({ board, page }) => {
   const [first, second] = await rectangles(board);
-  await board.widthField().fill("12");
+  await (await board.widthField()).fill("12");
   await page.keyboard.press("Escape");
-  await expect(board.widthField()).not.toBeFocused();
-  await expect(board.widthField()).toHaveValue("3");
+  await expect(await board.widthField()).not.toBeFocused();
+  await expect(await board.widthField()).toHaveValue("3");
   expect((await get(board, first)).width).toBe(3);
   expect(await board.selection()).toEqual([first]);
   // The last change is still the second rectangle.
@@ -210,7 +209,7 @@ test("Escape drops a number: the old width shows again and nothing changed", asy
 test("Escape drops the other numbers too", { tag: "@regression" }, async ({ board, page }) => {
   const [first] = await rectangles(board);
   for (const [name, old] of [["Corner radius", "0"], ["Exact text size", "24"]]) {
-    const field = number(board.inspector(), name);
+    const field = await board.setting("spinbutton", name);
     await field.fill("33");
     await page.keyboard.press("Escape");
     await expect(field).not.toBeFocused();
@@ -220,7 +219,7 @@ test("Escape drops the other numbers too", { tag: "@regression" }, async ({ boar
   expect(before).not.toHaveProperty("radius");
   const frame = await frameWithColumns(board);
   for (const [name, old] of [["Count", "12"], ["Opacity", "10"]]) {
-    const field = number(board.inspector(), name);
+    const field = await board.setting("spinbutton", name);
     await field.fill("33");
     await page.keyboard.press("Escape");
     await expect(field).toHaveValue(old);
@@ -252,10 +251,10 @@ test("a number typed over a selected one replaces it, also when the change befor
 
 test("what is no number goes from a field without a value of its own", { tag: "@regression" }, async ({ board, page }) => {
   await rectangles(board);
-  await board.widthField().fill("12");
+  await (await board.widthField()).fill("12");
   await page.keyboard.press("Enter");
   await board.press("Control+a");
-  const width = board.widthField();
+  const width = await board.widthField();
   await expect(width).toHaveValue("");
   await width.focus();
   await page.keyboard.type("-");
@@ -271,7 +270,7 @@ test("Larger steps in a field: Shift with an arrow key goes ten steps, each a ch
   const x = (await get(board, first)).x as number;
   // Without a step of its own, with whole steps, and with tenths.
   for (const [name, up, down] of [["X", x + 10, x], ["Corner radius", 10, 0], ["Exact width", 4, 3]] as const) {
-    const field = number(board.inspector(), name);
+    const field = await board.setting("spinbutton", name);
     await field.focus();
     await page.keyboard.press("Shift+ArrowUp");
     await expect(field).toHaveValue(String(up));
@@ -279,7 +278,7 @@ test("Larger steps in a field: Shift with an arrow key goes ten steps, each a ch
     await expect(field).toHaveValue(String(down));
     await expect(field).toBeFocused();
   }
-  const width = number(board.inspector(), "Exact width");
+  const width = await board.setting("spinbutton", "Exact width");
   await page.keyboard.press("Shift+ArrowUp");
   expect((await get(board, first)).width).toBe(4);
   for (let i = 0; i < 5; i++) await page.keyboard.press("Shift+ArrowDown");
@@ -295,7 +294,7 @@ test("Shift with an arrow key turns an image by ten degrees in its angle, also p
   await expect.poll(async () => (await board.objects()).length).toBe(1);
   await board.press("v");
   await board.press("Control+a");
-  const angle = number(board.inspector(), "Angle");
+  const angle = await board.setting("spinbutton", "Angle");
   await angle.focus();
   await page.keyboard.press("Shift+ArrowUp");
   await expect(angle).toHaveValue("10");

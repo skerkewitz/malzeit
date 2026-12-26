@@ -53,11 +53,11 @@ test("An arrow is a connector: without its end head it is a line, and with it an
   const arrow = await connector(board, 200, 300, 500, 300);
   expect(arrow).toMatchObject({ type: "connector", endHead: "arrow" });
   await select(board, 350, 300);
-  await board.style("End: No head").click();
+  await (await board.style("End: No head")).click();
   expect(kindOf(await at(board, arrow.id))).toBe("line");
   await board.frame();
   expect(await board.ink(486, 292)).toBe(0);
-  await board.style("End: Arrow").click();
+  await (await board.style("End: Arrow")).click();
   expect(kindOf(await at(board, arrow.id))).toBe("arrow");
   await board.frame();
   expect(await board.ink(486, 292)).toBeGreaterThan(100);
@@ -66,8 +66,8 @@ test("An arrow is a connector: without its end head it is a line, and with it an
 test("Heads at both ends: a filled diamond at the start and an outlined triangle at the end", async ({ board }) => {
   const c = await connector(board, 200, 300, 500, 300);
   await select(board, 350, 300);
-  await board.style("Start: Diamond").click();
-  await board.style("End: Hollow triangle").click();
+  await (await board.style("Start: Diamond")).click();
+  await (await board.style("End: Hollow triangle")).click();
   expect(await at(board, c.id)).toMatchObject({ startHead: "diamond", endHead: "hollow-triangle" });
   await board.press("Escape");
   await board.frame();
@@ -82,7 +82,7 @@ test("A dashed arrow: a thick dashed line with a solid head", async ({ board }) 
   await board.width(6);
   const c = await connector(board, 200, 300, 500, 300);
   await select(board, 350, 300);
-  await board.style("Dashed").click();
+  await (await board.style("Dashed")).click();
   expect(await at(board, c.id)).toMatchObject({ dash: "dashed", width: 6 });
   await board.press("Escape");
   await board.frame();
@@ -96,7 +96,7 @@ test("A dashed arrow: a thick dashed line with a solid head", async ({ board }) 
 
 test("A dotted line: a row of dots", async ({ board }) => {
   await board.press("l");
-  await board.style("Dotted").click();
+  await (await board.style("Dotted")).click();
   const c = await connector(board, 200, 300, 500, 300, "l");
   expect(c).toMatchObject({ dash: "dotted" });
   expect(kindOf(c)).toBe("line");
@@ -109,7 +109,7 @@ test("Elbow between two boxes: out to the right, down, and into the second box f
   await rect(board, 200, 200, 400, 300);
   await rect(board, 600, 400, 800, 500);
   await board.press("a");
-  await board.style("Elbow").click();
+  await (await board.style("Elbow")).click();
   const c = await connector(board, 395, 250, 605, 450);
   expect(c).toMatchObject({ route: "elbow", start: { fx: expect.any(Number) }, end: { fx: expect.any(Number) } });
   await board.press("Escape");
@@ -124,7 +124,7 @@ test("Elbow between two boxes: out to the right, down, and into the second box f
 
 test("A new curve: a connector 300 pixels long drawn curved is an arc", async ({ board }) => {
   await board.press("a");
-  await board.style("Curved").click();
+  await (await board.style("Curved")).click();
   const c = await connector(board, 200, 300, 500, 300);
   expect(c).toMatchObject({ route: "curve", via: [{ t: 0.5, dx: -0, dy: 60 }] });
   await board.press("Escape");
@@ -137,7 +137,7 @@ test("Move a box with a curve to it: the curve still joins both boxes, through i
   await rect(board, 100, 200, 300, 300);
   await rect(board, 600, 200, 800, 300);
   await board.press("a");
-  await board.style("Curved").click();
+  await (await board.style("Curved")).click();
   const c = await connector(board, 290, 250, 610, 250);
   expect(c).toMatchObject({ start: expect.anything(), end: expect.anything() });
   await select(board, 700, 200);
@@ -182,7 +182,7 @@ test("Heads for the selection: a start head picked for an arrow and a rectangle 
   const c = await connector(board, 200, 400, 500, 400);
   await board.press("v");
   await board.press("Control+a");
-  await board.style("Start: Circle").click();
+  await (await board.style("Start: Circle")).click();
   const [r] = await board.ids();
   expect(await at(board, c.id)).toMatchObject({ startHead: "circle", endHead: "arrow" });
   expect(await at(board, r)).not.toHaveProperty("startHead");
@@ -194,34 +194,34 @@ test("Heads for the selection: a start head picked for an arrow and a rectangle 
 
 test("Style for new connectors: elbow and dashed picked with the connector tool give a dashed elbow", async ({ board }) => {
   await board.press("a");
-  await board.style("Elbow").click();
-  await board.style("Dashed").click();
+  await (await board.style("Elbow")).click();
+  await (await board.style("Dashed")).click();
   expect(await connector(board, 200, 200, 600, 400)).toMatchObject({ route: "elbow", dash: "dashed" });
 });
 
 test("An arrow selected: the inspector shows colours, widths, heads, line styles and routes", async ({ board }) => {
   await connector(board, 200, 300, 500, 300);
   await select(board, 350, 300);
-  await expect(board.widthField()).toHaveValue("3");
+  await expect(await board.widthField()).toHaveValue("3");
   for (const name of ["Black", "Start: No head", "End: Arrow", "Solid", "Straight"]) {
-    await expect(board.style(name)).toHaveAttribute("aria-pressed", "true");
+    await expect(await board.style(name)).toHaveAttribute("aria-pressed", "true");
   }
   for (const name of ["Start: Bar", "End: Hollow diamond", "Dotted", "Curved"]) {
-    await expect(board.style(name)).toHaveAttribute("aria-pressed", "false");
+    await expect(await board.style(name)).toHaveAttribute("aria-pressed", "false");
   }
 });
 
 test("The connector tool active: with Line, the inspector shows the style for new connectors, both heads none", async ({ board }) => {
   await board.press("l");
-  await expect(board.widthField()).toHaveValue("3");
+  await expect(await board.widthField()).toHaveValue("3");
   for (const name of ["Black", "Start: No head", "End: No head", "Solid", "Straight", "Text size 16"]) {
-    await expect(board.style(name)).toHaveAttribute("aria-pressed", "true");
+    await expect(await board.style(name)).toHaveAttribute("aria-pressed", "true");
   }
 });
 
 test("Two arrows: the quick bar shows both heads, a route menu with none selected, the line colour, widths, Word and Delete", async ({ board }) => {
   await connector(board, 200, 300, 500, 300);
-  await board.style("Curved").click();
+  await (await board.style("Curved")).click();
   await connector(board, 200, 500, 500, 500);
   await board.press("v");
   await board.press("Control+a");
@@ -257,7 +257,7 @@ test("A connector and a rectangle: the quick bar has no heads or route", async (
 
 test("Move the middle of an elbow: dragged 50 pixels right, the middle segment moves and the ends stay", async ({ board }) => {
   await board.press("a");
-  await board.style("Elbow").click();
+  await (await board.style("Elbow")).click();
   const c = await connector(board, 200, 200, 600, 400);
   await select(board, 300, 200);
   await board.drag([[400, 300], [450, 300]]);

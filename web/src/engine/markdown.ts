@@ -3,7 +3,7 @@
 // only the marks a note shows, and nothing is loaded from outside (ADR-6J5CE00M). Each typed
 // line stays a line of its own, as in the note's plain text: a note is too small for Markdown's
 // paragraphs that join lines. Only a block that is found first takes several lines: a code block
-// between its fences ("Code blocks"; ADR-6J5CE0D7) and a table (markdownTable.ts; "Tables"). Links are read too, and only to addresses that allowedLink lets
+// between its fences ("Code blocks"; ADR-6J5CE0D7) and a table (markdownTable.ts; "Tables"). Links are read too, and only to addresses that allowedLink or boardAddress lets
 // through (formatted-text spec, "Links in formatted text" and "Allowed addresses").
 import { cellTexts, tableAt, type TypedTable } from "./markdownTable";
 import { splitLines } from "./text";
@@ -28,8 +28,10 @@ const BEFORE_ADDRESS = /[\s([{<"'*_~]/;
 /** Punctuation that ends a sentence rather than an address written out. */
 const TRAILING = /[.,:;!?'"*_~]/;
 /** The only schemes a link may have: boards come from files and from other people, so nothing
- * that runs code or reaches local files ever opens (ADR-6HWPPGJK). */
+ * that runs code or reaches local files ever opens (ADR-6J688RHJ). */
 const SCHEMES = new Set(["http:", "https:", "mailto:"]);
+/** The address of an object on the same board: a hash and its ID, or the ID's first eight characters. */
+const ON_BOARD = /^#[0-9a-f]{8}(?:(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})?$/i;
 
 /** `text` read as Markdown, or null when it shows the same as typed: it has no mark, list or link.
  * Shapes and texts then keep their plain layout, so a label looks the same with Markdown on or
@@ -64,6 +66,10 @@ export function allowedLink(address: string): string | null {
   if (url.protocol === "mailto:" ? url.pathname === "" : url.hostname === "") return null;
   return url.href;
 }
+
+/** `address` in small letters when it is one of an object on the same board, there or not; otherwise null. It is only compared
+ * with the IDs of the board and never opened. */
+export const boardAddress = (address: string): string | null => (ON_BOARD.test(address) ? address.toLowerCase() : null);
 
 /** A code block in the text as typed. */
 interface Fenced {
@@ -312,7 +318,8 @@ function linkAt(text: string, i: number, end: number): { from: number; to: numbe
   if (j === NONE || j === i + 1 || text[j + 1] !== "(" || j + 2 >= end) return null;
   const k = known.parens[j + 2 - known.from];
   if (k === NONE) return null;
-  const href = allowedLink(text.slice(j + 2, k).replace(/\\(.)/g, "$1"));
+  const address = text.slice(j + 2, k).replace(/\\(.)/g, "$1");
+  const href = boardAddress(address) ?? allowedLink(address);
   return href ? { from: i + 1, to: j, href, end: k + 1 } : null;
 }
 

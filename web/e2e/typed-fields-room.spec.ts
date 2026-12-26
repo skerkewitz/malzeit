@@ -12,7 +12,7 @@ test("a number typed over a selected one replaces it while somebody else drags t
   const stefan = await people.join("Stefan", await anna.share());
   await anna.press("v");
   await anna.click(350, 300);
-  const x = anna.placeField("X");
+  const x = await anna.placeField("X");
   await expect(x).toHaveValue("300");
   await x.selectText();
 
@@ -79,7 +79,7 @@ test("a width and an opacity typed over a selected one replace it when somebody 
     await person.press("Control+a");
   }
   for (const [name, theirs, typed, taken] of [["Exact width", "12", "5", { width: 5 }], ["Opacity in percent", "60", "40", { opacity: 0.4 }]] as const) {
-    const [hers, his] = [anna, stefan].map((person) => person.inspector().getByRole("spinbutton", { name, exact: true }));
+    const [hers, his] = [await anna.setting("spinbutton", name), await stefan.setting("spinbutton", name)];
     await hers.selectText();
     await his.fill(theirs);
     await his.press("Enter");

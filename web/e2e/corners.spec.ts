@@ -18,7 +18,7 @@ async function select(board: Board, x: number, y: number): Promise<void> {
 
 /** Types `value` into the inspector's number field `name` and takes it with Enter. */
 async function type(board: Board, name: string, value: number): Promise<void> {
-  const field = board.inspector().getByRole("spinbutton", { name, exact: true });
+  const field = await board.setting("spinbutton", name);
   await field.fill(String(value));
   await field.press("Enter");
   await board.frame();
@@ -43,12 +43,12 @@ test("A rounded box is a rectangle: the rounded box draws a rectangle with a rad
 test("One radius; A rectangle with a radius shows as a rounded box: a radius of 20 rounds all four corners", async ({ board }) => {
   await rect(board, 200, 200, 400, 300);
   await select(board, 200, 250);
-  await expect(board.style("Rectangle")).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.style("Rectangle")).toHaveAttribute("aria-pressed", "true");
   await type(board, "Corner radius", 20);
   expect(await first(board)).toMatchObject({ shape: "rect", radius: 20 });
-  await expect(board.style("Rounded box")).toHaveAttribute("aria-pressed", "true");
-  await expect(board.inspector().getByRole("spinbutton", { name: "Corner radius" })).toHaveValue("20");
-  await board.press("Escape");
+  await expect(await board.style("Rounded box")).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.setting("spinbutton", "Corner radius")).toHaveValue("20");
+  await board.deselect();
   // On a quarter circle of 20 at every corner, at 45 degrees: 20 - 20 / sqrt(2), about 5.9, in.
   for (const [x, y] of [[205.9, 205.9], [394.1, 205.9], [394.1, 294.1], [205.9, 294.1]] as const) expect(await board.ink(x, y, 1), `${x}, ${y}`).toBeGreaterThan(100);
   expect(await board.ink(201, 201, 1)).toBe(0);
@@ -58,17 +58,16 @@ test("Each corner; One corner: the four fields set each corner, and the field fo
   await rect(board, 200, 200, 400, 300);
   await select(board, 200, 250);
   await type(board, "Corner radius", 12);
-  await board.style("Each corner").click();
   await type(board, "Top left radius", 0);
   expect(await first(board)).toMatchObject({ radius: [0, 12, 12, 12] });
-  await expect(board.inspector().getByRole("spinbutton", { name: "Corner radius" })).toHaveValue("");
-  await expect(board.inspector().getByRole("spinbutton", { name: "Corner radius" })).toHaveAttribute("placeholder", "Mixed");
+  await expect(await board.setting("spinbutton", "Corner radius")).toHaveValue("");
+  await expect(await board.setting("spinbutton", "Corner radius")).toHaveAttribute("placeholder", "Mixed");
   await type(board, "Top right radius", 30);
   await type(board, "Bottom right radius", 0);
   await type(board, "Bottom left radius", 30);
   expect(await first(board)).toMatchObject({ radius: [0, 30, 0, 30] });
   // Sharp at the top left and bottom right, round at the other two.
-  await board.press("Escape");
+  await board.deselect();
   expect(await board.ink(201, 201, 1)).toBeGreaterThan(100);
   expect(await board.ink(399, 299, 1)).toBeGreaterThan(100);
   expect(await board.ink(399, 201, 1)).toBe(0);
@@ -94,12 +93,12 @@ test("Radius for two rectangles: a typed radius changes the rectangles, not the 
 
 test("Ellipse to rounded box: it becomes a filled rectangle with 16, and the rectangle makes it sharp", async ({ board }) => {
   await board.press("o");
-  await board.style("Light blue").click();
+  await (await board.style("Light blue")).click();
   await board.drag([[200, 200], [400, 300]]);
   await select(board, 300, 250);
-  await board.style("Rounded box").click();
+  await (await board.style("Rounded box")).click();
   expect(await first(board)).toMatchObject({ shape: "rect", fill: "#d0ebff", radius: 16 });
-  await board.style("Rectangle").click();
+  await (await board.style("Rectangle")).click();
   const sharp = await first(board);
   expect(sharp).toMatchObject({ shape: "rect", fill: "#d0ebff" });
   expect(sharp).not.toHaveProperty("radius");
@@ -167,7 +166,6 @@ test("Corners and other shapes: a rectangle and a diamond have no corners in the
 test("Corners come back: a rectangle round only at the top right opens with the same corners", async ({ board, browser, baseURL }) => {
   await rect(board, 200, 200, 400, 300);
   await select(board, 200, 250);
-  await board.style("Each corner").click();
   await type(board, "Top right radius", 30);
   const objects = await board.objects();
   expect(objects[0]).toMatchObject({ radius: [0, 30, 0, 0] });

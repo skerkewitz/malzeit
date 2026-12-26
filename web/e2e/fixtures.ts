@@ -42,6 +42,35 @@ export async function openMenu(page: Page, item: string, role: "menuitem" | "men
   await page.getByRole(role, { name: item, exact: true }).click();
 }
 
+/** The rows of which the first there has the main colour. */
+const LINE_ROWS = ["Line", "Outline", "Text", "Paper"];
+
+/** The rows that can have the control `name`, for Board.setting. */
+const ROWS: readonly [RegExp, readonly string[]][] = [
+  [/^(X|Y|Width|Height|Angle|Keep proportions|Opacity in percent)$/, ["Position and size"]],
+  [/^(No|Plain|Linear|Radial) fill$|^(Light .*|White|Fill|Gradient .*|Swap the colours|Set the (first|second) colour)$|second colour$/i, ["Fill"]],
+  [/^(No|Plain) outline$|^(Outline colour|Thin edge)$/, ["Outline"]],
+  [/ text$|^(Text as the outline|Own colour)$/, ["Text"]],
+  [/^(Solid|Dashed|Dotted|Exact width|Line style|Outline style)$|^(Line|Round|Flat) ends$/, ["Stroke"]],
+  [/^(Straight|Elbow|Curved)$/, ["Route"]],
+  [/^Start( head|:| at)/, ["Start"]],
+  [/^(End( head|:| at)|Swap heads)/, ["End"]],
+  [/^(Text (left|centre|width|fit|alignment)|Shrink|Grow|Overflow|No width)$/, ["Layout"]],
+  [/^(Text size.*|Exact text size|Letter spacing|Weight|Font)$| (font|weight)$/, ["Font"]],
+  [/^(Markdown|Plain|Wrap|Cut off)$/, ["Format"]],
+  [/shadow/i, ["Shadow"]],
+  [/ radius$|^All corners|^Corners of the polygon$/, ["Corners"]],
+  [/^(Arc (start|end)|Hole)$/, ["Arc"]],
+  [/^(What (happens|exists)|(Plain|More) shapes)$/, ["Shape"]],
+  [/^(Black|Red|Blue|Green|Orange|Grey|Yellow|Pink|Purple)$/, LINE_ROWS],
+];
+
+/** A button that no line above has is a shape or a colour somebody added. */
+function rowsOf(role: string, name: string): readonly string[] {
+  if (role === "slider") return [name === "Width" ? "Stroke" : "Position and size"];
+  return ROWS.find(([names]) => names.test(name))?.[1] ?? (role === "button" ? ["Shape", ...LINE_ROWS] : []);
+}
+
 export class Board {
   constructor(readonly page: Page) {
     // The app shows once its fonts are loaded, which can be after the page's load event.
@@ -139,6 +168,11 @@ export class Board {
     return this.page.evaluate(() => (window as unknown as { malzeit: { objects(): BoardObject[] } }).malzeit.objects());
   }
 
+  /** The board's description and tags (board-description spec). */
+  async about(): Promise<{ description?: string } & Record<string, unknown>> {
+    return this.page.evaluate(() => (window as unknown as { malzeit: { about(): Record<string, unknown> } }).malzeit.about());
+  }
+
   /** The objects as the board shows them now, with what is dragged or previewed and no change yet. */
   async drawn(): Promise<BoardObject[]> {
     return this.page.evaluate(() => (window as unknown as { malzeit: { drawn(): BoardObject[] } }).malzeit.drawn());
@@ -180,7 +214,7 @@ export class Board {
         this.page.evaluate((key) => {
           try {
             const kept = JSON.parse(localStorage.getItem(key) ?? "null") as Record<string, unknown> & { objects: { id: string; type: string }[] };
-            return { ...kept, objects: kept.objects.filter((o) => o.type !== "grid" && o.type !== "palette").map((o) => o.id) };
+            return { ...kept, objects: kept.objects.filter((o) => o.type !== "grid" && o.type !== "palette" && o.type !== "about").map((o) => o.id) };
           } catch {
             return null;
           }
@@ -289,36 +323,75 @@ export class Board {
     return this.page.getByRole("complementary", { name: "Inspector" });
   }
 
-  /** The lock for the proportions of the selection, in the inspector; `aria-pressed` says whether it is on
-   * (inspector spec, "Keep proportions in the inspector"). */
-  keepProportions() {
-    return this.inspector().getByRole("button", { name: "Keep proportions" });
+  /** The row `name` of the inspector, such as "Fill" (inspector spec, "One row for each property"). */
+  inspectorRow(name: string) {
+    return this.inspector().locator(`[data-popup-row][aria-label^="${name}: "]`);
   }
 
-  /** The field for the position or the size of the selection, in the inspector (inspector spec, "Position and
-   * size"). */
-  placeField(name: "X" | "Y" | "Width" | "Height" | "Angle") {
-    return this.inspector().getByRole("group", { name: "Position and size" }).getByRole("spinbutton", { name, exact: true });
+  /** The popup beside the inspector that the row `name` opens (inspector spec, "The popup of a row"). */
+  popup(name: string) {
+    return this.inspector().getByRole("dialog", { name, exact: true });
   }
 
-  /** A colour or width in the inspector: of the selection, or for new objects of the active
-   * tool (inspector spec, "Style in the inspector"). */
-  style(name: string) {
-    return this.inspector().getByRole("button", { name, exact: true });
+  /** The popup of the row `name`, opened unless it is open already. */
+  async open(name: string): Promise<Locator> {
+    const row = this.inspectorRow(name);
+    if ((await row.getAttribute("aria-expanded")) !== "true") await row.click();
+    await expect(this.popup(name)).toBeVisible();
+    return this.popup(name);
+  }
+
+  /** Closes the popup of a row, if one is open, so that the next Escape is for the board or for the text being written. */
+  async closePopup(): Promise<void> {
+    const open = this.inspector().locator('[data-popup-row][aria-expanded="true"]');
+    if (await open.count()) await open.click();
+    await expect(open).toHaveCount(0);
+  }
+
+  /** Selects nothing: the first Escape is for an open popup. */
+  async deselect(): Promise<void> {
+    await this.closePopup();
+    await this.press("Escape");
+  }
+
+  /** The control `name` for the selection or for new objects of the active tool, with the popup it is in opened. Where no row has it,
+   * the locator finds nothing. */
+  async setting(role: "button" | "spinbutton" | "slider" | "group", name: string, rows: readonly string[] = rowsOf(role, name)): Promise<Locator> {
+    await this.frame();
+    for (const row of rows) {
+      if (await this.inspectorRow(row).count()) return (await this.open(row)).getByRole(role, { name, exact: true }).first();
+    }
+    return this.inspector().getByRole(role, { name, exact: true });
+  }
+
+  /** A choice in the popups of the inspector, such as "Light blue" or "Dashed", with its popup opened. */
+  style(name: string): Promise<Locator> {
+    return this.setting("button", name);
+  }
+
+  /** The lock for the proportions of the selection; `aria-pressed` says whether it is on (inspector spec, "Keep proportions in the
+   * inspector"). */
+  keepProportions(): Promise<Locator> {
+    return this.setting("button", "Keep proportions");
+  }
+
+  /** The field for the position or the size of the selection (inspector spec, "Position and size"). */
+  placeField(name: "X" | "Y" | "Width" | "Height" | "Angle"): Promise<Locator> {
+    return this.setting("spinbutton", name);
+  }
+
+  /** The field for the width of lines. */
+  widthField(): Promise<Locator> {
+    return this.setting("spinbutton", "Exact width");
   }
 
   /** Sets the width in the inspector's field, for the selection or new objects (drawing-style
    * spec, "Line widths"). */
   async width(value: number): Promise<void> {
-    const field = this.inspector().getByRole("spinbutton", { name: "Exact width" });
+    const field = await this.widthField();
     await field.fill(String(value));
     await field.press("Enter");
     await this.frame();
-  }
-
-  /** The width the inspector's field shows. */
-  widthField() {
-    return this.inspector().getByRole("spinbutton", { name: "Exact width" });
   }
 
   /** Undo or Redo at the bottom left (undo-history spec). */
@@ -338,22 +411,34 @@ export class Board {
     await this.colours("Line colour").getByRole("button", { name, exact: true }).click();
   }
 
-  /** The open palette or picker of a colour button, such as "Line colour" or "More fills"
-   * (drawing-style spec, "The palette"). */
+  /** The open palette or picker of a colour button, such as "Line colour" (drawing-style spec, "The palette"), or the popup of a row. */
   colours(name: string) {
     return this.page.getByRole("dialog", { name, exact: true });
   }
 
-  /** Opens the picker of the inspector's colour button `name`. */
-  async picker(name: string): Promise<Locator> {
-    await this.style(name).click();
+  /** The button after the few colours of the pen's tool option bar, which opens the palette. */
+  moreColours() {
+    return this.toolRow("Pen choices").getByRole("button", { name: "More colours", exact: true });
+  }
+
+  /** Opens the palette of a colour button outside the inspector and goes on to its picker. */
+  async picker(button: Locator): Promise<Locator> {
+    const name = (await button.getAttribute("aria-label"))!;
+    await button.click();
     const panel = this.colours(name);
     await panel.getByRole("button", { name: "Custom…" }).click();
     return panel;
   }
 
+  /** The popup with the main colour of the selection or of the active tool: its line, or the paper of notes. */
+  async mainColours(): Promise<Locator> {
+    await this.frame();
+    for (const row of LINE_ROWS) if (await this.inspectorRow(row).count()) return this.open(row);
+    throw new Error("No row of the inspector has a colour");
+  }
+
   /** Opens the menu at the top left and chooses `item` (page-layout spec, "The menu"). */
-  async menu(item: "Open" | "Save" | "Export" | "Find on the board" | "Insert legend" | "What shapes mean" | "Keyboard shortcuts" | "New board" | "New room"): Promise<void> {
+  async menu(item: "Open" | "Save" | "Description and tags" | "Export" | "Find on the board" | "Insert legend" | "What shapes mean" | "Keyboard shortcuts" | "New board" | "New room"): Promise<void> {
     await openMenu(this.page, item);
   }
 

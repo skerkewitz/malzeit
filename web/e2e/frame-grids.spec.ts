@@ -4,7 +4,7 @@
 import { readFile } from "node:fs/promises";
 import type { Locator } from "@playwright/test";
 import { type Board, type BoardObject, expect, test } from "./fixtures";
-import { openFile } from "./files";
+import { openFile, save } from "./files";
 
 // The frame tool goes back to Select, and each object is drawn after its key.
 test.use({ keepTool: false });
@@ -113,10 +113,10 @@ async function move(board: Board, x: number, y: number, dx: number, dy: number):
 
 // --- the quick bar and the inspector ---------------------------------------------------------
 
-test("A frame: Grids, Delete and More", async ({ board }) => {
+test("A frame: Fill, Grids, Delete and More", async ({ board }) => {
   await frameAt100(board);
   const names = await board.quickBar().getByRole("button").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") ?? e.textContent?.trim()));
-  expect(names).toEqual(["Grids", "Delete", "More", "Pin the quick bar"]);
+  expect(names).toEqual(["Fill", "Grids", "Delete", "More", "Pin the quick bar"]);
 });
 
 test("Open the grids: a popover beside the frame with its grid of squares and Add grid", async ({ board }) => {
@@ -435,8 +435,7 @@ test("Save and open grids: a hidden grid of squares and blue columns come back",
   await columns.getByRole("group", { name: "Grid colour" }).getByRole("button", { name: "Blue" }).click();
   await fill(columns, "Count", 4);
   const grids = await gridsOf(board, f);
-  const [download] = await Promise.all([page.waitForEvent("download"), page.keyboard.press("Control+s")]);
-  const text = await readFile((await download.path())!, "utf8");
+  const { text } = await save(board);
   await board.menu("New board");
   await page.getByRole("dialog").getByRole("button", { name: "New board" }).click();
   await expect.poll(() => board.objects()).toEqual([]);

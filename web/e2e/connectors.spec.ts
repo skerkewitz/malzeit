@@ -35,7 +35,7 @@ test("Arrow between two notes: the arrow sticks to both", async ({ board }) => {
 test("Near the top of a wide box: an elbow leaves by the top and not by the left side", async ({ board }) => {
   await rect(board, 300, 300, 800, 380);
   await board.press("a");
-  await board.style("Elbow").click();
+  await (await board.style("Elbow")).click();
   await board.drag([[370, 320], [1000, 160]]);
   await board.press("Escape");
   const start = (await arrowOf(board)).start as { fx: number; fy: number };
@@ -51,7 +51,7 @@ test("The left point of a wide triangle: an elbow leaves it to the left", async 
   for (const [x, y] of [[400, 380], [600, 300], [800, 380]]) await board.click(x, y);
   await board.press("Enter");
   await board.press("a");
-  await board.style("Elbow").click();
+  await (await board.style("Elbow")).click();
   await board.drag([[500, 340], [200, 600]]);
   await board.press("Escape");
   const start = (await arrowOf(board)).start as { fx: number; fy: number };
@@ -294,7 +294,7 @@ test.describe("connection points", () => {
   test("An elbow from the centre: it leaves a wide rectangle by its lower side", async ({ board }) => {
     await target(board);
     await board.press("a");
-    await board.style("Elbow").click();
+    await (await board.style("Elbow")).click();
     await board.drag([[498, 382], [560, 650]]);
     await board.press("Escape");
     expect(await board.ink(500, 480, 2)).toBeGreaterThan(200);
@@ -304,11 +304,11 @@ test.describe("connection points", () => {
   /** Draws a rectangle with a red outline 4 wide, and an arrow of `width` along `way` to it. */
   async function wideArrow(board: Board, width: number, way: [number, number][]): Promise<void> {
     await board.press("r");
-    await board.style("Red").click();
+    await (await board.style("Red")).click();
     await board.width(4);
     await board.drag([[400, 300], [600, 460]]);
     await board.press("a");
-    await board.style("Black").click();
+    await (await board.style("Black")).click();
     await board.width(width);
     await board.drag(way);
     await board.press("Escape");

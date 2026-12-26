@@ -386,3 +386,31 @@ describe("toSvg", () => {
     expect(out.indexOf("<ellipse")).toBeLessThan(out.indexOf('<rect x="100"'));
   });
 });
+
+describe("links on the board in an SVG (board-export spec, 'Links on the board in an SVG')", () => {
+  const id = "3f2a91bc-5d1e-4c07-9a3b-0e6f7d8c9b1a";
+  const target: BoardObject = { ...rect, id };
+  const from: BoardObject = { id: "n", type: "note", x: 400, y: 0, w: 200, h: 200, text: "[there](#3f2a91bc)", color: "#ffec99", markdown: true };
+  const holds = (out: string) => out.split(`<g id="object-${id}">`)[1]?.split("</g>")[0];
+
+  it("lead to the element that holds the object, whichever is drawn first", () => {
+    for (const objects of [[target, from], [from, target]]) {
+      const out = svg(objects);
+      expect(out).toMatch(new RegExp(`<a href="#object-${id}"><text [^>]*>there</text></a>`));
+      expect(holds(out)).toContain("#e03131");
+      expect(out.match(/<g[ >]/g)!.length).toBe(out.match(/<\/g>/g)!.length);
+    }
+    expect(svg([target])).not.toContain("object-");
+  });
+
+  it("are text where the object is not in it, faint and dashed only when it is not on the board either", () => {
+    const part = toSvg([from], measure, ascent, "white", undefined, undefined, undefined, () => false)!;
+    expect(part).toContain(">there</text>");
+    expect(part).not.toContain("<a ");
+    expect(part).not.toContain("stroke-dasharray");
+    const dead = svg([from]);
+    expect(dead).not.toContain("<a ");
+    expect(dead).toMatch(/fill-opacity="0.5"[^>]*>there</);
+    expect(dead).toContain("stroke-dasharray");
+  });
+});

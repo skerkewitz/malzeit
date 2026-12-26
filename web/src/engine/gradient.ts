@@ -3,6 +3,7 @@
 // that it follows when the shape is resized, and turns with it.
 import type { Box } from "./box";
 import { colorIn } from "./color";
+import { relooked } from "./frameLook";
 import type { Fill } from "./painter";
 import { FILL_COLORS } from "./palette";
 import type { BoardObject, Gradient, GradientKind, ShapeObject } from "./types";
@@ -118,9 +119,10 @@ export interface GradientChanges {
 
 const within = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
-/** A shape whose gradient is changed by `changes`; anything else, and a plain fill that is not made a gradient, is left as
+/** A shape or a frame whose gradient is changed by `changes`; anything else, and a plain fill that is not made a gradient, is left as
  * it is. A shape without a fill gets one with the gradient. */
 export function regraded<T extends BoardObject>(object: T, changes: GradientChanges): T {
+  if (object.type === "frame") return relooked(object, (rect) => regraded(rect, changes)) as BoardObject as T;
   if (object.type !== "shape") return object;
   const o: ShapeObject = object;
   const { kind, second, swap, angle, centreX, centreY, reach } = changes;

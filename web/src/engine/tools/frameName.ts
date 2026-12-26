@@ -1,6 +1,7 @@
 // Writing the name of a frame where it stands, above the frame (frames spec). One operation is
 // recorded when the field closes.
 import { toScreen } from "../camera";
+import { frameLineWidth } from "../frameLook";
 import { isFrame } from "../frames";
 import { FRAME_TEXT_COLOR, MAX_FRAME_NAME, TITLE_HEIGHT, TITLE_SIZE } from "../objects/frame";
 import { LINE_HEIGHT } from "../text";
@@ -48,7 +49,7 @@ export class FrameNamer implements Tool, FieldOwner {
     const frame = this.editing && this.frame(this.editing.id);
     if (!this.editing || !frame) return;
     const { element, value } = this.editing.field;
-    const [x, y] = toScreen(this.ctx.view(), frame.x, frame.y);
+    const [x, y] = toScreen(this.ctx.view(), frame.x, frame.y - frameLineWidth(frame) / 2);
     Object.assign(element.style, {
       left: `${x}px`,
       top: `${y - TITLE_HEIGHT}px`,

@@ -6,10 +6,10 @@ import { FORMAT_VERSION, parseBoard, serializeBoard } from "../src/engine/format
 import type { Picture } from "../src/engine/picture";
 import type { BoardEntry } from "../src/engine/types";
 import { restoreBoard } from "../src/ui/storage";
-import { expectedGrid, expectedObjects, fixture, VERSIONS, type Kept } from "./fixtures/old-versions";
+import { expectedAbout, expectedGrid, expectedObjects, fixture, VERSIONS, type Kept } from "./fixtures/old-versions";
 
-/** The board's list: the grid's entry, if there is one, and the objects. */
-const expected = (version: string) => [...expectedGrid(version), ...expectedObjects(version)];
+/** The board's list: the entries of the description and the grid, if there are any, and the objects. */
+const expected = (version: string) => [...expectedAbout(version), ...expectedGrid(version), ...expectedObjects(version)];
 
 function opened(version: string): { objects: BoardEntry[]; pictures: Picture[] } {
   const board = parseBoard(fixture(`${version}.malzeit`));
@@ -36,7 +36,11 @@ describe.each(VERSIONS)("the board saved by malzeit %s", (version) => {
     const saved = JSON.parse(text);
     expect(saved.malzeit).toBe(FORMAT_VERSION);
     expect(saved.images).toEqual(old.images);
-    expect(parseBoard(text)).toEqual(board);
+    const again = parseBoard(text);
+    expect(again).toEqual(board);
+    // Opened and saved without a change, it is the same file (ADR-6J683VJX).
+    if ("error" in again) throw new Error(again.error);
+    expect(serializeBoard(again.objects, (name) => pictures.get(name))).toBe(text);
   });
 });
 

@@ -25,5 +25,8 @@ When you share your screen, click the button at the far bottom left for Zen Mode
 
 ![The board in Zen Mode: only the drawing and one faint button at the bottom left.](./pictures/zen.png)
 
-You can move the board and zoom, and nothing you do changes it. `Escape` brings the controls back. In a room this is only
+The laser pointer is on at once, so drag to circle what you talk about. To move the board, hold `Space` and drag, or drag with the
+middle mouse button; the wheel zooms. If you would rather drag the board itself, press `K`, and `K` again to point.
+
+Nothing you do changes the board. `Escape` brings the controls back. In a room this is only
 your own page, and the others go on drawing.

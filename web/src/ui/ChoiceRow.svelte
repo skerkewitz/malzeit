@@ -5,7 +5,7 @@
   import type { Snippet } from "svelte";
   import Button from "./Button.svelte";
   import type { Choice } from "./choice";
-  import { swatchLook, swatchOf } from "./styleLists";
+  import { isColor, nearAccent, swatchLook, swatchOf } from "./styleLists";
 
   let {
     label,
@@ -43,17 +43,18 @@
   {#each items as item (item.value)}
     <Button
       class={buttonClass ?? (look === "swatches" ? "ui-swatch" : undefined)}
-      tip={{ label: item.name, key: item.key, detail: item.detail }}
+      tip={{ label: item.name, key: item.key, detail: item.off ?? item.detail }}
       name={item.spoken}
       icon={item.icon}
       {iconSize}
       aria-pressed={selected === item.value}
+      aria-disabled={item.off ? "true" : undefined}
       {disabled}
       {takesFocus}
-      onclick={() => onpick(item.value)}
+      onclick={() => !item.off && onpick(item.value)}
     >
       {#if item.swatch !== undefined}
-        <span class={["ui-color", swatchLook(item.swatch)]} style:background={swatchOf(item.swatch)}></span>
+        <span class={["ui-color", swatchLook(item.swatch), { "ui-near": isColor(item.swatch) && nearAccent(item.swatch) }]} style:background={swatchOf(item.swatch)}></span>
       {:else if children}
         {@render children(item)}
       {:else if !item.icon}

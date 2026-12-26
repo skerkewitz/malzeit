@@ -76,7 +76,7 @@ alone("Tick a box in text aligned left: the box has moved to the left and is tic
   const id = await rect(board);
   const [centred] = await boxPoint(board, id, 1);
   await board.click(300, 360);
-  await board.style("Text left").click();
+  await (await board.style("Text left")).click();
   await board.press("Escape");
   const [left] = await boxPoint(board, id, 1);
   expectAlone(left).toBeLessThan(centred - 10);

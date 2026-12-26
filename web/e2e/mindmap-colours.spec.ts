@@ -7,7 +7,7 @@ const test = base.extend<{ map: MindmapPage }>({
 });
 
 const DEEP = `${TRIP}\n        Seat`;
-const names = (map: MindmapPage) => map.board.inspector().getByRole("button", { name: /^Colour of / }).evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")!.replace("Colour of ", "")));
+const names = (map: MindmapPage) => map.board.inspector().getByRole("button", { name: /^Colour of / }).evaluateAll((els) => els.map((el) => /^Colour of (.*): /.exec(el.getAttribute("aria-label")!)![1]));
 
 test("Colours of a mind map by depth: the inspector lists the root and each level", async ({ map }) => {
   await map.insert(front(BY_DEPTH, DEEP));
@@ -91,4 +91,20 @@ test("colours chosen while a name is written confirm the name first, and setting
   await map.insert(front("config: {mindmap: {colorBy: depth}}", TRIP));
   await expect(map.colourBy("By depth")).toBeDisabled();
   await expect(map.board.inspector()).toContainText("in braces");
+});
+
+test("@regression A long name of a branch is cut off and does not make the inspector scroll sideways", async ({ map }) => {
+  const long = "A branch with a name that is far too long";
+  await map.insert(front(BY_DEPTH.replace("depth", "branch"), `mindmap\n  root((Trip))\n    ${long}\n    Travel`));
+  const row = map.colour(long);
+  await row.click();
+  await expect(map.board.popup(`Colour of ${long}`)).toBeVisible();
+  const panel = (await map.board.inspector().boundingBox())!;
+  const box = (await row.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(panel.x);
+  expect(box.x + box.width).toBeLessThanOrEqual(panel.x + panel.width);
+  await map.board.closePopup();
+  await map.page.mouse.move(5, 300);
+  await row.hover();
+  await expect(map.page.locator(".ui-tooltip")).toContainText(long);
 });

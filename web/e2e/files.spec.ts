@@ -1,7 +1,7 @@
 // board-files, and opening in undo-history.
 import { createHash } from "node:crypto";
 import { Board, expect, test, toolbar, kindOf, type BoardObject } from "./fixtures";
-import { dragFiles, dropEdge, dropLine, openFile, question, save } from "./files";
+import { descriptionDialog, dragFiles, dropEdge, dropLine, openFile, question, save } from "./files";
 import { images, pastePicture } from "./pictures";
 import { FORMAT_VERSION, storedObject } from "../src/engine/format";
 import type { BoardObject as EngineObject } from "../src/engine/types";
@@ -93,10 +93,9 @@ test("Save with the key: Ctrl+S downloads the board as a .malzeit file", async (
   expect(await board.objects()).toHaveLength(2);
 });
 
-test("Save from the menu: Save downloads the board", async ({ board, page }) => {
+test("Save from the menu: Save downloads the board", async ({ board }) => {
   await board.drag([[200, 300], [400, 300]]);
-  const [download] = await Promise.all([page.waitForEvent("download"), board.menu("Save")]);
-  expect(download.suggestedFilename()).toMatch(/\.malzeit$/);
+  expect((await save(board, () => board.menu("Save"))).name).toMatch(/\.malzeit$/);
 });
 
 test("Save while writing: the note is finished and saved", async ({ board, page }) => {
@@ -110,7 +109,7 @@ test("Save while writing: the note is finished and saved", async ({ board, page 
 
 test("Everything comes back: a file holds every kind of object with all its properties", async ({ board, page }) => {
   await board.drag([[100, 600], [200, 650], [300, 600]]);
-  await board.style("Red").click();
+  await (await board.style("Red")).click();
   await board.width(6);
   await board.press("l");
   await board.drag([[100, 200], [300, 200]]);
@@ -121,10 +120,11 @@ test("Everything comes back: a file holds every kind of object with all its prop
   await page.keyboard.type("Hello");
   await board.press("Escape");
   await board.press("n");
-  await board.style("Pink").click();
+  await (await board.style("Pink")).click();
+  await board.closePopup();
   await board.click(800, 400);
   await page.keyboard.type("API");
-  await board.press("Escape");
+  await board.deselect();
   await board.press("a");
   await board.drag([[600, 650], [800, 400]]);
   const { data } = await save(board);
@@ -136,6 +136,55 @@ test("Everything comes back: a file holds every kind of object with all its prop
   expect(data.objects[1]).toMatchObject({ color: "#e03131", width: 6 });
   expect(data.objects[4]).toMatchObject({ color: "#fcc2d7" });
   expect(data.objects[5]).toMatchObject({ end: { id: objects[4].id } });
+});
+
+/** The lines of `text` that `other` does not have. */
+const linesNotIn = (text: string, other: string) => text.split("\n").filter((line) => !other.split("\n").includes(line));
+
+test("Move one box: the file changes in the line of the box, and the browser keeps the board on one line", async ({ board }) => {
+  await board.drag([[100, 600], [200, 650], [300, 600]]);
+  await board.press("r");
+  await board.drag([[200, 200], [300, 300]]);
+  await note(board, 800, 400, "API");
+  const before = await save(board);
+  const id = (await board.objects())[1]!.id;
+  await board.press("v");
+  await board.drag([[200, 250], [260, 290]]);
+  const after = await save(board);
+  expect(after.data.objects.find((o) => o.id === id)).not.toEqual(before.data.objects.find((o) => o.id === id));
+  const [gone, come] = [linesNotIn(before.text, after.text), linesNotIn(after.text, before.text)];
+  expect(gone).toEqual([expect.stringContaining(`{"id":"${id}","type":"shape",`)]);
+  expect(come).toEqual([expect.stringContaining(`{"id":"${id}","type":"shape",`)]);
+  expect(after.text.endsWith("}\n")).toBe(true);
+  await expect.poll(() => board.page.evaluate(() => localStorage.getItem("malzeit.board"))).toContain(id);
+  expect(await board.page.evaluate(() => localStorage.getItem("malzeit.board"))).not.toContain("\n");
+});
+
+test("Add an object: the file has one line more", async ({ board }) => {
+  await board.press("r");
+  await board.drag([[200, 200], [300, 300]]);
+  const before = await save(board);
+  await board.press("r");
+  await board.drag([[500, 200], [600, 300]]);
+  const after = await save(board);
+  expect(linesNotIn(before.text, after.text)).toEqual([]);
+  expect(linesNotIn(after.text, before.text)).toHaveLength(1);
+});
+
+test("Take a change back; Save an opened board: the file is the same", async ({ board }) => {
+  const shape = { id: "s", type: "shape", shape: "rect", x: 100, y: 100, w: 200, h: 100, color: "#1e1e1e", width: 3, fill: "#ffec99", text: "API", locked: false };
+  await openFile(board, "plan.malzeit", boardFile([shape], FORMAT_VERSION));
+  const before = await save(board);
+  await board.press("v");
+  await board.press("Control+a");
+  await (await board.style("No fill")).click();
+  await expect.poll(async () => (await board.objects())[0]!.fill).toBeUndefined();
+  await board.press("Control+z");
+  // The fill is back, behind the properties it stood before.
+  expect(Object.keys((await board.objects())[0]!).at(-1)).toBe("fill");
+  expect((await save(board)).text).toBe(before.text);
+  await openFile(board, "plan.malzeit", before.text);
+  expect((await save(board)).text).toBe(before.text);
 });
 
 test("New board: the file is named after the date and time", async ({ board, page }) => {
@@ -154,6 +203,7 @@ test("Ctrl+S does nothing during a drag", { tag: "@regression" }, async ({ board
   await page.mouse.up();
   await board.frame();
   expect(downloads).toBe(0);
+  await expect(descriptionDialog(board)).toHaveCount(0);
   expect(await board.objects()).toHaveLength(1);
 });
 
@@ -247,7 +297,7 @@ test("Drag a file that may be a board: the line names what happens to a board fi
 
 test("Everything comes back: a saved board comes back whole in another browser", async ({ board, browser, baseURL }) => {
   await board.drag([[100, 600], [200, 650], [300, 600]]);
-  await board.style("Red").click();
+  await (await board.style("Red")).click();
   await board.press("l");
   await board.drag([[100, 200], [300, 200]]);
   await note(board, 800, 400, "API");
@@ -397,8 +447,8 @@ test("Open a file: opening a file starts a new history", async ({ board }) => {
 test.describe("Shapes in files", () => {
   test("Shapes come back: a dashed cylinder filled light grey, with large growing text", async ({ board, browser, baseURL, page }) => {
     await board.press("r");
-    await board.style("Light grey").click();
-    await board.style("Dashed").click();
+    await (await board.style("Light grey")).click();
+    await (await board.style("Dashed")).click();
     await board.chooseShape("Cylinder");
     await board.drag([[300, 200], [450, 400]]);
     await board.press("v");
@@ -406,8 +456,8 @@ test.describe("Shapes in files", () => {
     await page.keyboard.type("orders");
     await board.press("Escape");
     await board.click(300, 300);
-    await board.style("Text size 36").click();
-    await board.style("Grow").click();
+    await (await board.style("Text size 36")).click();
+    await (await board.style("Grow")).click();
     const objects = await board.objects();
     expect(objects[0]).toMatchObject({ shape: "cylinder", fill: "#f1f3f5", outline: "dashed", text: "orders", textSize: 36, fit: "grow" });
     const { name, data } = await save(board);
@@ -453,7 +503,7 @@ test.describe("Shapes in files", () => {
     const at = (bx: number, by: number): [number, number] => [(bx - x) * zoom, (by - y) * zoom];
     await board.press("v");
     await board.click(...at(200, 250));
-    await board.style("Light blue").click();
+    await (await board.style("Light blue")).click();
     await page.mouse.dblclick(...at(300, 250));
     await page.keyboard.type("API");
     await board.press("Escape");

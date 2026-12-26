@@ -3,7 +3,7 @@ import { CODE_COLORS, CODE_PAPER } from "../src/engine/codeColors";
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import { Board, expect, test, toolbar } from "./fixtures";
-import { openFile } from "./files";
+import { openFile, save } from "./files";
 import { images, pastePicture } from "./pictures";
 
 function dialog(board: Board) {
@@ -192,10 +192,10 @@ test("Empty board: there is nothing to export", async ({ board, page }) => {
 });
 
 test("Selection only: with a selection, only the selected objects are exported", async ({ board }) => {
-  await board.style("Red").click();
+  await (await board.style("Red")).click();
   await rect(board, 200, 200, 400, 300);
   await board.press("o");
-  await board.style("Green").click();
+  await (await board.style("Green")).click();
   await board.drag([[600, 200], [800, 300]]);
   await select(board, 600, 250);
   expect(await board.selection()).toHaveLength(1);
@@ -211,10 +211,10 @@ test("Selection only: with a selection, only the selected objects are exported",
 });
 
 test("Nothing selected: the whole board is exported", async ({ board }) => {
-  await board.style("Red").click();
+  await (await board.style("Red")).click();
   await rect(board, 200, 200, 400, 300);
   await board.press("o");
-  await board.style("Green").click();
+  await (await board.style("Green")).click();
   await board.drag([[600, 200], [800, 300]]);
   const png = await exportPng(board);
   // From x 200 to 800 and y 200 to 300, with half the line and the margin, at two pixels per unit.
@@ -483,7 +483,7 @@ test("A cut off line in an SVG: it ends at the edge of the background", async ({
   await board.press("Escape");
   await board.press("v");
   await board.click(400, 305);
-  await board.style("Cut off").click();
+  await (await board.style("Cut off")).click();
   const svg = await exportSvg(board);
   const [, clip] = /<g [^>]*clip-path="url\(#([^)]+)\)"[^>]*>\s*<text [^>]*>x{60}<\/text>/.exec(svg)!;
   const boxes = [...svg.matchAll(new RegExp(`<clipPath id="${clip}"><rect x="([\\d.]+)" y="[\\d.]+" width="([\\d.]+)"`, "g"))];
@@ -537,10 +537,10 @@ test("Text stays text: an SVG text keeps its spaces and is as wide as on the boa
 });
 
 test("Shapes: an SVG draws a red thick rectangle and a blue arrow with its head", async ({ board }) => {
-  await board.style("Red").click();
+  await (await board.style("Red")).click();
   await board.width(6);
   await rect(board, 200, 200, 400, 300);
-  await board.style("Blue").click();
+  await (await board.style("Blue")).click();
   await board.width(3);
   await board.press("a");
   await board.drag([[500, 250], [700, 250]]);
@@ -552,12 +552,12 @@ test("Shapes: an SVG draws a red thick rectangle and a blue arrow with its head"
 
 test("A dashed curved connector: an SVG draws a dashed curve with an outlined diamond at its start", async ({ board }) => {
   await board.press("a");
-  await board.style("Dashed").click();
-  await board.style("Curved").click();
+  await (await board.style("Dashed")).click();
+  await (await board.style("Curved")).click();
   await board.drag([[200, 300], [500, 300]]);
   await board.press("v");
   await board.press("Control+a");
-  await board.style("Start: Hollow diamond").click();
+  await (await board.style("Start: Hollow diamond")).click();
   expect((await board.objects())[0]).toMatchObject({ dash: "dashed", route: "curve", startHead: "hollow-diamond" });
   const svg = await exportSvg(board);
   const paths = svg.match(/<path [^>]*>/g) ?? [];
@@ -601,7 +601,7 @@ test("No undo step: exporting keeps the selection and the view", async ({ board,
 
 test("Unsaved stays unsaved: exporting leaves a saved board saved", async ({ board, page }) => {
   await rect(board, 300, 200, 500, 300);
-  await Promise.all([page.waitForEvent("download"), page.keyboard.press("Control+s")]);
+  await save(board);
   await expect(page).not.toHaveTitle(/\u2022/);
   await exportPng(board);
   await expect(page).not.toHaveTitle(/\u2022/);
@@ -751,8 +751,8 @@ test.describe("images in an export", () => {
 
 test("A filled dashed diamond with text: an SVG draws it with its text", async ({ board, page }) => {
   await board.press("r");
-  await board.style("Light red").click();
-  await board.style("Dashed").click();
+  await (await board.style("Light red")).click();
+  await (await board.style("Dashed")).click();
   await board.chooseShape("Diamond");
   await board.drag([[200, 200], [400, 300]]);
   await board.press("v");
@@ -770,11 +770,11 @@ test("A filled dashed diamond with text: an SVG draws it with its text", async (
 
 test("Rounded corners in an SVG: a filled rectangle with a radius of 30 is a path with round corners", async ({ board }) => {
   await board.press("r");
-  await board.style("Light red").click();
+  await (await board.style("Light red")).click();
   await board.drag([[200, 200], [400, 300]]);
   await board.press("v");
   await board.click(300, 200);
-  const field = board.inspector().getByRole("spinbutton", { name: "Corner radius" });
+  const field = await board.setting("spinbutton", "Corner radius");
   await field.fill("30");
   await field.press("Enter");
   const svg = await exportSvg(board);

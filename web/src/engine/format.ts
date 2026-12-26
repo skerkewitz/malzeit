@@ -1,5 +1,6 @@
 // The board format: the version and the check every object from outside passes, for files,
 // the clipboard and the browser's storage (board-files spec, ADR-6J5CE0DS).
+import { ABOUT_ID, checkedAbout } from "./about";
 import { checkedPalette, PALETTE_ID } from "./boardPalette";
 import { inFrame } from "./frames";
 import { GRID_ID, gridEntry, isObject, isStep } from "./grid";
@@ -41,8 +42,11 @@ import type { Arranged, BoardEntry, BoardObject } from "./types";
  * - the opacity of objects and groups as a whole (ADR-6J4VT1RN);
  * - smooth corners of polygons (ADR-6J4ZK2WZ);
  * - shadows of shapes and images (ADR-6J5JK3YK).
+ * Version 21, of malzeit 0.16.0, adds:
+ * - frames with a fill and an outline (ADR-6J68EGTA);
+ * - the description and the tags of a board (ADR-6J6ERJ3R).
  * Files with a higher one come from a newer malzeit. */
-export const FORMAT_VERSION = 20;
+export const FORMAT_VERSION = 21;
 /** The version whose strokes hold their points as compact text (ADR-6HRH9JCS). */
 const COMPACT_VERSION = 4;
 /** The version malzeit 0.2.0 wrote, the first with the `images` table. */
@@ -52,8 +56,8 @@ const FIRST_VERSION = 1;
 
 export type BoardError = "not-malzeit" | "newer" | "invalid";
 
-/** What a board's text holds: its objects, with the entries of the grid and the palette if it has
- * them, and the pictures of its images. */
+/** What a board's text holds: its objects, with the entries of the grid, the palette and the description if it
+ * has them, and the pictures of its images. */
 export interface BoardContent {
   objects: BoardEntry[];
   pictures: Picture[];
@@ -63,10 +67,11 @@ export interface BoardContent {
 export type PictureLookup = (name: string) => Picture | undefined;
 
 /**
- * The data a board is written as, in files and on the clipboard: version FORMAT_VERSION with
+ * The data a board is written as, in files (fileText) and on the clipboard: version FORMAT_VERSION with
  * the objects as storedObject writes them and, for images, an `images` table that holds each
  * picture once. Images whose picture `pictureOf` does not have are left out; `missing` counts
- * them.
+ * them. What readBoard would drop is left out too, so that a board opened from its file is
+ * written as the same file again.
  */
 export function boardData(objects: readonly BoardEntry[], pictureOf: PictureLookup = () => undefined): { data: Record<string, unknown>; missing: number } {
   const images: Record<string, { type: string; data: string }> = {};
@@ -84,8 +89,7 @@ export function boardData(objects: readonly BoardEntry[], pictureOf: PictureLook
     kept.push(o);
   }
   const ids = new Set(kept.filter(isObject).map((o) => o.id));
-  const clean = missing ? kept.map((o) => withoutLoose(o, ids)) : kept;
-  const form = storedForm(clean);
+  const form = storedForm(kept.map((o) => withoutLeftovers(o, ids)));
   return { data: Object.keys(images).length ? { ...form, images } : form, missing };
 }
 
@@ -120,9 +124,36 @@ export function readStored(raw: unknown, options: { either?: boolean } = {}): Bo
   return points && checkedObject({ ...raw, points });
 }
 
+/** `value` with the properties of every object in it in the order of a file: `id`, `type`, then by name. */
+function inFileOrder(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(inFileOrder);
+  if (!isRecord(value)) return value;
+  const { id, type, ...others } = value;
+  const names = Object.keys(others).sort();
+  return { id, type, ...Object.fromEntries(names.map((name) => [name, inFileOrder(others[name])])) };
+}
+
+/** `items` on lines of their own. The comma stands before an item, so that the line above one that is
+ * added at the end stays as it is. */
+const lines = (items: readonly string[]): string => items.map((item, i) => `\n${i ? "," : ""}${item}`).join("") + "\n";
+
+/** `data` (see boardData) as the text of a `.malzeit` file: JSON with a line for each object and each
+ * picture, and one for everything else at the top, so that Git shows what changed (ADR-6J683VJX). */
+export function fileText(data: Record<string, unknown>): string {
+  const named = (part: Record<string, unknown>, text: (value: unknown, name: string) => string) =>
+    lines(Object.entries(part).map(([name, value]) => `${JSON.stringify(name)}:${text(value, name)}`));
+  const line = (value: unknown) => JSON.stringify(inFileOrder(value));
+  const top = named(data, (value, name) => {
+    if (name === "objects") return `[${lines((value as unknown[]).map(line))}]`;
+    if (name === "images") return `{${named(value as Record<string, unknown>, line)}}`;
+    return line(value);
+  });
+  return `{${top}}\n`;
+}
+
 /** The board as the text of a `.malzeit` file (see boardData). */
 export function serializeBoard(objects: readonly BoardEntry[], pictureOf?: PictureLookup): string {
-  return JSON.stringify(boardData(objects, pictureOf).data);
+  return fileText(boardData(objects, pictureOf).data);
 }
 
 /**
@@ -194,6 +225,9 @@ export function readBoard(data: unknown, options: { picturesElsewhere?: boolean 
   // - `opacity` and `groupOpacity`: without them an object and its groups show in full (ADR-6J4VT1RN).
   // - `shadow` of shapes and images: without it they have none (ADR-6J5JK3YK).
   // - `smooth` on polygons: without it all corners are sharp (ADR-6J4ZK2WZ).
+  // Nor the one to version 21, which only adds:
+  // - `fill`, `gradient`, `outline`, `color` and `width` of frames: without them one is white with a thin edge, as before (ADR-6J68EGTA).
+  // - the entry of the description and the tags: a board without one has none (ADR-6J6ERJ3R).
   const compact = data.malzeit >= COMPACT_VERSION;
   for (const raw of data.objects) {
     const o = compact ? readStored(raw) : checkedEntry(raw);
@@ -207,6 +241,7 @@ export function readBoard(data: unknown, options: { picturesElsewhere?: boolean 
   }
   ids.delete(GRID_ID);
   ids.delete(PALETTE_ID);
+  ids.delete(ABOUT_ID);
   return { objects: objects.map((o) => withoutLoose(o, ids)), pictures: [...pictures.values()].filter((p) => used.has(p.name)) };
 }
 
@@ -226,6 +261,18 @@ function withoutLoose(o: BoardEntry, ids: ReadonlySet<string>): BoardEntry {
   const next = { ...o };
   if (next.start && !ids.has(next.start.id)) delete next.start;
   if (next.end && !ids.has(next.end.id)) delete next.end;
+  return next;
+}
+
+/** `o` without what changes that met in a room left on it: ends and a frame that name an object not in
+ * `ids`, and the opacity of a group it is no longer in. */
+function withoutLeftovers(o: BoardEntry, ids: ReadonlySet<string>): BoardEntry {
+  o = withoutLoose(o, ids);
+  if (!isObject(o) || !o.groupOpacity) return o;
+  const next = { ...o };
+  const values = Object.entries(o.groupOpacity).filter(([g]) => o.groups?.includes(g));
+  if (values.length) next.groupOpacity = Object.fromEntries(values);
+  else delete next.groupOpacity;
   return next;
 }
 
@@ -263,10 +310,12 @@ function arranged(raw: Record<string, unknown>): Arranged | null {
   return out;
 }
 
-/** A clean copy of `raw`, an object or the entry of the grid or the palette, or null if it is none of
- * them. Only those two have their ids. */
+/** A clean copy of `raw`, an object or the entry of the grid, the palette or the description, or null if
+ * it is none of them. Only those three have their ids. */
 export function checkedEntry(raw: unknown): BoardEntry | null {
   if (!isRecord(raw) || (raw.type === "grid") !== (raw.id === GRID_ID) || (raw.type === "palette") !== (raw.id === PALETTE_ID)) return null;
+  if ((raw.type === "about") !== (raw.id === ABOUT_ID)) return null;
+  if (raw.type === "about") return checkedAbout(raw);
   if (raw.type === "palette") return checkedPalette(raw);
   if (raw.type !== "grid") return checkedObject(raw);
   return typeof raw.on === "boolean" && isStep(raw.step) ? gridEntry({ on: raw.on, step: raw.step }) : null;

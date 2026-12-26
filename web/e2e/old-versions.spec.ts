@@ -1,6 +1,6 @@
 // Boards saved and kept by older malzeit versions open and are drawn as they were (board-files
 // and board-storage). The fixtures are in tests/fixtures/, made by those versions' own apps.
-import { expectedGrid, expectedObjects, fixture, VERSIONS, type Kept } from "../tests/fixtures/old-versions";
+import { expectedAbout, expectedGrid, expectedObjects, fixture, VERSIONS, type Kept } from "../tests/fixtures/old-versions";
 import { Board, expect, test, type BoardObject } from "./fixtures";
 import { openFile } from "./files";
 
@@ -168,6 +168,13 @@ async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
         break;
       }
       case "frame":
+        // From format 21 it can have a fill, here with a gradient to a darker colour below, and an outline.
+        if (o.fill) {
+          expect(await shows(board, await at(n.x + 5, n.y + 5), String(o.fill)), `fill of ${o.id}`).toBe(true);
+          expect(await shows(board, await at(n.x + 5, n.y + n.h - 5), String(o.fill)), `gradient of ${o.id}`).toBe(false);
+          expect(await shows(board, await at(n.x, n.y + 15), String(o.color)), `outline of ${o.id}`).toBe(true);
+          break;
+        }
         // White a little inside its corner, off its grid, where only the frame is; its edge is grey.
         expect(await board.colorAt(...(await at(n.x + 5, n.y + 5)), 0), `frame ${o.id}`).toBe("#ffffff");
         expect(await board.ink(...(await at(n.x, n.y + 15)), 2), `edge of ${o.id}`).toBeGreaterThan(100);
@@ -186,6 +193,7 @@ for (const version of VERSIONS) {
     await openFile(board, `${version}.malzeit`, fixture(`${version}.malzeit`));
     const objects = await board.objects();
     expect(objects).toEqual(expectedObjects(version));
+    expect(await board.about()).toEqual(expectedAbout(version)[0] ?? { id: "about", type: "about" });
     await settled(board, objects);
     await drawn(board, objects);
     await expect(board.page.getByRole("button", { name: "Grid", exact: true })).toHaveAttribute("aria-pressed", String(expectedGrid(version).length > 0));
@@ -219,6 +227,7 @@ for (const version of VERSIONS) {
     await expect.poll(async () => (await board.objects()).length).toBeGreaterThan(0);
     const objects = await board.objects();
     expect(objects).toEqual(expectedObjects(version));
+    expect(await board.about()).toEqual(expectedAbout(version)[0] ?? { id: "about", type: "about" });
     await settled(board, objects);
     await drawn(board, objects);
     await expect(board.page.getByRole("button", { name: "Grid", exact: true })).toHaveAttribute("aria-pressed", String(expectedGrid(version).length > 0));
@@ -243,9 +252,9 @@ test("Old lines and arrows: a 0.2.0 line and arrow are connectors, the arrow sti
     await board.page.keyboard.up("Shift");
   }
   expect((await board.selection()).sort()).toEqual([line.id, arrow.id].sort());
-  await board.style("Start: Bar").click();
-  await board.style("Dotted").click();
-  await board.style("Elbow").click();
+  await (await board.style("Start: Bar")).click();
+  await (await board.style("Dotted")).click();
+  await (await board.style("Elbow")).click();
   for (const id of [line.id, arrow.id]) {
     expect((await board.objects()).find((o) => o.id === id)).toMatchObject({ type: "connector", startHead: "bar", dash: "dotted", route: "elbow" });
   }
@@ -276,9 +285,9 @@ test("An old rounded box: a 0.6.0 rounded box opens as a rectangle with the radi
   await board.press("v");
   await board.click(...(await onPage(board, 300, 480)));
   expect(await board.selection()).toEqual([box.id]);
-  await expect(board.style("Rounded box")).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.style("Rounded box")).toHaveAttribute("aria-pressed", "true");
   // The corner of its box is left out, as before.
-  await board.press("Escape");
+  await board.deselect();
   expect(await board.ink(...(await onPage(board, 301, 431)), 1)).toBe(0);
 });
 
@@ -289,7 +298,7 @@ test("An old image takes any proportions: a 0.6.0 image opens without Keep propo
   await board.press("v");
   await board.click(...(await onPage(board, (image.x as number) + (image.w as number) / 2, (image.y as number) + (image.h as number) / 2)));
   expect(await board.selection()).toEqual([image.id]);
-  await expect(board.keepProportions()).toHaveAttribute("aria-pressed", "false");
+  await expect(await board.keepProportions()).toHaveAttribute("aria-pressed", "false");
 });
 
 test("An old note: a 0.6.0 note with marks shows them as typed, centred, and the inspector shows Plain", async ({ board }) => {
@@ -307,7 +316,7 @@ test("An old note: a 0.6.0 note with marks shows them as typed, centred, and the
   await board.press("v");
   await board.click(...(await onPage(board, box.x + 4, box.y + 4)));
   expect(await board.selection()).toEqual([old.id]);
-  await expect(board.style("Plain")).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.style("Plain")).toHaveAttribute("aria-pressed", "true");
   // Centred, as before: the text crosses the note's middle.
   await board.press("Escape");
   expect(await board.darkPixels(...(await onPage(board, box.x + box.w / 2, box.y + box.h / 2)), 6)).toBeGreaterThan(3);
@@ -331,7 +340,7 @@ test("An old shape and an old text: in a 0.7.0 file with marks both show them as
     // The diamond is filled, and the text is hit in its box.
     await board.click(...(await onPage(board, opened.x + (o.type === "text" ? 10 : opened.w / 2), opened.y + (o.type === "text" ? 15 : opened.h / 2))));
     expect(await board.selection()).toEqual([o.id]);
-    await expect(board.style("Plain")).toHaveAttribute("aria-pressed", "true");
+    await expect(await board.style("Plain")).toHaveAttribute("aria-pressed", "true");
     await board.press("Escape");
   }
 });

@@ -5,7 +5,7 @@ import { expect } from "./room";
 test("One raises, another fills: both see both", async ({ people }) => {
   const stefan = await people.open("Stefan");
   await stefan.chooseShape("Rectangle");
-  await stefan.style("Light blue").click();
+  await (await stefan.style("Light blue")).click();
   await stefan.drag([[400, 300], [600, 500]]);
   const anna = await people.join("Anna", await stefan.share());
   await expect.poll(async () => (await anna.objects()).length).toBe(1);
@@ -20,8 +20,8 @@ test("One raises, another fills: both see both", async ({ people }) => {
     if (route.request().method() === "POST") await held;
     await route.continue();
   });
-  await anna.inspector().getByRole("button", { name: "Raised shadow" }).click();
-  await stefan.style("Light green").click();
+  await (await anna.setting("button", "Raised shadow")).click();
+  await (await stefan.style("Light green")).click();
   expect((await stefan.objects())[0]).not.toHaveProperty("shadow");
   send();
   for (const person of [stefan, anna]) await expect.poll(async () => (await person.objects())[0]).toMatchObject({ fill: "#d3f9d8", shadow: "raised" });

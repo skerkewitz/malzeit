@@ -276,6 +276,15 @@ def _upright(obj: Object) -> Loop | None:
     }.get(kind)
 
 
+def frame_line_width(frame: Object) -> float:
+    """The width of the outline of a frame (web/src/engine/frameLook.ts): 0 for the thin edge, which has no width on the board, and without
+    an outline, which counts only with a fill."""
+    if frame.get("outline") == "none" and frame.get("fill") != "none":
+        return 0
+    chosen = "color" in frame or frame.get("outline") in ("dashed", "dotted")
+    return frame.get("width", 1 if chosen else 0)
+
+
 def outline_width(shape: Object) -> float:
     """The width of the line around a shape: 0 without an outline, which counts only with a fill or a text (ADR-6J3V3P0S),
     on an arc only with a fill."""
@@ -468,7 +477,7 @@ class _End(NamedTuple):
     frame: bool
     exact: bool
     gap: float
-    """How far the tip of the head keeps from the middle of the outline."""
+    """How far the tip of the head, or at a frame the line without one, keeps from the middle of the outline."""
 
 
 HEADS = {
@@ -495,10 +504,11 @@ def _end(line: Object, which: str, at: Point, held: dict[str, Object]) -> _End:
     loop = outline(target) if target and target["type"] not in ("connector", "stroke") else None
     frame = bool(target) and target["type"] == "frame"
     exact = bool(bound and bound.get("exact")) and not frame
-    painted = outline_width(target) if loop and target["type"] == "shape" else 0
+    painted = frame_line_width(target) if frame else outline_width(target) if loop and target["type"] == "shape" else 0
     size = (1, 1) if not target or not loop else text_size(target) if target["type"] == "text" else (target["w"], target["h"])
     head = line.get(which + "Head", "none")
-    return _End(at, bound, loop, size, target.get("angle", 0) if target else 0, frame, exact, 0 if head == "none" or exact else (line["width"] + painted) / 2)
+    gap = (painted / 2 if frame else 0) if head == "none" else 0 if exact else (line["width"] + painted) / 2
+    return _End(at, bound, loop, size, target.get("angle", 0) if target else 0, frame, exact, gap)
 
 
 def _exit_distance(p: Point, d: Point, loop: Loop | None) -> float:

@@ -8,10 +8,13 @@
 
   let {
     value,
+    list = false,
     onchange,
     onpreview,
   }: {
     value: FontChoice | null;
+    /** One below the other, where there is room, in place of two by two. */
+    list?: boolean;
     onchange: (changes: StyleChanges) => void;
     onpreview: (changes: StyleChanges | null) => void;
   } = $props();
@@ -40,7 +43,7 @@
   onDestroy(leave);
 </script>
 
-<div class="fonts">
+<div class={["fonts", { list }]}>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="ui-segments" role="group" aria-label="Font" onpointerleave={leave}>
     {#each FONTS as font (font.value)}
@@ -63,6 +66,24 @@
     display: grid;
     grid-template-columns: 2fr 3fr;
     row-gap: 2px;
+  }
+
+  .list .ui-segments {
+    display: block;
+    max-height: 132px;
+    overflow-y: auto;
+    padding: 3px;
+  }
+
+  .list .ui-segments :global(button) {
+    display: flex;
+    width: 100%;
+    height: 28px;
+    padding: 0 8px;
+  }
+
+  .list .name {
+    font-size: 14px;
   }
 
   .name {

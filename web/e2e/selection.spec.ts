@@ -321,7 +321,7 @@ test("a note opened with a double-click follows the zoom", { tag: "@regression" 
 
 test("Select a filled shape: a click in the middle of a filled cloud selects it", async ({ board }) => {
   await board.press("r");
-  await board.style("Light grey").click();
+  await (await board.style("Light grey")).click();
   await board.chooseShape("Cloud");
   await board.drag([[200, 200], [500, 400]]);
   await board.press("v");

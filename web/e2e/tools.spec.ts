@@ -89,20 +89,20 @@ test("Several rectangles in a row: with the tool selection lock on, the tool sta
 
 test("Click a toolbar button: nothing is drawn", async ({ board }) => {
   for (const name of ["Shape", "Connector", "Pen"]) await board.button(name).click();
-  await board.style("Red").click();
+  await (await board.style("Red")).click();
   await board.width(6);
   expect(await board.objects()).toEqual([]);
 });
 
 test("six colours and the width in the inspector, black and 3 on load", { tag: "@regression" }, async ({ board }) => {
   for (const name of ["Black", "Red", "Blue", "Green", "Orange", "Grey"]) {
-    await expect(board.style(name)).toBeVisible();
+    await expect(await board.style(name)).toBeVisible();
   }
-  await expect(board.style("Black")).toHaveAttribute("aria-pressed", "true");
-  await expect(board.widthField()).toHaveValue("3");
-  await board.style("Red").click();
-  await expect(board.style("Red")).toHaveAttribute("aria-pressed", "true");
-  await expect(board.style("Black")).toHaveAttribute("aria-pressed", "false");
+  await expect(await board.style("Black")).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.widthField()).toHaveValue("3");
+  await (await board.style("Red")).click();
+  await expect(await board.style("Red")).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.style("Black")).toHaveAttribute("aria-pressed", "false");
 });
 
 test("Pick a width: a line drawn at 6 is 6 units wide", async ({ board }) => {
@@ -115,16 +115,16 @@ test("Pick a width: a line drawn at 6 is 6 units wide", async ({ board }) => {
 test("Change colour after drawing: what is drawn keeps its colour", async ({ board }) => {
   await board.press("r");
   await board.drag([[200, 200], [400, 300]]);
-  await board.style("Blue").click();
+  await (await board.style("Blue")).click();
   await board.drag([[500, 200], [700, 300]]);
   expect((await board.objects()).map((o) => o.color)).toEqual(["#1e1e1e", "#1971c2"]);
   expect(await board.colorAt(200, 250)).toBe("#1e1e1e");
 });
 
 test("Switch tools: the style stays", async ({ board }) => {
-  await board.style("Green").click();
+  await (await board.style("Green")).click();
   await board.press("o");
-  await expect(board.style("Green")).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.style("Green")).toHaveAttribute("aria-pressed", "true");
   await board.drag([[200, 200], [400, 300]]);
   expect((await board.objects())[0]).toMatchObject({ type: "shape", shape: "ellipse", color: "#2f9e44" });
 });
@@ -132,7 +132,7 @@ test("Switch tools: the style stays", async ({ board }) => {
 test("Large text: it is 36 units high, whatever the width", async ({ board, page }) => {
   await board.width(1.5);
   await board.press("t");
-  await board.style("Text size 36").click();
+  await (await board.style("Text size 36")).click();
   await board.click(200, 300);
   await page.keyboard.type("Big");
   await board.press("Escape");

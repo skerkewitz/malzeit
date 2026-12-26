@@ -1,8 +1,7 @@
 // arranging: groups, the drawing order and locks, and what the specs of selection, quick-bar,
 // inspector, clipboard, eraser, board-files and undo-history say of them.
-import { readFile } from "node:fs/promises";
 import type { Locator } from "@playwright/test";
-import { openFile } from "./files";
+import { openFile, save } from "./files";
 import { type Board, expect, test } from "./fixtures";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
@@ -14,7 +13,7 @@ const ORANGE = "#ffe8cc";
 /** A rectangle drawn from (x1, y1) to (x2, y2), filled with the fill named `fill`; its id. */
 async function rect(board: Board, x1: number, y1: number, x2: number, y2: number, fill = "No fill"): Promise<string> {
   await board.press("r");
-  await board.style(fill).click();
+  await (await board.style(fill)).click();
   await board.drag([[x1, y1], [x2, y2]]);
   return (await board.ids()).at(-1)!;
 }
@@ -148,7 +147,7 @@ test("Change one member: a click inside the group picks another member, and a co
   expect(await board.selection()).toEqual([a]);
   await board.click(500, 300);
   expect(await board.selection()).toEqual([b]);
-  await board.style("Red").click();
+  await (await board.style("Red")).click();
   expect((await board.objects()).map((o) => o.color)).toEqual(["#1e1e1e", "#e03131"]);
   await select(board, [200, 300]);
   expect(await board.selection()).toEqual([a, b]);
@@ -363,7 +362,7 @@ test("Click a locked object; A locked note selected; Locked objects in the menu:
   await expect(board.quickBar().getByRole("button", { name: "Unlock" })).toBeVisible();
   await expect(board.quickBar().getByRole("button", { name: "Line colour" })).toHaveCount(0);
   await expect(board.quickBar().getByRole("button", { name: "Delete" })).toHaveCount(0);
-  expect(await openMore(board)).toEqual(["Copy", "Duplicate", "Copy style", "Unlock", "Convert to Mermaid", "Export…"]);
+  expect(await openMore(board)).toEqual(["Copy", "Duplicate", "Copy style", "Copy link", "Unlock", "Convert to Mermaid", "Export…"]);
   await pick(board, "Unlock");
   expect((await board.objects())[0]).not.toHaveProperty("locked");
   await expect(board.quickBar().getByRole("button", { name: "Line colour" })).toBeVisible();
@@ -391,9 +390,9 @@ test("Unlock in the inspector: it offers Unlock, then the colours again", async 
   const a = await rect(board, 300, 300, 400, 400, "Light blue");
   await select(board, [350, 350]);
   await board.press("Control+Shift+l");
-  await expect(board.style("Red")).toHaveCount(0);
+  await expect(await board.style("Red")).toHaveCount(0);
   await board.inspector().getByRole("button", { name: "Unlock" }).click();
-  await expect(board.style("Red")).toBeVisible();
+  await expect(await board.style("Red")).toBeVisible();
   const before = await placeOf(board, a);
   await board.drag([[350, 350], [380, 350]]);
   expect(await placeOf(board, a)).toEqual([before[0] + 30, before[1]]);
@@ -436,7 +435,7 @@ test("Undo a lock: the note can be moved", async ({ board }) => {
 
 // --- files -----------------------------------------------------------------------------------
 
-test("Arranging comes back: a file holds the group, the lock and the order", async ({ board, page }) => {
+test("Arranging comes back: a file holds the group, the lock and the order", async ({ board }) => {
   const [blue, green, orange] = await threeSquares(board);
   const n = await note(board, 800, 300);
   await select(board, [800, 300]);
@@ -446,8 +445,7 @@ test("Arranging comes back: a file holds the group, the lock and the order", asy
   await select(board, [310, 310]);
   await board.press("PageUp");
   const before = await board.objects();
-  const [download] = await Promise.all([page.waitForEvent("download"), board.press("Control+s")]);
-  const text = await readFile(await download.path(), "utf8");
+  const { text } = await save(board);
   await openFile(board, "arranged.malzeit", text);
   await expect.poll(() => board.objects()).toEqual(before);
   expect(before.map((o) => o.id)).toEqual([green, orange, n, blue]);

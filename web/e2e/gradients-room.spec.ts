@@ -5,8 +5,8 @@ import { expect } from "./room";
 test("One turns the gradient, another picks the first colour: both see both", async ({ people }) => {
   const stefan = await people.open("Stefan");
   await stefan.chooseShape("Rectangle");
-  await stefan.style("Light blue").click();
-  await stefan.inspector().getByRole("button", { name: "Linear fill", exact: true }).click();
+  await (await stefan.style("Light blue")).click();
+  await (await stefan.setting("button", "Linear fill")).click();
   await stefan.drag([[400, 300], [600, 500]]);
   const anna = await people.join("Anna", await stefan.share());
   await expect.poll(async () => (await anna.objects())[0]).toMatchObject({ fill: "#d0ebff", gradient: { kind: "linear", to: [0.5, 1] } });
@@ -21,10 +21,11 @@ test("One turns the gradient, another picks the first colour: both see both", as
     if (route.request().method() === "POST") await held;
     await route.continue();
   });
-  const angle = anna.inspector().getByRole("spinbutton", { name: "Gradient angle", exact: true });
+  const angle = await anna.setting("spinbutton", "Gradient angle");
   await angle.fill("90");
   await anna.page.keyboard.press("Enter");
-  await stefan.style("Light green").click();
+  await (await stefan.style("Set the first colour")).click();
+  await (await stefan.style("Light green")).click();
   expect((await stefan.objects())[0]).toMatchObject({ gradient: { to: [0.5, 1] } });
   send();
   for (const person of [stefan, anna]) await expect.poll(async () => (await person.objects())[0]).toMatchObject({ fill: "#d3f9d8", gradient: { from: [0, 0.5], to: [1, 0.5] } });

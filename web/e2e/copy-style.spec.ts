@@ -11,9 +11,9 @@ const BLACK = "#1e1e1e";
 /** Draws with the key's tool in the colour and width named, freely; the new object. */
 async function draw(board: Board, key: string, [x1, y1, x2, y2]: number[], color: string, width: number, style?: string): Promise<BoardObject> {
   await board.press(key);
-  await board.style(color).click();
+  await (await board.style(color)).click();
   await board.width(width);
-  if (style) await board.style(style).click();
+  if (style) await (await board.style(style)).click();
   await board.page.keyboard.down("Control");
   await board.drag([[x1, y1], [x2, y2]]);
   await board.page.keyboard.up("Control");
@@ -49,7 +49,7 @@ test("From arrow to arrow; Undo a paste: colour, width, line style and heads, in
 test("From an arrow to a shape: the outline is red and dashed, the fill stays, and new shapes are as before", async ({ board }) => {
   await lineAndArrow(board);
   await board.press("r");
-  await board.style("Light blue").click();
+  await (await board.style("Light blue")).click();
   const box = await draw(board, "r", [300, 400, 400, 460], "Black", 3);
   await board.click(350, 430);
   await board.press("Control+Shift+v");
@@ -89,8 +89,8 @@ test("Nothing to copy; Nothing copied yet: a notice says so", async ({ board }) 
   await board.click(600, 230);
   await board.press("Control+Shift+v");
   await expect(notice(board)).toContainText("No style is copied yet");
-  await board.press("f");
-  await board.drag([[300, 300], [500, 450]]);
+  await pastePicture(board, "screenshot", 200, 150, 400, 400);
+  await expect.poll(async () => (await board.objects()).length).toBe(2);
   await board.press("Control+Shift+c");
   await expect(notice(board)).toContainText("no style to copy");
 });
@@ -115,7 +115,7 @@ test("In a text: Ctrl+Shift+V while writing pastes text and no style", async ({ 
   await board.press("Escape");
   await board.press("Control+a");
   await board.press("Control+Shift+c");
-  await board.inspector().getByRole("button", { name: "Pink", exact: true }).click();
+  await (await board.setting("button", "Pink")).click();
   await board.press("Enter");
   await board.press("Control+a");
   await board.press("Control+c");

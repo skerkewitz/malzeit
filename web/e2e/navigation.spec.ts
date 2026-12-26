@@ -89,7 +89,7 @@ test("a middle-button pan pastes no selected text onto the board, a middle click
 
 test("A frame on the grey board: the frame is white, the board grey, and the light grey fill shows", async ({ board, page }) => {
   await board.press("r");
-  await board.style("Light grey").click();
+  await (await board.style("Light grey")).click();
   await board.drag([[600, 300], [760, 420]]);
   await board.press("f");
   await board.drag([[150, 250], [450, 550]]);

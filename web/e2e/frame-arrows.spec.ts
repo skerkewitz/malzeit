@@ -1,8 +1,7 @@
 // Connectors at frames (connectors spec, "Ends stick to a frame's edge" and "Connectors come to a
 // frame from either side"), the cross as a head, and both in a file.
 import { FORMAT_VERSION } from "../src/engine/format";
-import { readFile } from "node:fs/promises";
-import { openFile } from "./files";
+import { openFile, save } from "./files";
 import { type Board, type BoardObject, expect, test } from "./fixtures";
 
 type Connector = BoardObject & { x1: number; y1: number; x2: number; y2: number; start?: { id: string; fx: number; fy: number }; end?: { id: string; fx: number; fy: number } };
@@ -115,7 +114,7 @@ test("Delete a connected frame: the arrow stays and no longer sticks", async ({ 
 /** Picks the elbow for new connectors. */
 async function elbows(board: Board): Promise<void> {
   await board.press("a");
-  await board.style("Elbow").click();
+  await (await board.style("Elbow")).click();
 }
 
 test("From a box to its own frame: an elbow reaches the edge from inside and moves along", async ({ board }) => {
@@ -159,9 +158,9 @@ test("A cross: two strokes cross on the line's end, with nothing of the line bey
   const a = await arrow(board, [[200, 300], [350, 300], [500, 300]]);
   await board.press("v");
   await board.click(350, 300);
-  await board.style("End: Cross").click();
+  await (await board.style("End: Cross")).click();
   expect(await get(board, a.id)).toMatchObject({ endHead: "cross" });
-  await board.press("Escape");
+  await board.deselect();
   await board.frame();
   const at = async (x: number, y: number) => (await board.ink(x, y, 0)) > 100;
   const tips = [];
@@ -173,15 +172,13 @@ test("A cross: two strokes cross on the line's end, with nothing of the line bey
   expect(await at(480, 300)).toBe(true);
 });
 
-test("An arrow at a frame comes back: saved with a cross and opened again, it follows the frame", async ({ board, page }) => {
+test("An arrow at a frame comes back: saved with a cross and opened again, it follows the frame", async ({ board }) => {
   const f = await frame(board);
   const a = await arrow(board, [[150, 280], [300, 280], [400, 280]]);
   await board.press("v");
   await board.click(250, 280);
-  await board.style("End: Cross").click();
-  const download = page.waitForEvent("download");
-  await board.press("Control+s");
-  const text = await readFile(await (await download).path(), "utf8");
+  await (await board.style("End: Cross")).click();
+  const { text } = await save(board);
   expect(JSON.parse(text)).toMatchObject({ malzeit: FORMAT_VERSION });
   await openFile(board, "again.malzeit", text);
   const opened = await get(board, a.id);

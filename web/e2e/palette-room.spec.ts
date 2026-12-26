@@ -5,7 +5,7 @@ const VIOLET = "#7048e8";
 const TEAL = "#0ca678";
 
 async function add(person: Person, color: string, name: string): Promise<void> {
-  const panel = await person.picker("More colours");
+  const panel = await person.picker(person.moreColours());
   await panel.getByRole("textbox", { name: "Hex" }).fill(color);
   await panel.getByRole("textbox", { name: "Name in the palette" }).fill(name);
   await panel.getByRole("textbox", { name: "Name in the palette" }).press("Enter");
@@ -14,7 +14,7 @@ async function add(person: Person, color: string, name: string): Promise<void> {
 
 /** The names of the colours added to the board, as `person` sees them. */
 async function added(person: Person): Promise<(string | null)[]> {
-  await person.style("More colours").click();
+  await person.moreColours().click();
   const all = await person.colours("More colours").getByRole("group", { name: "Colours of this board" }).getByRole("button").evaluateAll((b) => b.map((x) => x.getAttribute("aria-label")));
   await person.press("Escape");
   return all;
@@ -30,9 +30,10 @@ test("Everybody's palette; Undo beside a colleague's colour: Brand comes and goe
   await stefan.drag([[300, 300], [500, 400]]);
   await stefan.press("v");
   await stefan.click(300, 350);
-  await stefan.style("More colours").click();
-  await stefan.colours("More colours").getByRole("button", { name: "Brand" }).click();
+  await stefan.quickBar().getByRole("button", { name: "Line colour", exact: true }).click();
+  await stefan.colours("Line colour").getByRole("button", { name: "Brand" }).click();
   expect((await stefan.objects())[0]).toMatchObject({ color: VIOLET });
+  await stefan.press("p");
   await add(stefan, TEAL, "Teal");
   await expect.poll(() => added(anna)).toEqual(["Brand", "Teal"]);
   await anna.press("Control+z");

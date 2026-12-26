@@ -25,7 +25,7 @@ async function screenshot(board: Board): Promise<void> {
  * their proportions"). */
 async function freeScreenshot(board: Board): Promise<void> {
   await screenshot(board);
-  await board.keepProportions().click();
+  await (await board.keepProportions()).click();
 }
 
 async function image(board: Board): Promise<Cropped> {

@@ -131,9 +131,9 @@ test("undo and a colleague's change show on a note recoloured and coloured back 
   const moved = await x(stefan);
   await stefan.press("n");
   await stefan.click(600, 500);
-  await stefan.style("Blue").click();
-  await stefan.style("Yellow").click();
-  await stefan.press("Escape");
+  await (await stefan.style("Blue")).click();
+  await (await stefan.style("Yellow")).click();
+  await stefan.deselect();
   await stefan.press("Control+z");
   expect(await x(stefan)).toBe(moved - 200);
   await stefan.synced();
@@ -148,10 +148,10 @@ test("a colleague's change made while a note is open shows once it is closed wit
   const start = await x(stefan);
   await stefan.press("n");
   await stefan.click(...note.opens);
-  await stefan.style("Blue").click();
-  await stefan.style("Yellow").click();
+  await (await stefan.style("Blue")).click();
+  await (await stefan.style("Yellow")).click();
   await move(anna, note);
   await anna.synced();
-  await stefan.press("Escape");
+  await stefan.deselect();
   await expect.poll(() => x(stefan)).toBe(start + 200);
 });

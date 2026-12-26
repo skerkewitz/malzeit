@@ -109,6 +109,11 @@ making anybody deal with the more complicated parts (ADR-6J3TZBBB); `docs/ui-phi
 controls, and `docs/missing-features.md` says what is planned for it. Clickable prototypes and hand-off to developers are
 left to tools such as Figma. Whether malzeit gets components and auto layout is open (issue #99).
 
+Explaining and structuring software goes further than a sketch in a call. Architecture that is drawn with care and kept is
+not the main purpose of malzeit, but it should be possible, and as quick and pleasant as everything else. Who does not need
+it never has to deal with it (ADR-6J6642C7). Diagrams of real systems come from a coding agent that reads the source, not
+from importers in malzeit. Boards are kept outside malzeit, for example in a Git repository.
+
 From 0.11.0 a coding agent such as Claude Code can join a room and draw with the people there. It comes
 from outside, through a command-line tool; malzeit itself holds no AI (ADR-6HYG7N48). From 0.12.0 it also sees the board, as a picture that an
 open tab in the room draws for it (ADR-6HZYZN9P). From 0.14.0 it can ask what its user has selected, so that "this note" is

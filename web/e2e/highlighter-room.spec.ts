@@ -5,7 +5,7 @@ import { expect } from "./room";
 test("Others see the mark grow: as ink before the release and after it", async ({ people }) => {
   const stefan = await people.open("Stefan");
   await stefan.press("r");
-  await stefan.style("Light blue").click();
+  await (await stefan.style("Light blue")).click();
   await stefan.drag([[300, 300], [500, 400]]);
   const anna = await people.join("Anna", await stefan.share());
   await expect.poll(async () => (await anna.objects()).length).toBe(1);

@@ -112,7 +112,7 @@
         </span>
       {/if}
     {:else}
-      <StyleControls choice={toolStyle(state)} layout="bar" onchange={(changes) => engine.applyStyle(changes)} onpreview={(changes) => engine.previewStyle(changes)} />
+      <StyleControls choice={toolStyle(state)} onchange={(changes) => engine.applyStyle(changes)} onpreview={(changes) => engine.previewStyle(changes)} />
       {#if row === "pen"}
         <span class="divider"></span>
         <RecognitionSwitch {recognizing} {onrecognize} />

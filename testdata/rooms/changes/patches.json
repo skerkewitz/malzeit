@@ -369,5 +369,18 @@
     "board_after": [
       {"id": "palette", "type": "palette", "#0ca678": {"name": "", "place": 1}, "#e03131": false}
     ]
+  },
+  {
+    "name": "Two people give a board its first tags at once, and one takes theirs back",
+    "note": "As with the palette: each tag is a property of its own, so both hold.",
+    "board": [],
+    "changes": [
+      {"patches": [{"add": {"id": "about", "type": "about"}}, {"set": "about", "props": {"tag:api": "API", "description": "How login works"}}]},
+      {"patches": [{"add": {"id": "about", "type": "about"}}, {"set": "about", "props": {"tag:login": "Login"}}]},
+      {"patches": [{"set": "about", "props": {"tag:api": null}}]}
+    ],
+    "board_after": [
+      {"id": "about", "type": "about", "description": "How login works", "tag:login": "Login"}
+    ]
   }
 ]

@@ -202,6 +202,21 @@ class CommandTest(RoomCase):
         self.assertEqual(self.room.objects, before)
         self.assertIn("no change of yours", self.refused("undo"))
 
+    def test_what_the_board_is_about(self):
+        self.join()
+        self.assertEqual(self.ok("read")["about"], {"description": "", "tags": []})
+        self.stefan({"add": {"id": "about", "type": "about", "description": "Login", "tag:api": "API"}})
+        read = self.ok("read")
+        self.assertEqual((read["about"], len(read["objects"])), ({"description": "Login", "tags": ["API"]}, 2))
+        self.assertIn("1 to 30 characters", self.refused("change", "-", stdin=[{"about": {"add_tags": ["x" * 31]}}]))
+        change = [{"about": {"description": "How login works", "add_tags": ["login"]}}]
+        self.assertEqual(self.ok("change", "-", "--try", stdin=change)["estimates"], {})
+        self.assertEqual(self.ok("change", "-", stdin=change), {"added": {}, "changed": ["about"], "removed": [], "warnings": []})
+        self.assertIn({"id": "about", "type": "about", "description": "How login works", "tag:api": "API", "tag:login": "login"}, self.room.objects)
+        self.stefan({"set": "about", "props": {"tag:retro": "Retro"}})
+        self.ok("undo")
+        self.until(lambda: self.ok("read")["about"] == {"description": "Login", "tags": ["API", "Retro"]})
+
     def test_a_name_in_a_later_change(self):
         joined = self.join()
         legend = {"add": {"id": "legend", "type": "text", "x": 0, "y": 300, "text": "Legend"}}

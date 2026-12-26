@@ -10,7 +10,7 @@ is used once a session stays out of the way of the drawing.
 ### Requirement: The controls around the board
 Outside the viewing page and Zen Mode, floating panels SHALL stand around the board: the toolbar at the top centre with
 the tool option bar below it, the menu and the board's name at the top left, the view and history controls at the bottom left, and
-the inspector on the right. Nothing else SHALL show over the board but the overview map, the search panel, the quick bar, the hint bar, menus, popovers, tooltips, editors,
+the inspector on the right. Nothing else SHALL show over the board but the overview map, the search panel, the quick bar, the hint bar, menus, popovers, popups, tooltips, editors,
 dialogs, notices and the message about a lost connection.
 
 #### Scenario: On load
@@ -26,7 +26,7 @@ dialogs, notices and the message about a lost connection.
 - **THEN** the quick bar is gone and the pen's tool option bar shows
 
 ### Requirement: The menu
-A menu button at the top left SHALL open a menu with Open, Save, Export, Find on the board, Insert legend and New board, in a room New room
+A menu button at the top left SHALL open a menu with Open, Save, Description and tags, Export, Find on the board, Insert legend and New board, in a room New room
 instead of it, User guide, What shapes mean (see `shape-meanings` for it and the legend), Keyboard shortcuts, Key hints and last About malzeit,
 each item showing its key where it has one. Choosing an item SHALL do what its key does and close the menu. Escape or a click elsewhere SHALL close the menu without doing anything.
 
@@ -422,13 +422,13 @@ popovers and the inspector, open or collapsed.
 - **THEN** the pinned bar does not show in Zen Mode, and afterwards is where it was
 
 ### Requirement: Zen Mode does not change the board
-In Zen Mode a drag with the left or the middle button SHALL pan and the wheel SHALL zoom, and `1` SHALL show the whole board. `K` SHALL let the left button draw with
-the laser pointer instead (see `laser-pointer`), whose trail is not on the board. Clicks, the other keys of the board, among
+In Zen Mode a drag with the left button SHALL draw with the laser pointer or, after `K`, pan (see `laser-pointer`); a trail is not on the board. The middle
+button SHALL pan, the wheel SHALL zoom, and `1` SHALL show the whole board. Clicks, the other keys of the board, among
 them undo and redo, pasting and dropped files SHALL change nothing. Ctrl+click on a link SHALL open it (see "Opening a link in Zen Mode" in `formatted-text`).
 
 #### Scenario: Drag and zoom
-- **WHEN** the pen is active and the user drags with the left button in Zen Mode, and turns the wheel
-- **THEN** the board moves and zooms, and nothing is drawn
+- **WHEN** the pen is active and the user drags in Zen Mode with the left and with the middle button, turns the wheel, presses `K` and drags with the left button
+- **THEN** the first drag moves nothing, the others move the board and the wheel zooms, and nothing is drawn on the board
 
 #### Scenario: Keys, pasting and files
 - **WHEN** the user presses Ctrl+Z, Ctrl+A and Delete, pastes a text, drops a picture and double-clicks a note in Zen Mode
@@ -550,3 +550,19 @@ A quick bar or popover that is placed at the selection, a notice, the hint bar a
 #### Scenario: The quick bar beside the docked panel
 - **WHEN** the docked hierarchy panel is open and an object right beside it is selected
 - **THEN** the quick bar does not overlap the panel
+
+### Requirement: No grids in Zen Mode
+In Zen Mode the board's grid and the layout grids of frames SHALL NOT be drawn. That SHALL change no setting: the others in the room SHALL see
+their grids as before, and after leaving the grids SHALL show as the board has them. On the viewing page they SHALL be drawn.
+
+#### Scenario: The grids go and come back
+- **WHEN** the board's grid is on, a frame has columns, and the user switches Zen Mode on and off
+- **THEN** neither the grid nor the columns show in Zen Mode, both show after it, and nothing on the board has changed
+
+#### Scenario: A grid that is off stays off
+- **WHEN** the board's grid is off and the user switches Zen Mode on and off
+- **THEN** no grid shows, in Zen Mode or after it
+
+#### Scenario: The others keep their grids
+- **WHEN** Anna and Stefan are in a room with the grid on, Tom looks at it on his phone, and Anna switches Zen Mode on
+- **THEN** Stefan and Tom still see the grid, and Anna does not

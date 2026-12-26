@@ -2,7 +2,7 @@
 // name at the top left", "Rename the board", "Keys go into a focused text field"; board-files, "File name"
 // and "Start a new board").
 import { Board, expect, test, toolbar } from "./fixtures";
-import { openFile, save } from "./files";
+import { describe, openFile, save } from "./files";
 
 function nameField(board: Board) {
   return board.page.getByRole("textbox", { name: "Board name" });
@@ -46,6 +46,7 @@ test("Rename the board: the file and the page title take the name", async ({ boa
 });
 
 test("Not a change to the board: renaming is not an undo step and not an unsaved change", async ({ board, page }) => {
+  await describe(board);
   await board.drag([[200, 400], [500, 400]]);
   await save(board);
   await expect(page).toHaveTitle(/^malzeit-.* \u00b7 malzeit$/);

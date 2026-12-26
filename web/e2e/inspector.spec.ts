@@ -68,8 +68,8 @@ test("Outside a room: the header shows Only you, Share and the collapse button",
 
 test("The pen active: the inspector shows the pen's colour and width for new strokes", async ({ board }) => {
   await expect(inspector(board).getByRole("heading", { name: "Pen" })).toBeVisible();
-  await expect(board.style("Black")).toHaveAttribute("aria-pressed", "true");
-  await expect(board.widthField()).toHaveValue("3");
+  await expect(await board.style("Black")).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.widthField()).toHaveValue("3");
   await board.width(6);
   await board.drag([[200, 400], [500, 400]]);
   expect((await board.objects())[0]).toMatchObject({ type: "stroke", width: 6 });
@@ -78,15 +78,15 @@ test("The pen active: the inspector shows the pen's colour and width for new str
 test("The note tool active: note colours and no widths", async ({ board }) => {
   await board.press("n");
   await expect(inspector(board).getByRole("heading", { name: "Note" })).toBeVisible();
-  await expect(board.style("Yellow")).toHaveAttribute("aria-pressed", "true");
-  await expect(inspector(board).getByRole("slider", { name: "Width" })).toHaveCount(0);
+  await expect(await board.style("Yellow")).toHaveAttribute("aria-pressed", "true");
+  await expect(board.inspectorRow("Stroke")).toHaveCount(0);
 });
 
 test("Nothing selected: a short hint and no board name", async ({ board }) => {
   await board.press("v");
   await expect(inspector(board).getByText("Select something to see its properties here")).toBeVisible();
   await expect(inspector(board).getByRole("textbox")).toHaveCount(0);
-  await expect(board.style("Black")).toHaveCount(0);
+  await expect(await board.style("Black")).toHaveCount(0);
 });
 
 test("A diagram selected: the inspector shows its source and opens the editor", async ({ board, page }) => {
@@ -99,30 +99,30 @@ test("A diagram selected: the inspector shows its source and opens the editor", 
 test("A rectangle selected: the inspector shows its colours and widths and no text box", async ({ board }) => {
   await diagram(board, 600, 300);
   await board.press("r");
-  await board.style("Red").click();
+  await (await board.style("Red")).click();
   await board.drag([[100, 500], [300, 650]]);
   await board.press("v");
   await board.click(100, 550);
   expect(await board.selection()).toHaveLength(1);
-  await expect(board.style("Red")).toHaveAttribute("aria-pressed", "true");
-  await expect(board.widthField()).toHaveValue("3");
-  await expect(board.style("Rectangle")).toHaveAttribute("aria-pressed", "true");
-  await expect(inspector(board).getByRole("spinbutton", { name: "Corner radius" })).toHaveValue("0");
-  await expect(board.style("No fill")).toHaveAttribute("aria-pressed", "true");
-  await expect(board.style("Solid")).toHaveAttribute("aria-pressed", "true");
-  await expect(board.style("Text size 24")).toHaveAttribute("aria-pressed", "true");
-  await expect(board.style("Shrink")).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.style("Red")).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.widthField()).toHaveValue("3");
+  await expect(await board.style("Rectangle")).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.setting("spinbutton", "Corner radius")).toHaveValue("0");
+  await expect(await board.style("No fill")).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.style("Solid")).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.style("Text size 24")).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.style("Shrink")).toHaveAttribute("aria-pressed", "true");
   await expect(source(board)).toHaveCount(0);
 });
 
 test("The shape tool active: kinds, colours, widths, fills, outlines and text sizes, and no text fits", async ({ board }) => {
   await board.press("r");
   await expect(inspector(board).getByRole("heading", { name: "Shape", level: 3 })).toBeVisible();
-  for (const group of ["What happens", "What exists", "Plain shapes", "More shapes", "Outline style", "Fill"]) await expect(inspector(board).getByRole("group", { name: group })).toBeVisible();
-  await expect(inspector(board).getByRole("slider", { name: "Width" })).toBeVisible();
-  await expect(board.style("Black")).toHaveAttribute("aria-pressed", "true");
-  await expect(board.style("Text size 24")).toHaveAttribute("aria-pressed", "true");
-  await expect(inspector(board).getByRole("group", { name: "Text fit" })).toHaveCount(0);
+  for (const group of ["What happens", "What exists", "Plain shapes", "More shapes", "Outline style", "Fill"]) await expect(await board.setting("group", group)).toBeVisible();
+  await expect(await board.setting("slider", "Width")).toBeVisible();
+  await expect(await board.style("Black")).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.style("Text size 24")).toHaveAttribute("aria-pressed", "true");
+  await expect(board.inspectorRow("Layout")).toHaveCount(0);
 });
 
 test("a stroke and a rectangle selected: the shape rows change only the rectangle", { tag: "@regression" }, async ({ board }) => {
@@ -131,8 +131,8 @@ test("a stroke and a rectangle selected: the shape rows change only the rectangl
   await board.drag([[100, 500], [300, 650]]);
   const [stroke] = await board.objects();
   await board.press("Control+a");
-  await board.style("Dashed").click();
-  await board.style("Diamond").click();
+  await (await board.style("Dashed")).click();
+  await (await board.style("Diamond")).click();
   const [after, shape] = await board.objects();
   expect(after).toEqual(stroke);
   expect(shape).toMatchObject({ shape: "diamond", outline: "dashed" });

@@ -3,6 +3,7 @@
 // the grids of frames; the live layer has the active tool's preview, the selection and the others'
 // pointers and everyone's laser trails, which change more often than the board does.
 import type { Board } from "./board";
+import { deadLinks } from "./boardLinks";
 import type { Writing } from "./connectorText";
 import { deriveConnectors } from "./connectors";
 import type { Area, Other } from "./engine";
@@ -37,6 +38,8 @@ export interface LayersContext {
   tool(): Tool;
   /** Which text of the connector `id` is being written; null for none. */
   writing(id: string): Writing | null;
+  /** Whether the board's grid and those of frames are drawn; what snaps to them is asked in `gridFor`. */
+  drawsGrids(): boolean;
   /** Whether aligning leaves the object picked first in place, so that it is marked. */
   keepFirst(): boolean;
   diagram: DiagramLook;
@@ -222,7 +225,8 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
     if (sceneDirty) {
       sceneDirty = false;
       prepare(sceneCtx);
-      const grid = boardGrid();
+      const drawsGrids = context.drawsGrids();
+      const grid = drawsGrids ? boardGrid() : null;
       if (grid) drawGrid(sceneCtx, visibleArea(), grid, view.zoom, size.dpr);
       // What the others are drawing, dragging or erasing shows in place (shared-board spec).
       const replaced = othersObjects();
@@ -245,12 +249,12 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
       // An object being written in a field: a text is left out, the others drawn without theirs.
       const seen = [...drawn, ...begun.filter((o) => !isFrame(o))].filter((o) => !hidden.has(o.id) && !(editing.has(o.id) && o.type === "text"));
       shadows.begin(isZooming(view.zoom));
-      drawObjects(new CanvasPainter(sceneCtx, 1 / view.zoom, context.diagram, context.picture, shadows), seen, measure, (painter, o) => {
+      drawObjects(new CanvasPainter(sceneCtx, 1 / view.zoom, context.diagram, context.picture, shadows, deadLinks(board.objects)), seen, measure, (painter, o) => {
         const pale = isFrame(o) && fading?.has(o.id);
         if (pale) sceneCtx.globalAlpha = FADED;
         definitionOf(o).draw(painter, o, measure, inner.has(o.id) || (editing.has(o.id) && (context.writing(o.id) ?? true)));
         if (pale) sceneCtx.globalAlpha = 1;
-        if (isFrame(o)) drawFrameGrid(o);
+        if (drawsGrids && isFrame(o)) drawFrameGrid(o);
       });
       if (shadows.end()) sceneChanged();
     }

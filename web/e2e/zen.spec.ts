@@ -1,7 +1,9 @@
 // Zen Mode: only the board, to look at (page-layout spec, "Zen Mode" to "What is open when Zen Mode begins";
 // formatted-text spec, "Opening a link in Zen Mode"; ADR-6J3F3EKB). In a room: zen-room.spec.ts.
+import { FORMAT_VERSION } from "../src/engine/format";
 import { type Board, expect, test, toolbar } from "./fixtures";
 import { MindmapPage, TRIP } from "./mindmaps";
+import { cursorOf, hold, inkAt, stopClock } from "./laser";
 import { dropPictures, images, pastePicture } from "./pictures";
 import { leaveZen, zen } from "./zen";
 
@@ -73,6 +75,7 @@ test("Switch it on with the button; Leave with the button: it is beside the zoom
   await expect(page.getByText("Esc", { exact: true })).toBeVisible();
   await expect.poll(() => faint.evaluate((e) => Number(getComputedStyle(e).opacity))).toBe(1);
   await expect(page.getByRole("tooltip")).toBeHidden();
+  // The laser pointer is on, and the click is the button's all the same.
   await page.mouse.click(place.x + 10, place.y + 10);
   await expect(toolbar(page)).toBeVisible();
 });
@@ -111,13 +114,49 @@ test("Z in a text: a note, the name and a mind map's node take the letter", asyn
   await expect(toolbar(page)).toBeVisible();
 });
 
+test("The grids go and come back; A grid that is off stays off: neither the board's nor a frame's shows in Zen Mode", async ({ board, page }) => {
+  const columns = { kind: "columns", count: 2, align: "stretch", gutter: 20, margin: 20, size: 60, offset: 0, color: "#e03131", opacity: 0.5 };
+  await page.addInitScript(
+    (kept) => localStorage.setItem("malzeit.board", kept),
+    JSON.stringify({ malzeit: FORMAT_VERSION, objects: [{ id: "grid", type: "grid", on: true, step: 20 }, { id: "f", type: "frame", x: 300, y: 300, w: 200, h: 200, name: "Lanes", grids: [columns] }] }),
+  );
+  await page.reload();
+  await expect.poll(() => board.ids()).toContain("f");
+  // On a line of the board's grid, and in the first column.
+  const [line, column] = [() => board.ink(600, 610), () => board.colorAt(350, 400)];
+  const inColumn = await column();
+  expect(await line()).toBeGreaterThan(0);
+  const [objects, changes] = [await board.objects(), await board.boardChanges()];
+  await zen(board);
+  await board.frame();
+  expect(await line()).toBe(0);
+  expect(await column()).not.toBe(inColumn);
+  // Also when the board is drawn again.
+  await board.drag([[700, 600], [720, 600]], { button: "middle" });
+  await board.drag([[720, 600], [700, 600]], { button: "middle" });
+  expect(await line()).toBe(0);
+  await board.press("Escape");
+  await board.frame();
+  expect(await line()).toBeGreaterThan(0);
+  expect(await column()).toBe(inColumn);
+  expect(await board.objects()).toEqual(objects);
+  expect(await board.boardChanges()).toBe(changes);
+  await board.press("g");
+  expect(await line()).toBe(0);
+  await zen(board);
+  expect(await line()).toBe(0);
+  await board.press("Escape");
+  await board.frame();
+  expect(await line()).toBe(0);
+});
+
 test("Leave with a key: Escape and Z bring back the controls, the tool and the inspector, and the view stays", async ({ board, page }) => {
   await board.press("e");
   await page.getByRole("button", { name: "Collapse inspector" }).click();
   for (const key of ["Escape", "z"]) {
     await zen(board);
     const before = await board.view();
-    await board.drag([[600, 400], [650, 430]]);
+    await board.drag([[600, 400], [650, 430]], { button: "middle" });
     const view = await board.view();
     expect(view.x).toBe(before.x - 50);
     await board.press(key);
@@ -143,11 +182,14 @@ test("Pinned panels come back: the pinned bar is away in Zen Mode, and then wher
   expect(await pinned.boundingBox()).toEqual(place);
 });
 
-test("Drag and zoom: the left and the middle button pan, the wheel zooms, and the pen draws nothing", async ({ board, page }) => {
+test("Drag and zoom: the middle button pans, the left one after K too, the wheel zooms, and the pen draws nothing", async ({ board, page }) => {
   await board.press("p");
   await zen(board);
   await board.drag([[600, 400], [700, 450]]);
+  expect(await board.view()).toEqual({ x: 0, y: 0, zoom: 1 });
   await board.drag([[600, 400], [700, 450]], { button: "middle" });
+  await board.press("k");
+  await board.drag([[600, 400], [700, 450]]);
   expect(await board.view()).toEqual({ x: -200, y: -100, zoom: 1 });
   await page.mouse.wheel(0, -200);
   await board.frame();
@@ -237,7 +279,7 @@ test("Editors and menus: the picker's colour is taken, and an open menu and the 
   await rectangle(board);
   await board.press("v");
   await board.click(300, 350);
-  const picker = await board.picker("More colours");
+  const picker = await board.mainColours();
   await picker.getByRole("textbox", { name: "Hex" }).fill("#123456");
   await page.getByRole("button", { name: "Zen Mode", exact: true }).click();
   await expect(leaveZen(page)).toBeVisible();
@@ -270,11 +312,12 @@ test("a dialog that waits for an answer keeps Z to itself", { tag: "@regression"
   await expect(leaveZen(page)).toHaveCount(0);
 });
 
-test("Open a link in Zen Mode: with any tool, a hand and no tooltip, while a drag on it pans", async ({ board, page, context }) => {
+test("Open a link in Zen Mode; Open a link with the laser pointer: a hand, no tooltip and no dot, while a drag with Ctrl on it pans", async ({ board, page, context }) => {
   await context.route("https://example.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<p>plan</p>" }));
   const id = await note(board, `[plan](${PLAN})`);
   const at = await inNote(board, id, "run");
   await board.press("p");
+  await stopClock(board);
   await zen(board);
   const canvas = page.locator("canvas").last();
   await page.mouse.move(...at);
@@ -283,23 +326,36 @@ test("Open a link in Zen Mode: with any tool, a hand and no tooltip, while a dra
   await expect(canvas).toHaveCSS("cursor", "pointer");
   await expect(page.getByRole("tooltip")).toBeHidden();
   await page.keyboard.up("Control");
-  await expect(canvas).toHaveCSS("cursor", "grab");
+  expect(await cursorOf(board)).toContain("svg");
   const tabs: string[] = [];
   context.on("page", (p) => tabs.push(p.url()));
-  await board.click(...at);
   await page.keyboard.down("Control");
   await board.drag([at, [at[0] + 60, at[1]]]);
   await board.drag([[at[0] + 60, at[1]], at]);
   await page.keyboard.up("Control");
   expect(await board.view()).toEqual({ x: 0, y: 0, zoom: 1 });
   expect(tabs).toEqual([]);
+  // A click of a hand that is not quite still, which the laser pointer would show.
+  const click = async () => {
+    await hold(board, [at, [at[0] + 2, at[1]]], 1);
+    await page.mouse.up();
+    await board.frame();
+  };
   const opened = context.waitForEvent("page");
-  await ctrlClick(board, ...at);
+  await page.keyboard.down("Control");
+  await click();
+  await page.keyboard.up("Control");
   const tab = await opened;
   await tab.waitForLoadState();
   expect(tab.url()).toBe(PLAN);
   await tab.close();
   await expect(leaveZen(page)).toBeVisible();
+  await board.frame();
+  expect(await inkAt(board, ...at)).toBe(0);
+  // Without Ctrl it is the laser pointer's.
+  await click();
+  expect(await inkAt(board, ...at)).toBeGreaterThan(200);
+  expect(tabs).toHaveLength(1);
   expect(await board.objects()).toHaveLength(1);
 });
 

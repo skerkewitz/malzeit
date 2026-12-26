@@ -193,11 +193,11 @@ test("Shift is the larger step everywhere: the width, its field, the colour pick
     }
     return [gone[0], gone[1]];
   };
-  const track = board.inspector().getByRole("slider", { name: "Width" });
-  const exact = async () => Number(await board.widthField().inputValue());
+  const track = await board.setting("slider", "Width");
+  const exact = async () => Number(await (await board.widthField()).inputValue());
   const y = async () => (await board.objects())[0].y as number;
-  const found = [await steps(y, async () => {}), await steps(exact, () => track.focus()), await steps(exact, () => board.widthField().focus())];
-  const brightness = (await board.picker("More colours")).getByRole("slider", { name: "Brightness" });
+  const found = [await steps(y, async () => {}), await steps(exact, () => track.focus()), await steps(exact, async () => (await board.widthField()).focus())];
+  const brightness = (await board.mainColours()).getByRole("slider", { name: "Brightness" });
   found.push(await steps(async () => Number(await brightness.getAttribute("aria-valuenow")), () => brightness.focus()));
   for (const [plain, shift] of found) expect(shift).toBeGreaterThan(plain);
 });

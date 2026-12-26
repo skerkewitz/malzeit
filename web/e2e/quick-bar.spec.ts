@@ -104,7 +104,7 @@ test.describe("The quick bar at the selection", () => {
 
 test.describe("What the quick bar holds", () => {
   test("Shapes and a text: the line colour red, the widths, Delete and More", async ({ board }) => {
-    await board.style("Red").click();
+    await (await board.style("Red")).click();
     await rect(board, 200, 200, 300, 300);
     await board.press("t");
     await board.click(500, 300);
@@ -119,7 +119,7 @@ test.describe("What the quick bar holds", () => {
   });
 
   test("A rectangle and an image: the line colour red, widths, Delete and More, no Details", async ({ board }) => {
-    await board.style("Red").click();
+    await (await board.style("Red")).click();
     await rect(board, 600, 200, 700, 300);
     await image(board);
     await board.press("Control+a");
@@ -145,7 +145,7 @@ test.describe("What the quick bar holds", () => {
   });
 
   test("A text and an image: the line colour red, Text size, Font, Align, Delete and More, and no width", async ({ board }) => {
-    await board.style("Red").click();
+    await (await board.style("Red")).click();
     await board.press("t");
     await board.click(600, 300);
     await board.page.keyboard.type("API");
@@ -162,7 +162,7 @@ test.describe("What the quick bar holds", () => {
     await board.press("f");
     await board.drag([[200, 250], [400, 450]]);
     await board.press("r");
-    await board.style("Red").click();
+    await (await board.style("Red")).click();
     await board.drag([[500, 250], [600, 350]]);
     await board.press("Control+a");
     expect(await board.selection()).toHaveLength(2);
@@ -368,7 +368,7 @@ test.describe("Moving and pinning", () => {
 test.describe("Shapes in the quick bar", () => {
   test("Two shapes: the kind shows no kind, the fill light blue, then colours, widths, Align and Delete", async ({ board, page }) => {
     await board.press("r");
-    await board.style("Light blue").click();
+    await (await board.style("Light blue")).click();
     await rect(board, 200, 300, 300, 400);
     await board.chooseShape("Diamond");
     await board.drag([[500, 300], [600, 400]]);
@@ -422,8 +422,8 @@ test.describe("Shapes in the quick bar", () => {
 test.describe("The line colour in the quick bar", () => {
   test("Fill and line colour alike: a filled light blue square and a blue ring", async ({ board }) => {
     await board.press("r");
-    await board.style("Blue").click();
-    await board.style("Light blue").click();
+    await (await board.style("Blue")).click();
+    await (await board.style("Light blue")).click();
     await rect(board, 200, 300, 300, 400);
     await select(board, 200, 350);
     const bar = board.quickBar();
@@ -451,10 +451,10 @@ test.describe("The line colour in the quick bar", () => {
   });
 
   test("The line colour menu: Mixed, three rows of six colours, none marked", async ({ board }) => {
-    await board.style("Red").click();
+    await (await board.style("Red")).click();
     await rect(board, 200, 300, 300, 400);
     await board.press("p");
-    await board.style("Blue").click();
+    await (await board.style("Blue")).click();
     await board.drag([[500, 300], [600, 350], [550, 400]]);
     await board.press("v");
     await board.press("Control+a");

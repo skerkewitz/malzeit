@@ -373,7 +373,7 @@ test("A diagram in the selection: red and thick change a selected rectangle and 
   await board.press("r");
   await board.drag([[100, 500], [300, 650]]);
   await board.press("Control+a");
-  await board.style("Red").click();
+  await (await board.style("Red")).click();
   await board.width(6);
   const rect = (await board.objects()).find((o) => o.type === "shape")!;
   expect(rect).toMatchObject({ color: "#e03131", width: 6 });

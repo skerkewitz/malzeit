@@ -40,7 +40,7 @@ export interface BoardSearch {
   /** Where the words that are looked for stand in the present hit, on the board, each box at the angle of the object;
    * none where the board does not show them. */
   words(): (Box & Turned)[];
-  /** Says what covers the board, which a hit is not in sight under. */
+  /** Says what covers the board, which a hit or the target of a link is not in sight under. */
   setCovered(covered: Covered): void;
   /** Calls `listener` with every new state, null once the search is closed. Returns a function to stop. */
   onChange(listener: (state: SearchState | null) => void): () => void;
@@ -51,7 +51,7 @@ export interface SearchContext {
   measure: Measure;
   view(): View;
   readonly size: { readonly width: number; readonly height: number };
-  /** Moves the view because the user went to a hit, also to where it is already: that ends following somebody. */
+  /** Moves the view because the user went to a hit or followed a link, also to where it is already: that ends following somebody. */
   goTo(view: View): void;
   /** How large the letters of the diagram `o` are on the board, or null before it is drawn. */
   diagramText(o: BoardObject): number | null;
@@ -65,6 +65,8 @@ export interface SearchContext {
 export interface OpenSearch extends BoardSearch {
   /** The objects changed, by whomever: the hits follow, and the view stays. */
   boardChanged(): void;
+  /** Shows the object `id` as going to a hit does, whether the search is open or not. */
+  showObject(id: string): void;
   /** Closes the search and selects nothing. */
   close(): void;
   /** Draws the marks on a context that maps canvas units. */
@@ -124,15 +126,15 @@ export function createSearch(ctx: SearchContext): OpenSearch {
   }
 
   /** Shows `hit`: the view stays while all of it is in sight and its text can be read. What is larger than the window shows its
-   * text, and a text that is larger the words that were found. */
-  function goTo(hit: Hit): void {
+   * text, and a text that is larger the words that were found, `looked` as `wanted` makes it. */
+  function goTo(hit: Hit, looked = wanted(state?.text ?? "")): void {
     const o = objectOf(hit.id);
     if (!o) return;
     const view = ctx.view();
     const letters = o.type === "mermaid" ? ctx.diagramText(o) : (pieces(o, hit, view.zoom)[0]?.size ?? null);
     const zoom = letters !== null && letters * view.zoom < READABLE ? Math.max(view.zoom, Math.min(1, READ_AT / letters)) : view.zoom;
     const text = pieces(o, hit, zoom);
-    const words = wordsIn(text, wanted(state!.text), measure);
+    const words = wordsIn(text, looked, measure);
     const parts = [markedBox(o, hit, zoom), ...[boxAround(text), words[0]].filter((box) => box != null).map((box) => uprightAround(onBoard(box, o)))];
     // Below the panel, so that it covers nothing wherever the hit then is.
     const top = Math.max(covered.top, covered.panel.y + covered.panel.h) + ROOM;
@@ -199,6 +201,12 @@ export function createSearch(ctx: SearchContext): OpenSearch {
       return true;
     },
     close,
+    showObject(id) {
+      const o = objectOf(id);
+      if (!o) return;
+      inner = innerFrames(board.objects);
+      goTo({ id, place: lookedThrough(o).find(({ text }) => text)?.place ?? "text" }, "");
+    },
     boardChanged() {
       if (state) show(found(state.text, state));
     },

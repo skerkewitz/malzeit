@@ -24,9 +24,10 @@ async function draw(board: Board, name: string, x = 300, y = 300): Promise<void>
 
 /** Expects the inspector to show `name`, and no other shape, as chosen. */
 async function shown(board: Board, name: string, group: string): Promise<void> {
-  const chosen = board.inspector().locator("[role=group]:is([aria-label='What happens'], [aria-label='What exists'], [aria-label='Plain shapes'], [aria-label='More shapes']) [aria-pressed=true]");
+  const popup = await board.open("Shape");
+  const chosen = popup.locator("[role=group]:is([aria-label='What happens'], [aria-label='What exists'], [aria-label='Plain shapes'], [aria-label='More shapes']) [aria-pressed=true]");
   await expect(chosen).toHaveCount(1);
-  await expect(board.inspector().getByRole("group", { name: group }).getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(popup.getByRole("group", { name: group }).getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true");
 }
 
 /** Picks `name` in the quick bar's menu of shapes. */
@@ -38,7 +39,7 @@ async function pick(board: Board, name: string): Promise<void> {
 
 test("Draw each meaning: its form fills the box in the chosen colour, and the inspector shows it", async ({ board }) => {
   await board.press("r");
-  await board.style("Red").click();
+  await (await board.style("Red")).click();
   for (const [i, [name, form]] of MEANINGS.entries()) {
     const [x, y] = [40 + (i % 4) * 230, 250 + Math.floor(i / 4) * 200];
     await draw(board, name, x, y);
@@ -101,7 +102,7 @@ test("A meaning at the end of an arrow: Decision is added to a step, open for wr
 
 test("Rectangle to data store: box, colour and text stay, one step of undo", async ({ board, page }) => {
   await board.press("r");
-  await board.style("Red").click();
+  await (await board.style("Red")).click();
   await board.drag([[300, 300], [500, 420]]);
   await board.press("v");
   await page.mouse.dblclick(400, 360);
@@ -127,7 +128,7 @@ test("Decision to ellipse and back: the diamond is plain", async ({ board }) => 
 
 test("Other corners: a step with a radius of 24 is a rounded box", async ({ board, page }) => {
   await draw(board, "Step");
-  await board.inspector().getByRole("spinbutton", { name: "Corner radius" }).fill("24");
+  await (await board.setting("spinbutton", "Corner radius")).fill("24");
   await page.keyboard.press("Enter");
   await board.frame();
   expect((await board.objects())[0]).toMatchObject({ radius: 24 });
@@ -137,7 +138,7 @@ test("Other corners: a step with a radius of 24 is a rounded box", async ({ boar
 
 test("Resize a step: twice as wide and light blue it is still a step", async ({ board }) => {
   await draw(board, "Step", 200, 300);
-  await board.style("Light blue").click();
+  await (await board.style("Light blue")).click();
   await board.drag([[402, 422], [500, 422], [602, 422]]);
   const [step] = await board.objects();
   expect(step).toMatchObject({ meaning: "step", fill: "#d0ebff", radius: 16 });
@@ -153,7 +154,7 @@ test("Meanings come back: a step, a decision and a person from a file", async ({
   const { name, data } = await save(board);
   await board.press("Control+a");
   await board.press("Delete");
-  await openFile(board, name, JSON.stringify(data));
+  await openFile(board, name, JSON.stringify(data), { answer: "Replace" });
   expect(await board.objects()).toEqual(objects);
   await board.press("v");
   await board.click(...(await place(board, 100, 360)));
@@ -190,7 +191,7 @@ test("the row of shapes stays two lines high with a wide system font @regression
 test("The corners of a step: the tooltips say that other corners take the meaning away, for a plain rectangle not", async ({ board, page }) => {
   await draw(board, "Step");
   const corners = board.quickBar().getByRole("button", { name: "Corners", exact: true });
-  const radius = board.inspector().getByRole("spinbutton", { name: "Corner radius" });
+  const radius = await board.setting("spinbutton", "Corner radius");
   expect(await board.tip(corners)).toBe("Corners 16. Other corners take the meaning away");
   expect(await board.tip(radius)).toBe("Corner radius Other corners take the meaning away");
   await corners.click();

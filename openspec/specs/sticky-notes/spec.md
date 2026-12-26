@@ -66,12 +66,12 @@ and for selected notes (when and where, see `inspector` and "What the quick bar 
 `drawing-style`). Yellow SHALL be selected when the page loads. No widths SHALL be offered for notes.
 
 #### Scenario: Pick a note colour
-- **WHEN** the note tool is active and the user clicks pink in the inspector, then places a note
+- **WHEN** the note tool is active and the user opens Paper in the inspector and clicks pink, then places a note
 - **THEN** the note is pink
 
 #### Scenario: Back to the pen
 - **WHEN** red is the line colour, the user picks the note tool and pink, then picks the pen
-- **THEN** the inspector shows the line colours with red selected, and the pen draws in red
+- **THEN** the inspector's row Line says `#e03131`, and the pen draws in red
 
 ### Requirement: Recolour the open note
 While a note is open for writing, picking a note colour SHALL change the colour of that note.

@@ -26,10 +26,10 @@ async function at(board: Board, x: number, y: number): Promise<[number, number]>
 const click = async (board: Board, x: number, y: number) => board.click(...(await at(board, x, y)));
 const get = async (board: Board, id = "s") => (await board.objects()).find((o) => o.id === id) as BoardObject | undefined;
 const drag = async (board: Board, ...points: [number, number][]) => board.drag(await Promise.all(points.map((p) => at(board, ...p))));
-const pick = (board: Board, name: string) => board.inspector().getByRole("button", { name, exact: true }).click();
-const field = (board: Board, name: string) => board.inspector().getByRole("spinbutton", { name, exact: true });
+const pick = async (board: Board, name: string) => (await board.setting("button", name)).click();
+const field = (board: Board, name: string) => board.setting("spinbutton", name);
 async function type(board: Board, name: string, value: string): Promise<void> {
-  await field(board, name).fill(value);
+  await (await field(board, name)).fill(value);
   await board.page.keyboard.press("Enter");
 }
 /** How bright the board is at (x, y), from 0 to 765, with nothing selected in the way. */
@@ -39,18 +39,18 @@ async function light(board: Board, x: number, y: number): Promise<number> {
   return [1, 3, 5].reduce((sum, i) => sum + parseInt(color.slice(i, i + 2), 16), 0);
 }
 async function plain(board: Board): Promise<void> {
-  await board.press("Escape");
+  await board.deselect();
   await board.page.mouse.move(...(await at(board, 700, 650)));
 }
 
 test("From plain to linear; Settings once there is a gradient: from top to bottom, to a darker tone, in one step", async ({ board }) => {
   await open(board, shape());
   await click(board, 400, 330);
-  await expect(board.inspector().getByRole("group", { name: "Second colour" })).toHaveCount(0);
-  await expect(field(board, "Gradient angle")).toHaveCount(0);
+  await expect(await board.setting("group", "Colours of the gradient")).toHaveCount(0);
+  await expect(await field(board, "Gradient angle")).toHaveCount(0);
   await pick(board, "Linear fill");
-  await expect(field(board, "Gradient angle")).toHaveValue("180");
-  await expect(field(board, "Gradient reach")).toHaveCount(0);
+  await expect(await field(board, "Gradient angle")).toHaveValue("180");
+  await expect(await field(board, "Gradient reach")).toHaveCount(0);
   await plain(board);
   const [top, middle, bottom] = [await light(board, 330, 310), await light(board, 330, 400), await light(board, 330, 490)];
   expect(top).toBeGreaterThan(middle + 30);
@@ -65,8 +65,8 @@ test("From the middle to the edges; The centre and the reach: a radial one, set 
   await click(board, 330, 330);
   await pick(board, "Radial fill");
   expect(await get(board)).toEqual(shape({ gradient: radial }));
-  for (const [name, value] of [["Gradient centre X", "50"], ["Gradient centre Y", "50"], ["Gradient reach", "50"]]) await expect(field(board, name)).toHaveValue(value);
-  await expect(field(board, "Gradient angle")).toHaveCount(0);
+  for (const [name, value] of [["Gradient centre X", "50"], ["Gradient centre Y", "50"], ["Gradient reach", "50"]]) await expect(await field(board, name)).toHaveValue(value);
+  await expect(await field(board, "Gradient angle")).toHaveCount(0);
   await type(board, "Gradient centre X", "25");
   await type(board, "Gradient reach", "100");
   expect(await get(board)).toEqual(shape({ gradient: { ...radial, from: [0.25, 0.5], to: [1.25, 0.5] } }));
@@ -77,6 +77,7 @@ test("From the middle to the edges; The centre and the reach: a radial one, set 
 test("The second colour and its swap; Type the direction: as one step each", async ({ board }) => {
   await open(board, shape({ gradient: linear }));
   await click(board, 330, 330);
+  await expect(await board.style("Set the second colour")).toHaveAttribute("aria-pressed", "true");
   await pick(board, "Light green as the second colour");
   const green = { ...linear, stops: [[1, "#d3f9d8"]] };
   expect(await get(board)).toEqual(shape({ gradient: green }));
@@ -166,18 +167,23 @@ test("Move the centre; Give the drag of a gradient up: Escape brings it back and
   expect(await board.selection()).toEqual(["s"]);
 });
 
-test("A gradient follows its handles: the angle, the centre and the reach before the release", async ({ board, page }) => {
+test("A gradient follows its handles: its row before the release, and then the angle, the centre and the reach", async ({ board, page }) => {
   await open(board, shape({ gradient: linear }), shape({ id: "r", x: 600, gradient: radial }));
   const shows = async (values: Record<string, string>) => {
-    for (const [name, value] of Object.entries(values)) await expect(field(board, name)).toHaveValue(value);
+    for (const [name, value] of Object.entries(values)) await expect(await field(board, name)).toHaveValue(value);
   };
-  /** Drags from one place to the other and asks for `values` with the button still down. */
+  const dot = () => board.inspectorRow("Fill").locator(".dot").getAttribute("style");
+  /** Drags from one place to the other, looks at the row with the button still down, and asks for `values` afterwards. */
   const during = async (from: [number, number], to: [number, number], values: Record<string, string>) => {
     await page.mouse.move(...(await at(board, ...from)));
     await page.mouse.down();
     await page.mouse.move(...(await at(board, ...to)), { steps: 4 });
-    await shows(values);
+    await board.frame();
+    const seen = await dot();
     await page.mouse.up();
+    await shows(values);
+    // Only the direction of a gradient is in the dot, not where its centre is.
+    if ("Gradient angle" in values) expect(seen).toContain(`${values["Gradient angle"]}deg`);
   };
   await click(board, 330, 330);
   await shows({ "Gradient angle": "180" });
@@ -287,7 +293,7 @@ test("Save and open a gradient: both kinds come back", async ({ board }) => {
   const objects = [shape({ gradient: linear }), shape({ id: "r", shape: "ellipse", x: 600, gradient: radial })];
   await open(board, ...objects);
   const { data } = await save(board);
-  expect(data).toMatchObject({ malzeit: 20 });
+  expect(data.malzeit).toBeGreaterThanOrEqual(20);
   await openFile(board, "again.malzeit", JSON.stringify(data));
   expect(await board.objects()).toEqual(objects);
 });

@@ -13,7 +13,7 @@ The pictures are screenshots labelled in malzeit. `web/e2e/glossary-pictures.spe
 
 With a shape selected:
 
-![The page with a selected shape. Labels name the main menu, the tool selection lock, the toolbar, the inspector and one of its sections, the quick bar, the selection border, a connect dot, a handle, the bottom bar, the hierarchy panel's button and the overview map.](pictures/page.png)
+![The page with a selected shape. Labels name the main menu, the tool selection lock, the toolbar, the inspector and one of its rows, the quick bar, the selection border, a connect dot, a handle, the bottom bar, the hierarchy panel's button and the overview map.](pictures/page.png)
 
 While an arrow is drawn, just after a file could not be opened:
 
@@ -48,14 +48,17 @@ More parts of the page:
 | grip | The dotted area by which a quick bar, a popover or the floating hierarchy panel is moved. Not a handle, which belongs to an object | |
 | source editor | The window in which the Mermaid text of a diagram is written | |
 | mind map editor | Editing a mind map's nodes directly on the board. It has no window | |
-| inspector section | A part of the inspector with a heading, such as Fill, Text or Align. Not a group, which is several objects | `inspectorGroups.svelte.ts` holds those for style |
-| position fields | X and Y at the top of the inspector: the top left corner of the selection, relative to the frame it is in or from the board's origin | `PlaceFields.svelte` |
+| inspector row | One line of the inspector with a property of the selection and its present value, such as Fill or Stroke. A click opens its inspector popup | `InspectorRow.svelte`, `inspectorRows.ts` |
+| inspector popup | The panel at the left of the inspector with the choices of one inspector row. Not a popover, which belongs to an object and can be pinned | `InspectorPopup.svelte` |
+| colour popup | The inspector popup of every colour: a few colours, those used last, all colours and the wheel. Not the palette, which is the board's colours | `ColorPopup.svelte` |
+| position fields | X and Y in the inspector popup of the first row, Position and size: the top left corner of the selection, relative to the frame it is in or from the board's origin | `PlaceFields.svelte` |
 | size fields | W and H below them: the width and height of the selection | `PlaceFields.svelte` |
 | angle | The field below them for a single image, shape or text: how far it is turned clockwise, in degrees | `angle`, `PlaceFields.svelte` |
 | proportions lock | The button beside the size fields that keeps the ratio of width and height. Its tooltip says "Keep proportions". Not the lock that protects objects, nor the tool selection lock | `keepRatio` |
-| opacity | The row below them: how much shows of an object or a group as a whole, in percent. A colour has an opacity of its own, set in its picker | `opacity`, `groupOpacity`, `OpacityControl.svelte` |
+| opacity | The slider and field below them: how much shows of an object or a group as a whole, in percent. A colour has an opacity of its own, set in its picker | `opacity`, `groupOpacity`, `OpacityControl.svelte` |
 | viewing page | What phones and tablets show: the board, to look at only | |
 | keyboard shortcuts | The dialog with all keys and what they do, which `?` opens. Not the key hints, which are the keys of the present action | `ShortcutsDialog.svelte`, with the table in `keys.ts` of the engine |
+| Description and tags | The dialog with the board's description and its tags, and its item in the main menu. Saving opens it when the description is missing. Its fields are Description and Tags. Not About malzeit, which is about the program | `DescriptionDialog.svelte`, `about.ts` in the engine |
 | user guide | The pages on the web that explain how to work with malzeit, opened with User guide in the main menu. "The guide" for short. Not the keyboard shortcuts, nor the help What shapes mean | `guide/` |
 | Zen Mode | Only the board shows, without the controls, and the person who switched it on cannot change it. Not the viewing page, not full screen and not a presentation, which would have slides | `zen` in `App.svelte` |
 
@@ -63,7 +66,9 @@ More parts of the page:
 
 | Name | What it is | Not |
 |---|---|---|
-| board | Everything that was drawn, with its grid and its palette. It is what is saved, shared and exported | drawing, document, page |
+| board | Everything that was drawn, with its grid, its palette, its description and its tags. It is what is saved, shared and exported | drawing, document, page |
+| description | A short text that says what the board is about. Saving asks for it. An image has a description of its own, for who cannot see it | summary, comment, title. The board's name is the file's name |
+| tag | One of the short words given to a board, so that its file is found again | label, topic, keyword |
 | canvas | The endless grey surface the board is drawn on. Use it only for the surface, as in "pan the canvas" | |
 | view | The part of the canvas the window shows, and its zoom | viewport, camera (`camera.ts` in the code) |
 | object | Any one thing on the board | element, item, entity |
@@ -87,7 +92,7 @@ More parts of the page:
 | shape | A rectangle, ellipse, diamond and so on, also one with a meaning | `shape` |
 | text | Words that stand on the board by themselves. Words in another object are "the text of" that object | `text` |
 | sticky note | A coloured square with text. "Note" for short, as on the toolbar | `note` |
-| frame | A white area with a name that holds other objects | `frame` |
+| frame | An area with a name that holds other objects, white until it gets another fill | `frame` |
 | image | A picture placed on the board | `image` |
 | Mermaid diagram | A diagram drawn from Mermaid text. "Diagram" alone may also be one drawn with shapes | `mermaid` |
 
@@ -96,6 +101,8 @@ Close to these:
 - **Picture** is the pixels an image shows; two images can show the same picture.
 - **Group** is several objects that are picked and moved as one. A frame is no group: it has a name, an
   area and a look of its own, and an object goes in or out of it by being moved.
+- **Link on the board** is a link in a text that leads to an object of the same board, made with Copy link. "Link" alone may also be one to a web
+  address, and the room link is something else. A **dead link** leads to an object that is not on the board.
 - **Legend** is an ordinary group of objects that explains the meanings used on the board.
 
 ## Connectors
@@ -124,7 +131,8 @@ jumps the last few pixels to a line or a point. Snapping is over after the relea
 | meaning | What a shape stands for, such as step, decision or system. Optional | |
 | shadow | What makes a shape or an image look raised above the board or sunken into it: None, Raised, Sunken or Custom | `shadow.ts` |
 | custom shadow | A shadow with an offset, a blur, a colour and a side of one's own. Outside it lies around the object, inside on it | `Shadow` |
-| outline | The line around a shape. Part of the shape, unlike the selection border. A shape with a fill or a text can have none: the outline style None | |
+| outline | The line around a shape. Part of the shape, unlike the selection border. A shape with a fill or a text can have none: the outline style None. A frame has one too, once its thin edge is changed | |
+| thin edge | The grey line around a new frame, one screen pixel wide at every zoom. Thin in the popup of Outline brings it back | `isThin` |
 | corner radius | How round a rectangle's corners are. "Corners" as a label | `radius` |
 | corner | Of a polygon: a point that was clicked | `PolygonCorner` |
 | sharp corner, smooth corner | Of a polygon: at a sharp one two sides meet at an angle, at a smooth one the outline runs through as a curve | `smooth` |
@@ -188,6 +196,7 @@ an object's proportions, cannot stand in quotes in the first column.
 | "Keep the tool" | Reads as an order, and objects are locked too | tool selection lock |
 | "selection's frame", "frame of the selection", "frame around the selection" | A frame is an object | selection border |
 | "dots around the", "dots around a", "Dots around the" | No short name, and easily mixed up with connection points | connect dot |
-| "groups of the inspector", "Groups in the inspector", "inspector's groups", "collapsed group" | A group is several objects | inspector section |
+| "groups of the inspector", "Groups in the inspector", "inspector's groups", "collapsed group" | A group is several objects | inspector row |
+| "inspector section", "sections of the inspector", "inspector's sections", "collapsed section" | The inspector has rows now, and nothing to collapse | inspector row |
 | "active tool's row", "tool's row", "pen's row", "connector's row", "row of diagram types" | No short name, and "row" is also the people's | tool option bar |
 | "line with the keys", "line of keys", "line with keys" | "Line" is an object | hint bar |

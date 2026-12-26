@@ -28,28 +28,27 @@ async function onPage(board: Board, x: number, y: number): Promise<[number, numb
 
 /** Selects what is at each of `points` of the board. */
 async function pick(board: Board, ...points: [number, number][]): Promise<void> {
-  await board.press("Escape");
+  await board.deselect();
   await board.page.keyboard.down("Shift");
   for (const [x, y] of points) await board.click(...(await onPage(board, x, y)));
   await board.page.keyboard.up("Shift");
 }
 
+/** The row shows them, also during a drag. */
 async function shows(board: Board, x: string, y: string, w: string, h: string): Promise<void> {
-  await expect(board.placeField("X")).toHaveValue(x);
-  await expect(board.placeField("Y")).toHaveValue(y);
-  await expect(board.placeField("Width")).toHaveValue(w);
-  await expect(board.placeField("Height")).toHaveValue(h);
+  await expect(board.inspectorRow("Position and size")).toHaveAttribute("aria-label", `Position and size: X ${x}, Y ${y}, W ${w}, H ${h}`);
 }
 
 async function type(board: Board, field: "X" | "Y" | "Width" | "Height", value: number): Promise<void> {
-  await board.placeField(field).fill(String(value));
-  await board.placeField(field).press("Enter");
+  await (await board.placeField(field)).fill(String(value));
+  await (await board.placeField(field)).press("Enter");
 }
 
 test("Read the position and size: the corner and the size of a rectangle", async ({ board }) => {
   await open(board, rect("a", 650, 200, 200, 100));
   await pick(board, [700, 200]);
   await shows(board, "650", "200", "200", "100");
+  for (const [name, value] of [["X", "650"], ["Y", "200"], ["Width", "200"], ["Height", "100"]] as const) await expect(await board.placeField(name)).toHaveValue(value);
   // Reading is no change.
   expect(await get(board, "a")).toMatchObject({ x: 650, y: 200, w: 200, h: 100 });
   await expect(board.history("Undo")).toBeDisabled();
@@ -87,13 +86,13 @@ test("Type a position: it does not snap to an edge close by", async ({ board }) 
   await type(board, "X", 400);
   await type(board, "Y", -40.5);
   expect(await get(board, "a")).toMatchObject({ x: 400, y: -40.5, w: 200, h: 100 });
-  await expect(board.placeField("Y")).toHaveValue("-40.5");
+  await expect(await board.placeField("Y")).toHaveValue("-40.5");
 });
 
 test("The shown value again: it changes nothing and is no step in the history", async ({ board }) => {
   await open(board, rect("a", 300, 200, 100.04, 100));
   await pick(board, [350, 200]);
-  await expect(board.placeField("Width")).toHaveValue("100");
+  await expect(await board.placeField("Width")).toHaveValue("100");
   await type(board, "Width", 100);
   expect(await get(board, "a")).toMatchObject({ w: 100.04 });
   await expect(board.history("Undo")).toBeDisabled();
@@ -158,11 +157,11 @@ test("A height the text does not fit in: the shape stays as tall as its text, an
   const { h } = await get(board, "a");
   expect(h).toBeGreaterThan(60);
   expect(h).toBeLessThan(400);
-  await expect(board.placeField("Height")).toHaveValue(String(Math.round(h * 10) / 10));
+  await expect(await board.placeField("Height")).toHaveValue(String(Math.round(h * 10) / 10));
   // The height is what the text needs already: the field goes back to it, and nothing changes.
   const changes = await board.boardChanges();
   await type(board, "Height", 30);
-  await expect(board.placeField("Height")).toHaveValue(String(Math.round(h * 10) / 10));
+  await expect(await board.placeField("Height")).toHaveValue(String(Math.round(h * 10) / 10));
   expect((await get(board, "a")).h).toBe(h);
   await board.press("Control+z");
   expect((await get(board, "a")).h).toBe(400);
@@ -172,15 +171,15 @@ test("A height the text does not fit in: the shape stays as tall as its text, an
 test("An object in a frame: X and Y count from the frame, which a tint shows and the tooltip names", async ({ board }) => {
   await open(board, FRAME, rect("a", 140, 260, 120, 80, { frame: "f" }), rect("b", 600, 260, 120, 80));
   await pick(board, [600, 300]);
-  const plain = await board.placeField("X").evaluate((el) => getComputedStyle(el).backgroundColor);
-  expect(await board.tip(board.placeField("X"))).toBe("X From the board's origin");
+  const plain = await (await board.placeField("X")).evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(await board.tip(await board.placeField("X"))).toBe("X From the board's origin");
   await pick(board, [160, 260]);
   await shows(board, "40", "60", "120", "80");
   for (const name of ["X", "Y"] as const) {
-    await expect(board.placeField(name)).not.toHaveCSS("background-color", plain);
-    expect(await board.tip(board.placeField(name))).toBe(`${name} From the top left corner of Frame 1`);
+    await expect(await board.placeField(name)).not.toHaveCSS("background-color", plain);
+    expect(await board.tip(await board.placeField(name))).toBe(`${name} From the top left corner of Frame 1`);
   }
-  await expect(board.placeField("Width")).toHaveCSS("background-color", plain);
+  await expect(await board.placeField("Width")).toHaveCSS("background-color", plain);
   await type(board, "X", 50);
   expect(await get(board, "a")).toMatchObject({ x: 150, y: 260, frame: "f" });
 });
@@ -199,21 +198,21 @@ test("The frame moves: what it holds goes along and has the same X and Y", async
 test("Out of the frame: X and Y count from the origin again", async ({ board }) => {
   await open(board, FRAME, rect("a", 140, 260, 120, 80, { frame: "f" }), rect("far", 700, 600, 50, 50));
   await pick(board, [160, 260]);
-  const tint = await board.placeField("X").evaluate((el) => getComputedStyle(el).backgroundColor);
+  const tint = await (await board.placeField("X")).evaluate((el) => getComputedStyle(el).backgroundColor);
   const [x, y] = await onPage(board, 160, 260);
   await board.page.keyboard.down("Control");
   await board.drag([[x, y], [x + 400, y]]);
   await board.page.keyboard.up("Control");
   expect(await get(board, "a")).not.toHaveProperty("frame");
   await shows(board, "540", "260", "120", "80");
-  await expect(board.placeField("X")).not.toHaveCSS("background-color", tint);
+  await expect(await board.placeField("X")).not.toHaveCSS("background-color", tint);
 });
 
 test("One in the frame and one outside: X and Y count from the origin", async ({ board }) => {
   await open(board, FRAME, rect("a", 140, 260, 120, 80, { frame: "f" }), rect("b", 600, 300, 120, 80));
   await pick(board, [160, 260], [620, 300]);
   await shows(board, "140", "260", "580", "120");
-  expect(await board.tip(board.placeField("X"))).toBe("X From the board's origin");
+  expect(await board.tip(await board.placeField("X"))).toBe("X From the board's origin");
 });
 
 test("Scale two rectangles: each and the gap between them", async ({ board }) => {
@@ -238,16 +237,16 @@ test("Move what an arrow sticks to: its end goes along, as one change", async ({
 test("The width of a text by its field: its lines wrap, and its size stays", async ({ board }) => {
   await open(board, TEXT);
   await pick(board, [210, 315]);
-  const [w, h] = [Number(await board.placeField("Width").inputValue()), Number(await board.placeField("Height").inputValue())];
+  const [w, h] = [Number(await (await board.placeField("Width")).inputValue()), Number(await (await board.placeField("Height")).inputValue())];
   await type(board, "Width", Math.round(w / 2));
   expect(await get(board, "t")).toMatchObject({ x: 200, w: Math.round(w / 2), size: 24 });
-  await expect.poll(async () => Number(await board.placeField("Height").inputValue())).toBeGreaterThan(h);
+  await expect.poll(async () => Number(await (await board.placeField("Height")).inputValue())).toBeGreaterThan(h);
 });
 
 test("The height of a text: it scales the text", async ({ board }) => {
   await open(board, TEXT);
   await pick(board, [210, 315]);
-  await type(board, "Height", 2 * Number(await board.placeField("Height").inputValue()));
+  await type(board, "Height", 2 * Number(await (await board.placeField("Height")).inputValue()));
   const text = await get(board, "t");
   expect(text.size).toBeCloseTo(48, 6);
   expect(text).not.toHaveProperty("w");
@@ -257,18 +256,18 @@ test("A stuck arrow: the fields show its box and take nothing", async ({ board }
   await open(board, rect("a", 200, 200, 100, 100), line("l", 300, 250, 600, 350, { start: { id: "a", fx: 1, fy: 0.5 } }));
   await pick(board, [450, 300]);
   expect(await board.selection()).toEqual(["l"]);
-  await expect(board.placeField("Width")).toHaveValue("300");
-  for (const name of ["X", "Y", "Width", "Height"] as const) await expect(board.placeField(name)).not.toBeEditable();
-  expect(await board.tip(board.placeField("Height"))).toBe("Height Not to be typed, as an end sticks to an object");
-  await expect(board.keepProportions()).toHaveCount(0);
+  await expect(await board.placeField("Width")).toHaveValue("300");
+  for (const name of ["X", "Y", "Width", "Height"] as const) await expect(await board.placeField(name)).not.toBeEditable();
+  expect(await board.tip(await board.placeField("Height"))).toBe("Height Not to be typed, as an end sticks to an object");
+  await expect(await board.keepProportions()).toHaveCount(0);
 });
 
 test("A horizontal line: its height is 0 and cannot be typed", async ({ board }) => {
   await open(board, line("l", 200, 300, 500, 300));
   await pick(board, [350, 300]);
   await shows(board, "200", "300", "300", "0");
-  await expect(board.placeField("Height")).not.toBeEditable();
-  for (const name of ["X", "Y", "Width"] as const) await expect(board.placeField(name)).toBeEditable();
+  await expect(await board.placeField("Height")).not.toBeEditable();
+  for (const name of ["X", "Y", "Width"] as const) await expect(await board.placeField(name)).toBeEditable();
   await type(board, "Width", 100);
   expect(await get(board, "l")).toMatchObject({ x1: 200, x2: 300, y1: 300, y2: 300 });
 });
@@ -279,15 +278,15 @@ test("Position and size of a locked object: to read only, without a lock for the
   await board.click(...(await onPage(board, 350, 200)));
   expect(await board.selection()).toEqual(["a"]);
   await shows(board, "300", "200", "200", "100");
-  for (const name of ["X", "Y", "Width", "Height"] as const) await expect(board.placeField(name)).not.toBeEditable();
-  await expect(board.keepProportions()).toHaveCount(0);
+  for (const name of ["X", "Y", "Width", "Height"] as const) await expect(await board.placeField(name)).not.toBeEditable();
+  await expect(await board.keepProportions()).toHaveCount(0);
 });
 
 test("Type a width with the lock on: the height follows, and the other way round", async ({ board }) => {
   await open(board, rect("a", 300, 200, 200, 100));
   await pick(board, [350, 200]);
-  await board.keepProportions().click();
-  await expect(board.keepProportions()).toHaveAttribute("aria-pressed", "true");
+  await (await board.keepProportions()).click();
+  await expect(await board.keepProportions()).toHaveAttribute("aria-pressed", "true");
   await type(board, "Width", 300);
   await shows(board, "300", "200", "300", "150");
   await type(board, "Height", 50);
@@ -326,21 +325,21 @@ test("Move something tiny; Make something tiny larger: by its middle and by its 
 test("The lock of a text: on, and not to be switched", async ({ board }) => {
   await open(board, TEXT);
   await pick(board, [210, 315]);
-  await expect(board.keepProportions()).toHaveAttribute("aria-pressed", "true");
-  await expect(board.keepProportions()).toBeDisabled();
+  await expect(await board.keepProportions()).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.keepProportions()).toBeDisabled();
 });
 
 test("a value typed before a press on another object goes to the first, and Escape drops one", { tag: "@regression" }, async ({ board }) => {
   await open(board, rect("a", 200, 200, 100, 100), rect("b", 500, 200, 100, 100));
   await pick(board, [250, 200]);
-  await board.placeField("X").fill("150");
+  await (await board.placeField("X")).fill("150");
   await board.click(...(await onPage(board, 550, 200)));
   expect(await board.selection()).toEqual(["b"]);
   expect((await get(board, "a")).x).toBe(150);
-  await expect(board.placeField("X")).toHaveValue("500");
-  await board.placeField("X").fill("0");
-  await board.placeField("X").press("Escape");
-  await expect(board.placeField("X")).toHaveValue("500");
+  await expect(await board.placeField("X")).toHaveValue("500");
+  await (await board.placeField("X")).fill("0");
+  await (await board.placeField("X")).press("Escape");
+  await expect(await board.placeField("X")).toHaveValue("500");
   expect((await get(board, "b")).x).toBe(500);
 });
 
@@ -370,7 +369,7 @@ test("Escape gives up a move and a resize, and the fields show the values from b
   await shows(board, "40", "60", "120", "80");
   await page.mouse.up();
   await shows(board, "40", "60", "120", "80");
-  expect(await board.tip(board.placeField("X"))).toBe("X From the top left corner of Frame 1");
+  expect(await board.tip(await board.placeField("X"))).toBe("X From the top left corner of Frame 1");
   // The handle is 4 pixels outside the corner.
   await page.mouse.move(...(await onPage(board, 264, 344)));
   await page.mouse.down();
@@ -393,8 +392,8 @@ test("Escape in a field drops the number and gives up nothing on the board", { t
   await board.drag([[x, y], [x + 50, y]]);
   await board.page.keyboard.up("Control");
   await shows(board, "350", "200", "200", "100");
-  await board.placeField("X").fill("7");
-  await board.placeField("X").press("Escape");
+  await (await board.placeField("X")).fill("7");
+  await (await board.placeField("X")).press("Escape");
   await shows(board, "350", "200", "200", "100");
   expect(await board.selection()).toEqual(["a"]);
   expect(await get(board, "a")).toMatchObject({ x: 350 });
@@ -414,7 +413,7 @@ test("the fields follow a run of arrow keys, and a value typed after it is a ste
   await page.keyboard.up("ArrowRight");
   await page.keyboard.press("Shift+ArrowDown");
   await shows(board, "301", "210", "200", "100");
-  await board.placeField("X").click();
+  await (await board.placeField("X")).click();
   await type(board, "X", 50);
   await shows(board, "50", "210", "200", "100");
   // The keys are the board's again.
@@ -438,7 +437,7 @@ test("a value set in the middle of a run counts from the frame the run led into"
   await page.keyboard.down("ArrowRight");
   await shows(board, "-55", "60", "120", "80");
   // As a screen reader or a tool for speech sets a value: without a key or a press, which would end the run.
-  await board.placeField("X").evaluate((el) => {
+  await (await board.placeField("X")).evaluate((el) => {
     (el as HTMLInputElement).value = "20";
     el.dispatchEvent(new Event("input", { bubbles: true }));
     el.dispatchEvent(new Event("change", { bubbles: true }));
@@ -457,13 +456,13 @@ test("a value set in the middle of a run counts from the frame the run led into"
 test("an arrow key in a field is the field's", { tag: "@regression" }, async ({ board, page }) => {
   await open(board, rect("a", 300, 200, 200, 100));
   await pick(board, [350, 200]);
-  await board.placeField("X").click();
+  await (await board.placeField("X")).click();
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowUp");
   await shows(board, "301", "200", "200", "100");
   expect(await get(board, "a")).toMatchObject({ x: 301, y: 200 });
-  await board.placeField("X").press("Escape");
+  await (await board.placeField("X")).press("Escape");
   await board.press("Control+z");
   await shows(board, "300", "200", "200", "100");
   await expect(board.history("Undo")).toBeDisabled();

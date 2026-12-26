@@ -131,13 +131,13 @@ test.describe("Write in a shape", () => {
 test.describe("Text sits in the middle of the shape", () => {
   test("Centred: API in the middle of a 200 by 100 rectangle, in its colour", async ({ board }) => {
     await board.press("r");
-    await board.style("Blue").click();
+    await (await board.style("Blue")).click();
     await board.drag([[300, 300], [500, 400]]);
     await write(board, 400, 350, "API");
     expect(await board.colorAt(400, 350, 10)).toBe("#1971c2");
     await board.press("v");
     await board.click(300, 350);
-    await board.style("Black").click();
+    await (await board.style("Black")).click();
     await board.press("Escape");
     const box = (await dark(board, 304, 304, 496, 396))!;
     expect(Math.abs((box.left + box.right) / 2 - 400)).toBeLessThan(4);
@@ -148,7 +148,7 @@ test.describe("Text sits in the middle of the shape", () => {
     await rect(board, 300, 300, 500, 400);
     await write(board, 400, 350, "API");
     await board.click(300, 350);
-    await board.style("Blue").click();
+    await (await board.style("Blue")).click();
     await board.press("Escape");
     expect(await board.colorAt(300, 350, 1)).toBe("#1971c2");
     expect(await board.colorAt(400, 350, 10)).toBe("#1971c2");
@@ -175,7 +175,7 @@ test.describe("Text sits in the middle of the shape", () => {
     await write(board, 400, 300, "API");
     const medium = (await dark(board, 210, 210, 590, 390))!;
     await board.click(200, 300);
-    await board.style("Text size 36").click();
+    await (await board.style("Text size 36")).click();
     expect((await board.objects())[0]).toMatchObject({ textSize: 36 });
     await board.press("Escape");
     const large = (await dark(board, 210, 210, 590, 390))!;
@@ -197,7 +197,7 @@ test.describe("How the text fits", () => {
     await rect(board, 300, 300, 500, 400);
     await write(board, 400, 350, "API");
     await board.click(300, 350);
-    await board.style("Grow").click();
+    await (await board.style("Grow")).click();
     await board.page.mouse.dblclick(400, 350);
     await board.page.keyboard.press("End");
     await board.page.keyboard.type(" " + FORTY_WORDS);
@@ -218,7 +218,7 @@ test.describe("How the text fits", () => {
     await rect(board, 300, 300, 500, 400);
     await write(board, 400, 350, FORTY_WORDS);
     await board.click(300, 350);
-    await board.style("Overflow").click();
+    await (await board.style("Overflow")).click();
     await board.press("Escape");
     expect((await board.objects())[0]).toMatchObject({ h: 100, fit: "overflow" });
     expect(await dark(board, 310, 150, 490, 297)).not.toBeNull();
@@ -243,7 +243,7 @@ test.describe("Shape text and resizing", () => {
     await rect(board, 300, 300, 500, 400);
     await write(board, 400, 350, "one");
     await board.click(300, 350);
-    await board.style("Grow").click();
+    await (await board.style("Grow")).click();
     await board.page.mouse.dblclick(400, 350);
     await board.page.keyboard.press("End");
     await board.page.keyboard.type("\ntwo\nthree\nfour");
@@ -261,7 +261,7 @@ test.describe("Shape text and resizing", () => {
     await rect(board, 300, 300, 500, 350);
     await write(board, 400, 325, "one");
     await board.click(300, 325);
-    await board.style("Grow").click();
+    await (await board.style("Grow")).click();
     await board.press("a");
     await board.drag([[400, 600], [400, 350]]);
     const [shape, arrow] = await board.objects();

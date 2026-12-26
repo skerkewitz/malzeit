@@ -199,7 +199,7 @@ test.describe("while writing", () => {
 
   test("Connect dots follow a growing shape: the lower dot stays 18 pixels below the box", async ({ board, page }) => {
     await first(board);
-    await board.style("Grow").click();
+    await (await board.style("Grow")).click();
     await page.mouse.dblclick(250, 340);
     await page.keyboard.type("a\nb\nc\nd\ne");
     await board.frame();
@@ -394,7 +394,7 @@ test.describe("the connector's look", () => {
     await board.drag([[200, 600], [400, 650]]);
     await board.press("v");
     await board.click(300, 625);
-    for (const name of ["Red", "Dashed", "Elbow"]) await board.style(name).click();
+    for (const name of ["Red", "Dashed", "Elbow"]) await (await board.style(name)).click();
     const look = { color: "#e03131", dash: "dashed", route: "elbow", endHead: "arrow" };
     expect(await lines(board)).toMatchObject([look]);
     await board.press("Delete");
@@ -411,13 +411,13 @@ test.describe("the connector's look", () => {
     await board.drag([[200, 600], [400, 650]]);
     await board.press("v");
     await board.click(300, 625);
-    await board.style("Red").click();
+    await (await board.style("Red")).click();
     await board.press("Control+c");
     await board.press("a");
     await board.drag([[500, 600], [700, 650]]);
     await board.press("v");
     await board.click(600, 625);
-    await board.style("Green").click();
+    await (await board.style("Green")).click();
     const green = (await lines(board))[1].color;
     await board.press("Control+v");
     await expect.poll(async () => (await lines(board)).map((l) => l.color)).toEqual(["#e03131", green, "#e03131"]);

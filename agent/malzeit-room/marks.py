@@ -15,7 +15,8 @@ FENCE = re.compile(r"^([ \t]*)(`{3,})([^`]*)$")
 TAB = 4
 ESCAPABLE = set("!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~")
 WRITTEN_ADDRESS = re.compile(r"(?:https?://|www\.)[^\s<>]+", re.IGNORECASE)
-ALLOWED = re.compile(r"https?:/*[^\s/?#]+.*|mailto:[^?#]+.*", re.IGNORECASE)
+ALLOWED = re.compile(r"https?:/*[^\s/?#]+.*|mailto:[^?#]+.*|#[0-9a-f]{8}(?:(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})?", re.IGNORECASE)
+"""The addresses of links: of the web, of a mailbox, and of an object on the board."""
 HYPHENS = re.compile(r"^:?-+:?$")
 OTHER_BLOCK = re.compile(r"^ {0,3}(?:>|([-_*])(?:[ \t]*\1){2,}[ \t]*$)")
 MAX_DEPTH = 4

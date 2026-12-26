@@ -387,11 +387,28 @@ A PNG and an SVG SHALL show the curved sides of a polygon as the board does, wit
 - **WHEN** the user exports a filled polygon whose curves run out of its box as SVG
 - **THEN** the SVG has the curves as curves, and the picture is larger than the box by what is outside
 
-
-
 ### Requirement: Gradients in an export
 A PNG and an SVG SHALL show gradients as the board does, with the opacity of their colours.
 
 #### Scenario: Gradients in an SVG
 - **WHEN** the user exports a shape with a gradient to a see-through colour as SVG
 - **THEN** it holds a gradient with both colours, the second with its opacity
+
+### Requirement: Frames in an exported image
+An exported image SHALL show the fill and the outline of frames as the board does at 100%, a thin edge as one unit wide, and SHALL hold all of a thick outline.
+
+#### Scenario: Export a styled frame
+- **WHEN** the user exports a frame with a gradient and a dashed outline 24 wide as SVG
+- **THEN** the image has the gradient and the dashed line, and reaches 12 units further on each side than the frame, besides its margin
+
+### Requirement: Links on the board in an SVG
+A link to an object (see "Links on the board" in `formatted-text`) SHALL lead to that object in an SVG that holds it, in the same tab. In an SVG
+without the object it SHALL be text without a link. A PNG SHALL show both as the board does.
+
+#### Scenario: A link to an exported frame
+- **WHEN** the user exports a board with a note that has a link to a frame as SVG
+- **THEN** the link's text is inside a link to the element that holds the frame
+
+#### Scenario: A link to something that is not in the picture
+- **WHEN** the user exports only the note as SVG
+- **THEN** the file holds the link's text, looking as on the board, and no link

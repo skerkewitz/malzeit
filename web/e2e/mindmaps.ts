@@ -93,9 +93,9 @@ export class MindmapPage {
     await expect(this.editor().locator(".node.selected")).toBeVisible();
   }
 
-  /** The control of a colour in the inspector, such as "Level 1". */
+  /** The row of a colour in the inspector, such as "Level 1". */
   colour(name: string): Locator {
-    return this.board.inspector().getByRole("button", { name: `Colour of ${name}`, exact: true });
+    return this.board.inspectorRow(`Colour of ${name}`);
   }
 
   /** A button of the choice in the inspector: Off, By depth or By branch. */
@@ -110,12 +110,12 @@ export class MindmapPage {
     await expect(plain).toHaveAttribute("aria-pressed", "true");
   }
 
-  /** Tries `colors` in the picker of a colour and closes it with the last. */
+  /** Tries `colors` in the popup of a colour and closes it with the last. */
   async tryColours(name: string, colors: string[]): Promise<void> {
-    const panel = await this.board.picker(`Colour of ${name}`);
+    const panel = await this.board.open(`Colour of ${name}`);
     for (const c of colors) await panel.getByRole("textbox", { name: "Hex" }).fill(c);
-    await this.board.page.keyboard.press("Escape");
-    await expect(panel).toHaveCount(0);
+    await panel.getByRole("textbox", { name: "Hex" }).press("Enter");
+    await this.board.closePopup();
   }
 
   /** The colour the board shows inside the node `label`, near its left edge. */

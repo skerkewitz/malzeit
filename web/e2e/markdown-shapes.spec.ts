@@ -112,7 +112,7 @@ test("A growing shape with a link: it grows for the source and goes back for the
   await type(board, "a", 400, 330);
   await board.press("Escape");
   await board.click(300, 330);
-  await board.style("Grow").click();
+  await (await board.style("Grow")).click();
   await type(board, ` [plan](${PLAN}/${"long/".repeat(20)})`, 400, 330);
   await expect.poll(async () => (await object(board, id)).h).toBeGreaterThan(100);
   await board.press("Escape");
@@ -139,8 +139,8 @@ test("Align the text left: it starts at the left, also while writing, and Ctrl+Z
   await expect(field(board)).toHaveCSS("text-align", "center");
   await board.press("Escape");
   await board.click(300, 350);
-  await expect(board.style("Text centre")).toHaveAttribute("aria-pressed", "true");
-  await board.style("Text left").click();
+  await expect(await board.style("Text centre")).toHaveAttribute("aria-pressed", "true");
+  await (await board.style("Text left")).click();
   expect(await object(board, id)).toMatchObject({ textAlign: "left" });
   await board.press("Escape");
   expect(await board.darkPixels(325, 350, 12)).toBeGreaterThan(10);
@@ -158,14 +158,14 @@ test("Align several shapes: left aligns both in one step", async ({ board }) => 
   await type(board, "one", 300, 250);
   await board.press("Escape");
   await board.click(200, 250);
-  await board.style("Text left").click();
+  await (await board.style("Text left")).click();
   const two = await rect(board, 500, 200);
   await type(board, "**two**", 600, 250);
   await board.press("Escape");
   await board.press("Control+a");
-  await expect(board.style("Text left")).toHaveAttribute("aria-pressed", "false");
-  await expect(board.style("Text centre")).toHaveAttribute("aria-pressed", "false");
-  await board.style("Text left").click();
+  await expect(await board.style("Text left")).toHaveAttribute("aria-pressed", "false");
+  await expect(await board.style("Text centre")).toHaveAttribute("aria-pressed", "false");
+  await (await board.style("Text left")).click();
   for (const id of [one, two]) expect(await object(board, id)).toMatchObject({ textAlign: "left" });
   expect((await formatted(board, two))!.layout.lines[0].runs[0].x).toBe(0);
   await board.press("Control+z");
@@ -178,8 +178,8 @@ test("Turn Markdown off for a shape: Plain shows the stars, and Ctrl+Z the bold 
   await type(board, "**API**");
   await board.press("Escape");
   await board.click(300, 350);
-  await expect(board.style("Markdown")).toHaveAttribute("aria-pressed", "true");
-  await board.style("Plain").click();
+  await expect(await board.style("Markdown")).toHaveAttribute("aria-pressed", "true");
+  await (await board.style("Plain")).click();
   expect(await object(board, id)).not.toHaveProperty("markdown");
   expect(await formatted(board, id)).toBeNull();
   await board.press("Control+z");
@@ -188,7 +188,7 @@ test("Turn Markdown off for a shape: Plain shows the stars, and Ctrl+Z the bold 
 
 test("Plain shapes drawn next: the rectangle shows its stars, and notes keep Markdown", async ({ board, page }) => {
   await board.press("r");
-  await board.style("Plain").click();
+  await (await board.style("Plain")).click();
   const id = await rect(board);
   await type(board, "*a*");
   // The formatting keys are off as well.
@@ -197,9 +197,9 @@ test("Plain shapes drawn next: the rectangle shows its stars, and notes keep Mar
   await board.press("Escape");
   expect(await object(board, id)).not.toHaveProperty("markdown");
   await board.press("t");
-  await expect(board.style("Plain")).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.style("Plain")).toHaveAttribute("aria-pressed", "true");
   await board.press("n");
-  await expect(board.style("Markdown")).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.style("Markdown")).toHaveAttribute("aria-pressed", "true");
 });
 
 test("A bold word in a text: today is bold, without the stars", async ({ board }) => {
@@ -247,7 +247,7 @@ test("Turn Markdown off for a text: Plain shows the stars, and Ctrl+Z the bold w
   const id = await text(board, "**today**");
   await board.press("v");
   await board.click(310, 315);
-  await board.style("Plain").click();
+  await (await board.style("Plain")).click();
   expect(await object(board, id)).not.toHaveProperty("markdown");
   expect(await formatted(board, id)).toBeNull();
   await board.press("Control+z");
@@ -258,30 +258,30 @@ test("the switch applies to the new text that is open @regression", async ({ boa
   await board.press("t");
   await board.click(300, 300);
   await page.keyboard.type("**a**");
-  await board.style("Plain").click();
+  await (await board.style("Plain")).click();
   await expect(board.textField()).toBeFocused();
-  await board.press("Escape");
+  await board.deselect();
   expect((await board.objects())[0]).not.toHaveProperty("markdown");
 });
 
 test("The shape tool shows Markdown: Markdown is pressed, and there is no alignment", async ({ board }) => {
   await board.press("r");
-  await expect(board.style("Markdown")).toHaveAttribute("aria-pressed", "true");
-  await expect(board.style("Plain")).toHaveAttribute("aria-pressed", "false");
-  await expect(board.style("Text left")).toHaveCount(0);
+  await expect(await board.style("Markdown")).toHaveAttribute("aria-pressed", "true");
+  await expect(await board.style("Plain")).toHaveAttribute("aria-pressed", "false");
+  await expect(await board.style("Text left")).toHaveCount(0);
 });
 
 test("A plain and a Markdown shape selected: neither is pressed, and Markdown turns it on for both", async ({ board }) => {
   await rect(board);
   await board.press("t");
-  await board.style("Plain").click();
+  await (await board.style("Plain")).click();
   await text(board, "*b*", 300, 500);
   await board.press("v");
   await board.press("Control+a");
-  await expect(board.style("Markdown")).toHaveAttribute("aria-pressed", "false");
-  await expect(board.style("Plain")).toHaveAttribute("aria-pressed", "false");
+  await expect(await board.style("Markdown")).toHaveAttribute("aria-pressed", "false");
+  await expect(await board.style("Plain")).toHaveAttribute("aria-pressed", "false");
   await expect(board.quickBar().getByRole("button", { name: "Markdown" })).toHaveCount(0);
-  await board.style("Markdown").click();
+  await (await board.style("Markdown")).click();
   expect((await board.objects()).map((o) => o.markdown)).toEqual([true, true]);
 });
 
@@ -290,9 +290,9 @@ test("Shape text comes back: a left-aligned Markdown rectangle and a plain text 
   await type(board, "**API**");
   await board.press("Escape");
   await board.click(300, 350);
-  await board.style("Text left").click();
+  await (await board.style("Text left")).click();
   await board.press("t");
-  await board.style("Plain").click();
+  await (await board.style("Plain")).click();
   const plain = await text(board, "**off**", 300, 500);
   const objects = await board.objects();
   const { name, data } = await save(board);

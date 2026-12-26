@@ -9,9 +9,10 @@
   // keeps acting on its own objects. Its Details popover opens beside the objects, never over
   // them, and can be moved and pinned too; a pinned popover is QuickBar's.
   import { untrack } from "svelte";
-  import { ARROW_RULE, ARROW_WORDS, canSwapHeads, hasStyle, isFlowchart, isMindmap, type Area, type ArrangeCommand, type BoardObject, type Engine, type EngineState, notForBoard, type StyleChanges } from "../engine";
+  import { ARROW_RULE, ARROW_WORDS, canSwapHeads, hasStyle, isFlowchart, isMindmap, linkTo, type Area, type ArrangeCommand, type BoardObject, type Engine, type EngineState, notForBoard, type StyleChanges } from "../engine";
   import { ALIGN_ITEMS, KEEP_FIRST } from "./align";
   import Button from "./Button.svelte";
+  import { copyPlain } from "./copy";
   import type { Choice } from "./choice";
   import ChoiceMenu from "./ChoiceMenu.svelte";
   import Icon from "./Icon.svelte";
@@ -22,7 +23,7 @@
   import type { StyleAction } from "./copiedStyle";
   import ScalePopover from "./ScalePopover.svelte";
   import StyleControls from "./StyleControls.svelte";
-  import { barStyle } from "./styleChoice";
+  import { barStyle, barTargets } from "./styleChoice";
   import { bands, hierarchyPanel, overviewMap, searchPanel, takesPlace } from "./overBoard.svelte";
   import { coversPage } from "./Popup.svelte";
   import { tooltip } from "./tooltip.svelte";
@@ -119,10 +120,12 @@
     return engine.describe(ids);
   });
   let style = $derived(barStyle(objects));
+  /** What the style in the bar is for. */
+  let styled = $derived(barTargets(objects).map((o) => o.id));
 
   /** The bar changes its own objects, a pinned one in place of the selected ones; new objects take over the style
    * from either. */
-  const restyle = (changes: StyleChanges, of?: string[]) => engine.applyStyle(changes, of ?? ids);
+  const restyle = (changes: StyleChanges, of?: string[]) => engine.applyStyle(changes, of ?? styled);
 
   // --- the words for connectors (quick-bar spec, "Connectors in the quick bar") ----------------
 
@@ -172,7 +175,9 @@
     // Both leave the objects as they are, so locked ones have them too.
     const output: MoreItem[] = engine.hasFlowchart(ids) ? [{ label: "Convert to Mermaid", icon: "mermaid", keys: "", group: 3, run: () => ontomermaid(ids) }, toFile] : [toFile];
     const copyStyle: MoreItem[] = objects.some(hasStyle) ? [{ label: "Copy style", icon: "pipette", keys: KEYS.copyStyle, group: 0, run: () => onstyle("copy", ids) }] : [];
-    if (locked) return [copy, duplicate, ...copyStyle, { label: unlocking, icon: "unlock", keys: KEYS.lock, group: 2, run: arrange("unlock") }, ...output];
+    const link = only && linkTo(only);
+    const copyLink: MoreItem[] = link ? [{ label: "Copy link", icon: "link", keys: "", group: 0, run: () => copyPlain(link) }] : [];
+    if (locked) return [copy, duplicate, ...copyStyle, ...copyLink, { label: unlocking, icon: "unlock", keys: KEYS.lock, group: 2, run: arrange("unlock") }, ...output];
     const items: MoreItem[] = [copy, { label: "Cut", icon: "cut", keys: KEYS.cut, group: 0, run: () => engine.copyObjects(ids, true) }, duplicate, ...copyStyle];
     if (copyStyle.length && es.styleCopied) {
       items.push(
@@ -180,6 +185,7 @@
         { label: "Paste parts of style\u2026", icon: "listChecks", keys: KEYS.chooseStyle, group: 0, run: () => onstyle("choose", ids) },
       );
     }
+    items.push(...copyLink);
     if (writable) items.push({ label: "Edit text", icon: "edit", keys: KEYS.edit, group: 1, run: () => engine.writeText(writable) });
     if (only?.type === "connector") {
       const { id } = only;
@@ -343,7 +349,7 @@
     {#if locked}
       <Button class="ui-text-btn" tip={{ label: unlocking, key: KEYS.lock, detail: "Locked objects cannot be changed" }} icon="unlock" iconSize={14} text={unlocking} onclick={arrange("unlock")} />
     {:else}
-      <StyleControls choice={style} {ids} layout="bar" colorMenu onchange={restyle} onpreview={(changes, of) => engine.previewStyle(changes, of ?? ids)} />
+      <StyleControls choice={style} ids={styled} colorMenu onchange={restyle} onpreview={(changes, of) => engine.previewStyle(changes, of ?? styled)} />
       {#if style.onlyConnectors}
         <ChoiceMenu label="Word" tip={{ label: "Word on the line", detail: ARROW_RULE }} items={words} selected={word} onpick={pickWord} triggerClass="ui-text-btn">
           {#snippet trigger()}Word<Icon name="chevronDown" size={10} />{/snippet}
@@ -398,7 +404,7 @@
           onclick={() => (popPinnedHere ? onshowpinned(frame.id) : details ? closeDetails() : (details = true))}
         />
       {/if}
-      {#if style.colors || style.onlyShapes || info.diagram || image || info.frame}<span class="ui-divider"></span>{/if}
+      {#if style.colors || style.onlyShapes || info.diagram || image || style.area?.onlyFrames}<span class="ui-divider"></span>{/if}
       {#if aligning.length}<MoreMenu items={aligning} option={{ label: KEEP_FIRST.label, on: es.keepFirst, set: (on) => engine.setKeepFirst(on) }} label="Align" icon="align" tip={{ label: "Align", detail: "Lines the objects up or spaces them evenly" }} />{/if}
       <!-- Spelled out for frames alone, whose bar has the room. -->
       {const inWords = $derived(info.selection.contents && info.selection.onlyFrames)}

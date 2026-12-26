@@ -1,6 +1,6 @@
 <script lang="ts">
-  // The menu at the top left of the board: open, save, export, find and a new board or room
-  // (board-files, board-export, board-search, rooms, shape-meanings specs), with the board's name beside it, renamed in place
+  // The menu at the top left of the board: open, save, the description and tags, export, find and a new board or room
+  // (board-files, board-description, board-export, board-search, rooms, shape-meanings specs), with the board's name beside it, renamed in place
   // (page-layout spec, "Rename the board"). User guide leads to the guide on the web, and its last item shows the version and leads to /info.
   import { BUILD, GUIDE_URL, infoUrl } from "./build";
   import Button from "./Button.svelte";
@@ -17,6 +17,7 @@
     inRoom,
     onopen,
     onsave,
+    ondescription,
     onexport,
     onfind,
     onlegend,
@@ -37,6 +38,8 @@
     inRoom: boolean;
     onopen: () => void;
     onsave: () => void;
+    /** Opens the dialog with the description and the tags. */
+    ondescription: () => void;
     onexport: () => void;
     /** Opens the search on the board. */
     onfind: () => void;
@@ -83,11 +86,12 @@
   let open = $state(false);
 
   /** The items that ask or show something first. */
-  const DIALOGS = new Set(["Open", "Export", "What shapes mean", "Keyboard shortcuts"]);
+  const DIALOGS = new Set(["Open", "Description and tags", "Export", "What shapes mean", "Keyboard shortcuts"]);
 
   let items: { label: string; icon: IconName; keys: string; run: () => void }[] = $derived([
     { label: "Open", icon: "open", keys: KEYS.open, run: onopen },
     { label: "Save", icon: "save", keys: KEYS.save, run: onsave },
+    { label: "Description and tags", icon: "tag", keys: "", run: ondescription },
     { label: "Export", icon: "export", keys: KEYS.export, run: onexport },
     { label: "Find on the board", icon: "search", keys: KEYS.find, run: onfind },
     { label: "Insert legend", icon: "legend", keys: "", run: onlegend },
@@ -122,8 +126,8 @@
       />
     {/snippet}
     {#each items as item, i (item.label)}
-      {#if i === 5 || i === 6}<span role="separator"></span>{/if}
-      {#if i === 6}
+      {#if i === 6 || i === 7}<span role="separator"></span>{/if}
+      {#if i === 7}
         <!-- Without a referrer: the address of a room is what lets people in. -->
         <a role="menuitem" href={GUIDE_URL} target="_blank" rel="noopener noreferrer" onmousedown={keepFocus} onclick={() => (open = false)}>
           <Icon name="guide" />
