@@ -285,7 +285,7 @@ description or a diagram's source. A popup would only hide them.
 **The heading says what is selected.** It names one object by its kind, several of one kind by their number,
 and mixed ones as objects, with the kinds in the tooltip. A Mermaid diagram goes by its type with "(Mermaid)", as a
 flowchart can also be drawn with shapes. The start of the ID is in the menu with three dots beside the name of one object, because
-only few need it: people who tell a coding agent which object they mean. A click copies it. A heading below does
+only few need it: people who tell a coding agent which object they mean. A click copies it. Copy link stands below it, as a link is made from the same ID. A heading below does
 not repeat the name. The names come from the engine's definition of each type of object, so a new type brings its
 own. A long name takes a second line; the menu keeps its place.
 
@@ -298,7 +298,7 @@ at that end, where the hand is, and it goes away with Escape or a press beside i
 
 **Actions on a selection go into the quick bar's More menu.** More (⋮), at the end of the quick
 bar before the pin, lists everything that can be done with the bar's objects, each with its key:
-clipboard actions first (Copy, Cut, Duplicate, Copy style, and Paste style and Paste parts of style… once a style is copied), then editing (Edit text, for a connector also Edit text at start and Edit text at end, Swap heads when two heads of a connector differ, Edit mind map, Edit source, Convert to shapes for a flowchart, Rename), then
+clipboard actions first (Copy, Cut, Duplicate, Copy style, Paste style and Paste parts of style… once a style is copied, and Copy link for one object), then editing (Edit text, for a connector also Edit text at start and Edit text at end, Swap heads when two heads of a connector differ, Edit mind map, Edit source, Convert to shapes for a flowchart, Rename), then
 arranging (Select connected when lines or arrows lead to more, Group, Ungroup or Remove frame, Rotate right and Rotate left, Scale…, the drawing order, Lock), then what makes something else of the objects and leaves them as they are (Convert to Mermaid, Export…), and Delete last. A new action
 on a selection
 joins the group it belongs to there; only one used very often also gets a button on the bar, as
@@ -419,8 +419,8 @@ Build it from the shared components in `web/src/ui/`, so that it behaves like th
 Every control but a button that says all in its text gets a tooltip, never a `title`: `tip` on a `Button`, and `{@attach tooltip(…)}` from
 `web/src/ui/tooltip.svelte.ts` on what is no button.
 Something on the board that does more than its object, such as a link in a note, gets the same
-tooltip through `tipAt`, with the click that does it as its key: Ctrl+click opens a link
-(ADR-6HWPPGJK) and ticks a box of a checklist (ADR-6HX080GS), so that a plain click still picks
+tooltip through `tipAt`, with the click that does it as its key: Ctrl+click opens a link, or goes to the object on the board it leads to
+(ADR-6J688RHJ), and ticks a box of a checklist (ADR-6HX080GS), so that a plain click still picks
 the object.
 
 Its icon comes from [Lucide](https://lucide.dev), the set the other standard icons come from

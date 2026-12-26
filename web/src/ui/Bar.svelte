@@ -9,9 +9,10 @@
   // keeps acting on its own objects. Its Details popover opens beside the objects, never over
   // them, and can be moved and pinned too; a pinned popover is QuickBar's.
   import { untrack } from "svelte";
-  import { ARROW_RULE, ARROW_WORDS, canSwapHeads, hasStyle, isFlowchart, isMindmap, type Area, type ArrangeCommand, type BoardObject, type Engine, type EngineState, notForBoard, type StyleChanges } from "../engine";
+  import { ARROW_RULE, ARROW_WORDS, canSwapHeads, hasStyle, isFlowchart, isMindmap, linkTo, type Area, type ArrangeCommand, type BoardObject, type Engine, type EngineState, notForBoard, type StyleChanges } from "../engine";
   import { ALIGN_ITEMS, KEEP_FIRST } from "./align";
   import Button from "./Button.svelte";
+  import { copyPlain } from "./copy";
   import type { Choice } from "./choice";
   import ChoiceMenu from "./ChoiceMenu.svelte";
   import Icon from "./Icon.svelte";
@@ -172,7 +173,9 @@
     // Both leave the objects as they are, so locked ones have them too.
     const output: MoreItem[] = engine.hasFlowchart(ids) ? [{ label: "Convert to Mermaid", icon: "mermaid", keys: "", group: 3, run: () => ontomermaid(ids) }, toFile] : [toFile];
     const copyStyle: MoreItem[] = objects.some(hasStyle) ? [{ label: "Copy style", icon: "pipette", keys: KEYS.copyStyle, group: 0, run: () => onstyle("copy", ids) }] : [];
-    if (locked) return [copy, duplicate, ...copyStyle, { label: unlocking, icon: "unlock", keys: KEYS.lock, group: 2, run: arrange("unlock") }, ...output];
+    const link = only && linkTo(only);
+    const copyLink: MoreItem[] = link ? [{ label: "Copy link", icon: "link", keys: "", group: 0, run: () => copyPlain(link) }] : [];
+    if (locked) return [copy, duplicate, ...copyStyle, ...copyLink, { label: unlocking, icon: "unlock", keys: KEYS.lock, group: 2, run: arrange("unlock") }, ...output];
     const items: MoreItem[] = [copy, { label: "Cut", icon: "cut", keys: KEYS.cut, group: 0, run: () => engine.copyObjects(ids, true) }, duplicate, ...copyStyle];
     if (copyStyle.length && es.styleCopied) {
       items.push(
@@ -180,6 +183,7 @@
         { label: "Paste parts of style\u2026", icon: "listChecks", keys: KEYS.chooseStyle, group: 0, run: () => onstyle("choose", ids) },
       );
     }
+    items.push(...copyLink);
     if (writable) items.push({ label: "Edit text", icon: "edit", keys: KEYS.edit, group: 1, run: () => engine.writeText(writable) });
     if (only?.type === "connector") {
       const { id } = only;

@@ -14,6 +14,7 @@ import { hiddenByFrames } from "../hidden";
 import { hits, insideShape } from "../hit";
 import { definitionOf } from "../objects";
 import { onTitle } from "../objects/frame";
+import { nameOf, targetOf } from "../boardLinks";
 import { checkAt, linkAt } from "../richText";
 import { MIN_CORNERS, withCornerAdded, withCorners, type CornerPoint } from "../polygon";
 import { canRotate, pivotOf } from "../rotate";
@@ -635,8 +636,9 @@ export class SelectTool implements Tool {
     switch (press.kind) {
       case "ends":
         return "default";
-      case "dot":
       case "target":
+        return press.target.kind === "link" && press.target.to === null ? "default" : "pointer";
+      case "dot":
       case "select":
         return "pointer";
       case "handle":
@@ -951,10 +953,10 @@ export class SelectTool implements Tool {
     return null;
   }
 
-  /** The address of the link under `p` in the topmost object there. */
+  /** The address of the link under `p` in the topmost object there, unless it leads nowhere. */
   linkAt(p: Point): string | null {
     const target = this.targetIn(p);
-    return target?.kind === "link" ? target.href : null;
+    return target?.kind === "link" && target.to !== null ? target.href : null;
   }
 
   /** The link or the box of a checklist under `p` in the topmost object there. Links count in
@@ -967,7 +969,10 @@ export class SelectTool implements Tool {
       const shown = <T extends { box: Box }>(found: T): T => (own.angle ? { ...found, box: boxOf(turnedPoints(corners(found.box), middleOf(own), own.angle)) } : found);
       for (const formatted of definitionOf(o).formatted?.(o, measure) ?? []) {
         const link = linkAt(formatted, at.x, at.y);
-        if (link) return { kind: "link", ...shown(link) };
+        if (link) {
+          const to = link.href.startsWith("#") && targetOf(this.ctx.board.objects, link.href);
+          return { kind: "link", ...shown(link), ...(to !== false && { to: to && nameOf(to) }) };
+        }
         const check = checkAt(formatted, at.x, at.y);
         if (check) return { kind: "check", id: o.id, place: formatted.place ?? "text", ...shown(check) };
       }

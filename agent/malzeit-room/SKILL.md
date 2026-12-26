@@ -127,6 +127,16 @@ A plain note into Markdown. It keeps its place and size, so keep the words and a
 [{"set": "3f2a", "props": {"text": "# Release\n\n- [x] arrows\n- [ ] ask **Tom**", "markdown": true}}]
 ```
 
+A link to another object of the board, in any text with `"markdown": true`: a `#` and the first eight characters of the object's id, or all of
+it. Ctrl+click on it brings the object into view, so an agenda can lead to the frames of its topics:
+
+```json
+[{"add": {"type": "note", "x": 0, "y": 0, "text": "# Agenda\n\n- [Retro](#3f2a91bc)\n- [Plan](#91bc3f2a)", "markdown": true}}]
+```
+
+It takes the id only, not a frame's name and not the name you gave the object. So add the objects first, take their ids from the answer, and write the links
+in a second change. A link to an object that is not on the board shows faint and leads nowhere.
+
 A Mermaid diagram. malzeit draws it into the box, keeping its proportions, so give a wide diagram a
 wide box. Keep to about 12 nodes, or the text gets small. It gets malzeit's colours; `"look"` can be `mermaid`, for
 the colours of Mermaid's website, or `plain`, for black on white. Use `style` lines only for a part that stands

@@ -26,6 +26,7 @@ import { legendFor } from "./legend";
 import { forgetLayouts } from "./layoutCache";
 import { createLayers } from "./layers";
 import { keyOnTop } from "./order";
+import { deadLinks, targetOf } from "./boardLinks";
 import { createSearch, type BoardSearch } from "./boardSearch";
 import { createOverview, type Overview, type OverviewState } from "./overview";
 import { canRotate, rotate, type RotateCommand } from "./rotate";
@@ -793,6 +794,11 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       for (const listener of editorListeners) listener(id, at ? { x, y } : null);
     },
     openLink(href) {
+      if (href.startsWith("#")) {
+        const target = targetOf(board.objects, href);
+        if (target) search.showObject(target.id);
+        return;
+      }
       window.open(href, "_blank", "noopener,noreferrer");
     },
     tick(id, line, place) {
@@ -2336,9 +2342,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       // the image is made.
       const drawn = Promise.all([whenFontsReady(FONTS_WAIT), ...objects.flatMap((o) => (o.type === "mermaid" || o.type === "image" ? [doneDrawing(o)] : []))]);
       if (format === "svg")
-        return drawn.then(() => new Blob([toSvg(objects, measure, ascent, background, diagrams.look, (name) => images.pictures.get(name), untitled)!], { type: "image/svg+xml" }));
+        return drawn.then(() => new Blob([toSvg(objects, measure, ascent, background, diagrams.look, (name) => images.pictures.get(name), untitled, deadLinks(board.objects))!], { type: "image/svg+xml" }));
       return drawn.then(() => {
-        const canvas = drawPng(objects, measure, background, diagrams.look, images.look, untitled)!;
+        const canvas = drawPng(objects, measure, background, diagrams.look, images.look, untitled, deadLinks(board.objects))!;
         return new Promise<Blob>((resolve, reject) =>
           canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("The browser could not draw the image."))), "image/png"),
         );

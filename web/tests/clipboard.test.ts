@@ -176,3 +176,14 @@ describe("duplicatesOf (clipboard spec, 'Duplicate')", () => {
     expect(duplicatesOf([], measure)).toEqual([]);
   });
 });
+
+describe("links between copies (clipboard spec, 'Copies keep their links')", () => {
+  it("lead to the copy of what was copied with them, and else to the original", () => {
+    const target: BoardObject = { ...rect, id: "3f2a91bc-5d1e-4c07-9a3b-0e6f7d8c9b1a" };
+    const from: BoardObject = { ...one, text: "[r](#3f2a91bc)", markdown: true } as BoardObject;
+    const [a, b] = copiesAt([from, target], 0, 0, measure) as [{ text: string }, BoardObject];
+    expect(a.text).toBe(`[r](#${b.id.slice(0, 8)})`);
+    expect(b.id).not.toBe(target.id);
+    expect(copiesAt([from], 0, 0, measure)[0]).toMatchObject({ text: "[r](#3f2a91bc)" });
+  });
+});

@@ -49,6 +49,7 @@ test("The items and their keys: clipboard, editing, arranging, Export… and Del
     "Cut Ctrl+X",
     "Duplicate Ctrl+D",
     "Copy style Ctrl+Shift+C",
+    "Copy link",
     "Edit text Enter",
     "Rotate right Shift+R",
     "Rotate left Shift+L",

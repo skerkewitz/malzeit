@@ -73,6 +73,7 @@ export class CanvasPainter implements Painter {
     private readonly look?: DiagramLook,
     private readonly picture?: PictureLook,
     private readonly shadowPictures?: ShadowPictures,
+    readonly isDead?: (href: string) => boolean,
   ) {}
 
   path(segs: readonly Seg[], { fill, line, evenOdd }: Paint): void {
@@ -142,7 +143,7 @@ export class CanvasPainter implements Painter {
     sheet.setTransform(a, b, c, d, e - left, f - top);
     inUse++;
     try {
-      draw(new CanvasPainter(sheet, this.pixel, this.look, this.picture, this.shadowPictures));
+      draw(new CanvasPainter(sheet, this.pixel, this.look, this.picture, this.shadowPictures, this.isDead));
     } finally {
       inUse--;
     }

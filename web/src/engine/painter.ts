@@ -60,7 +60,7 @@ export interface TextRun {
   font: FontStyle;
   /** Its colour, when it is not that of the text it belongs to. */
   color?: string;
-  /** The checked address the run links to; the SVG makes it a link (ADR-6HWPPGJK). */
+  /** The checked address the run links to; the SVG makes it a link. */
   link?: string;
   /** The middle of a run that is a centred line by itself. The SVG centres the text there, so it
    * stays in the middle in a program whose font is wider or narrower. */
@@ -68,6 +68,8 @@ export interface TextRun {
 }
 
 export interface Painter {
+  /** Whether the link `href` leads to an object that is not on the board; left out where that is not known. */
+  readonly isDead?: ((href: string) => boolean) | undefined;
   /** How many canvas units a screen pixel is, for what keeps its size at every zoom. */
   readonly pixel: number;
   path(segs: readonly Seg[], paint: Paint): void;
