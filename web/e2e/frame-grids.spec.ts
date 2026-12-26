@@ -113,10 +113,10 @@ async function move(board: Board, x: number, y: number, dx: number, dy: number):
 
 // --- the quick bar and the inspector ---------------------------------------------------------
 
-test("A frame: Grids, Delete and More", async ({ board }) => {
+test("A frame: Fill, Grids, Delete and More", async ({ board }) => {
   await frameAt100(board);
   const names = await board.quickBar().getByRole("button").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") ?? e.textContent?.trim()));
-  expect(names).toEqual(["Grids", "Delete", "More", "Pin the quick bar"]);
+  expect(names).toEqual(["Fill", "Grids", "Delete", "More", "Pin the quick bar"]);
 });
 
 test("Open the grids: a popover beside the frame with its grid of squares and Add grid", async ({ board }) => {

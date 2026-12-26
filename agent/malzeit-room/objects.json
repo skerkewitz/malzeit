@@ -53,7 +53,7 @@
     },
     "frame": {
       "needs": {"x": "number", "y": "number", "w": "above 0", "h": "above 0", "name": "text frame-name"},
-      "can": {"grids": "grids", "layer": "switch"}
+      "can": {"grids": "grids", "layer": "switch", "fill": "colour fill-or-none", "gradient": "gradient", "outline": "word outline", "color": "colour line", "width": "above 0"}
     },
     "image": {
       "needs": {"x": "number", "y": "number", "w": "above 0", "h": "above 0", "picture": "picture"},

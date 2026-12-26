@@ -172,7 +172,7 @@ test("A cross: two strokes cross on the line's end, with nothing of the line bey
   expect(await at(480, 300)).toBe(true);
 });
 
-test("An arrow at a frame comes back: saved with a cross and opened again, it follows the frame", async ({ board, page }) => {
+test("An arrow at a frame comes back: saved with a cross and opened again, it follows the frame", async ({ board }) => {
   const f = await frame(board);
   const a = await arrow(board, [[150, 280], [300, 280], [400, 280]]);
   await board.press("v");

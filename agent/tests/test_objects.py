@@ -119,7 +119,7 @@ class HelpersTest(unittest.TestCase):
                     with self.subTest(case=case["name"], key=key, name=name):
                         self.assertRegex(offered, r"\b%s\b" % name)
                         self.assertEqual(mistakes(coloured(obj, key, name)), {})
-        self.assertEqual(seen, {(kind, "color") for kind in ("shape", "connector", "text", "note", "stroke")} | {("shape", "textColor"), ("shape", "fill"), ("frame", "grids")})
+        self.assertEqual(seen, {(kind, "color") for kind in ("shape", "connector", "text", "note", "stroke")} | {("shape", "textColor"), ("shape", "fill"), ("frame", "grids"), ("frame", "fill"), ("frame", "color")})
 
     def test_defaults_fill_only_what_is_left_out(self):
         note = with_defaults({"type": "note", "w": 90})

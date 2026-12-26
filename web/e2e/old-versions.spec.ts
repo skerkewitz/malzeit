@@ -168,6 +168,13 @@ async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
         break;
       }
       case "frame":
+        // From format 21 it can have a fill, here with a gradient to a darker colour below, and an outline.
+        if (o.fill) {
+          expect(await shows(board, await at(n.x + 5, n.y + 5), String(o.fill)), `fill of ${o.id}`).toBe(true);
+          expect(await shows(board, await at(n.x + 5, n.y + n.h - 5), String(o.fill)), `gradient of ${o.id}`).toBe(false);
+          expect(await shows(board, await at(n.x, n.y + 15), String(o.color)), `outline of ${o.id}`).toBe(true);
+          break;
+        }
         // White a little inside its corner, off its grid, where only the frame is; its edge is grey.
         expect(await board.colorAt(...(await at(n.x + 5, n.y + 5)), 0), `frame ${o.id}`).toBe("#ffffff");
         expect(await board.ink(...(await at(n.x, n.y + 15)), 2), `edge of ${o.id}`).toBeGreaterThan(100);

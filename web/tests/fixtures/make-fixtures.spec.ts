@@ -496,6 +496,22 @@ test("make the fixtures of this version", async ({ page }) => {
   const now = (await objects(page)) as Record<string, unknown>[];
   await fade(now.find((o) => o.type === "note" && o.groups), "80");
   await fade(now.find((o) => o.outline === "none"), "70");
+  // From format 21: a frame with a gradient and a dashed outline. Only a version that has them shows the rows for a selected frame.
+  if (await press(page, "Frame")) {
+    await drag(page, [[520, 640], [600, 680]]);
+    const row = async (name: string, ...picks: string[]) => {
+      const button = inspector.getByRole("button", { name: new RegExp(`^${name}: `) });
+      if (!(await button.isVisible())) return;
+      await button.click();
+      for (const pick of picks) await press(page, pick);
+      await page.keyboard.press("Escape");
+    };
+    await row("Fill", "Light blue", "Linear fill");
+    await row("Outline", "Red");
+    await row("Stroke", "Dashed");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("v");
+  }
   await frame(page);
 
   // What the board is about, where the version asks for it on saving.

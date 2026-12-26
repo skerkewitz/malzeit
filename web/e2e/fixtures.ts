@@ -49,7 +49,7 @@ const LINE_ROWS = ["Line", "Outline", "Text", "Paper"];
 const ROWS: readonly [RegExp, readonly string[]][] = [
   [/^(X|Y|Width|Height|Angle|Keep proportions|Opacity in percent)$/, ["Position and size"]],
   [/^(No|Plain|Linear|Radial) fill$|^(Light .*|White|Fill|Gradient .*|Swap the colours|Set the (first|second) colour)$|second colour$/i, ["Fill"]],
-  [/^(No|Plain) outline$|^Outline colour$/, ["Outline"]],
+  [/^(No|Plain) outline$|^(Outline colour|Thin edge)$/, ["Outline"]],
   [/ text$|^(Text as the outline|Own colour)$/, ["Text"]],
   [/^(Solid|Dashed|Dotted|Exact width|Line style|Outline style)$|^(Line|Round|Flat) ends$/, ["Stroke"]],
   [/^(Straight|Elbow|Curved)$/, ["Route"]],

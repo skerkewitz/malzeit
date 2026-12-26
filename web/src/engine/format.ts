@@ -43,6 +43,7 @@ import type { Arranged, BoardEntry, BoardObject } from "./types";
  * - smooth corners of polygons (ADR-6J4ZK2WZ);
  * - shadows of shapes and images (ADR-6J5JK3YK).
  * Version 21, of malzeit 0.16.0, adds:
+ * - frames with a fill and an outline (ADR-6J68EGTA);
  * - the description and the tags of a board (ADR-6J6ERJ3R).
  * Files with a higher one come from a newer malzeit. */
 export const FORMAT_VERSION = 21;
@@ -225,6 +226,7 @@ export function readBoard(data: unknown, options: { picturesElsewhere?: boolean 
   // - `shadow` of shapes and images: without it they have none (ADR-6J5JK3YK).
   // - `smooth` on polygons: without it all corners are sharp (ADR-6J4ZK2WZ).
   // Nor the one to version 21, which only adds:
+  // - `fill`, `gradient`, `outline`, `color` and `width` of frames: without them one is white with a thin edge, as before (ADR-6J68EGTA).
   // - the entry of the description and the tags: a board without one has none (ADR-6J6ERJ3R).
   const compact = data.malzeit >= COMPACT_VERSION;
   for (const raw of data.objects) {

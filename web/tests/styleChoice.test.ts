@@ -64,7 +64,8 @@ describe("objectsStyle (quick-bar spec, 'What the quick bar holds')", () => {
       font: { value: null },
       texts: { size: null },
       textWidth: { value: "auto" },
-      shape: { kind: "rect", fill: "none", outline: "solid", textColor: { value: "#ffffff" }, corners: [0, 0, 0, 0] },
+      area: { fill: "none", outline: "solid" },
+      shape: { kind: "rect", textColor: { value: "#ffffff" }, corners: [0, 0, 0, 0] },
       connector: { endHead: "arrow", route: "straight" },
     });
     expect(objectsStyle([{ ...note, font: "mono", markdown: true }, { ...text, font: "mono", markdown: true }])).toMatchObject({ font: { value: "mono" }, markdown: { on: true } });
@@ -75,9 +76,9 @@ describe("objectsStyle (quick-bar spec, 'What the quick bar holds')", () => {
   it("tells the outline that those with one share, and that others have none (inspector spec, 'One row for each property')", () => {
     const dashed: BoardObject = { ...rect, fill: "#a5d8ff", outline: "dashed" };
     const none: BoardObject = { ...rect, fill: "#a5d8ff", outline: "none" };
-    expect(objectsStyle([dashed, none]).shape).toMatchObject({ outline: "dashed", outlined: null });
-    expect(objectsStyle([dashed, rect]).shape).toMatchObject({ outline: null, outlined: true });
-    expect(objectsStyle([none]).shape).toMatchObject({ outline: "none", outlined: false });
+    expect(objectsStyle([dashed, none]).area).toMatchObject({ outline: "dashed", edge: null });
+    expect(objectsStyle([dashed, rect]).area).toMatchObject({ outline: null, edge: "plain" });
+    expect(objectsStyle([none]).area).toMatchObject({ outline: "none", edge: "none" });
   });
 
   it("offers note colours beside a diagram or an image, but not in the quick bar", () => {

@@ -78,3 +78,10 @@ The overview map SHALL show the gradients of shapes.
 #### Scenario: A gradient on the map
 - **WHEN** a large shape with a gradient from light to dark is on the board and the overview map is open
 - **THEN** the shape is light at the top and dark at the bottom there too
+
+### Requirement: Frames on the map in their colours
+The map SHALL show a frame with its fill and its outline.
+
+#### Scenario: A dark frame on the map
+- **WHEN** a frame has a black fill
+- **THEN** the map shows it black

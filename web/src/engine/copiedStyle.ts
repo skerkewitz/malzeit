@@ -6,6 +6,7 @@ import type { Change, Op } from "./board";
 import { connectorTextSize } from "./connectorText";
 import { headsOf, routeOf } from "./connectorPath";
 import { opacitiesOf, refaded } from "./fades";
+import { areaOf, isThin, thinned } from "./frameLook";
 import { gradientOf, regraded } from "./gradient";
 import { Groups } from "./groups";
 import { endsOf, holdsEnds, showsEnds, withEnds } from "./lineEnds";
@@ -22,6 +23,7 @@ import type { BoardObject, Gradient, HeadShape, LineEnds, MermaidObject, Outline
  * colour of the outline and the system's font as null. */
 export interface CopiedStyle {
   color?: string;
+  /** 0 for the thin edge of a frame, which only frames take. */
   width?: number;
   /** A connector's line style and a shape's outline style. */
   dash?: OutlineStyle;
@@ -70,6 +72,16 @@ interface Attribute<K extends OwnAttribute> {
 
 const isLine = (o: BoardObject) => definitionOf(o).look === "line";
 
+/** What `of` says of a shape, or of the rectangle a frame looks like. */
+const ofArea = <T>(o: BoardObject, of: (area: ShapeObject) => T): T | undefined => {
+  const area = areaOf(o);
+  return area ? of(area) : undefined;
+};
+/** Whether `o` is a frame with the thin edge, whose colour and width nobody picked. */
+const hasThinEdge = (o: BoardObject) => o.type === "frame" && isThin(o);
+/** Whether `o` would have neither an outline nor anything else to be seen by with the fill `style` gives it. */
+const needsLine = (o: BoardObject, { fill }: CopiedStyle) => !ofArea(o, (area) => canLackOutline(fill === undefined ? area : (refilled(area, fill) as ShapeObject)));
+
 /** `o` with what of `style` decides whether its ends show. */
 function ended(o: BoardObject, { fill, dash, startHead, endHead }: CopiedStyle): BoardObject {
   const line = reconnected(o, { ...(dash !== undefined && dash !== "none" && { dash }), ...(startHead !== undefined && { startHead }), ...(endHead !== undefined && { endHead }) });
@@ -78,29 +90,40 @@ function ended(o: BoardObject, { fill, dash, startHead, endHead }: CopiedStyle):
 }
 
 function withGradient(o: BoardObject, gradient: Gradient | null): BoardObject {
-  return gradient && o.type === "shape" ? { ...o, gradient } : regraded(o, { kind: "plain" });
+  return gradient && (o.type === "shape" || o.type === "frame") ? { ...o, gradient } : regraded(o, { kind: "plain" });
 }
 
 /** Every attribute, in the order they are listed in. Markdown, the kind of a shape and Keep proportions
  * are no part of the look. */
 const ATTRIBUTES: { [K in OwnAttribute]: Attribute<K> } = {
-  color: { of: (o) => (isLine(o) && "color" in o ? o.color : undefined), on: recoloured },
-  width: { of: (o) => (isLine(o) && "width" in o ? o.width : undefined), on: rewidened },
+  color: { of: (o) => (o.type === "frame" ? areaOf(o)!.color : isLine(o) && "color" in o ? o.color : undefined), on: recoloured, shows: (o) => !hasThinEdge(o), keeps: (o, { width }) => o.type === "frame" && width === 0 },
+  width: {
+    of: (o) => (o.type === "frame" ? (o.width ?? 0) : isLine(o) && "width" in o ? o.width : undefined),
+    on: (o, width) => (width === 0 ? thinned(o) : rewidened(o, width)),
+    keeps: (o, { width }) => width === 0 && o.type !== "frame",
+  },
   dash: {
-    of: (o) => (o.type === "connector" ? (o.dash ?? "solid") : o.type === "shape" ? outlineOf(o) : undefined),
-    on: (o, dash) => (o.type === "shape" ? reoutlined(o, dash) : dash === "none" ? o : reconnected(o, { dash })),
-    // A connector has no None, nor has a shape that would then not be seen, with the fill the style gives it.
-    keeps: (o, { dash, fill }) => dash === "none" && !(o.type === "shape" && canLackOutline(fill === undefined ? o : (refilled(o, fill) as ShapeObject))),
+    of: (o) => (o.type === "connector" ? (o.dash ?? "solid") : ofArea(o, outlineOf)),
+    on: (o, dash) => (o.type !== "connector" ? reoutlined(o, dash) : dash === "none" ? o : reconnected(o, { dash })),
+    // The thin edge has no line style, but a frame can have none in its place.
+    shows: (o) => !hasThinEdge(o) || ofArea(o, outlineOf) === "none",
+    // A connector has no None, nor has a shape or a frame that would then not be seen, with the fill the style gives it.
+    keeps: (o, style) => style.dash === "none" && needsLine(o, style),
   },
   startHead: { of: (o) => (o.type === "connector" ? headsOf(o).start : undefined), on: (o, startHead) => reconnected(o, { startHead }) },
   endHead: { of: (o) => (o.type === "connector" ? headsOf(o).end : undefined), on: (o, endHead) => reconnected(o, { endHead }) },
   route: { of: (o) => (o.type === "connector" ? routeOf(o) : undefined), on: (o, route) => reconnected(o, { route }) },
-  fill: { of: (o) => (o.type === "shape" ? (o.fill ?? null) : undefined), on: refilled },
+  fill: {
+    of: (o) => ofArea(o, (area) => area.fill ?? null),
+    on: refilled,
+    // A frame has nothing else to be seen by than its fill and its line, which the style may give.
+    keeps: (o, { fill, dash = "none", width }) => fill === null && o.type === "frame" && ofArea(o, outlineOf) === "none" && dash === "none" && width !== 0,
+  },
   gradient: {
-    of: (o) => (o.type === "shape" ? gradientOf(o) : undefined),
+    of: (o) => ofArea(o, gradientOf),
     on: withGradient,
     // It goes on from a fill, which the style may give or take.
-    keeps: (o, { fill, gradient }) => gradient !== null && (fill === undefined ? o.type === "shape" && o.fill === undefined : fill === null),
+    keeps: (o, { fill, gradient }) => gradient !== null && (fill === undefined ? ofArea(o, (area) => area.fill === undefined) === true : fill === null),
   },
   // After what it depends on.
   ends: {
@@ -141,7 +164,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const valueOf = (o: BoardObject, name: OwnAttribute) => ATTRIBUTES[name].of(o);
 const shownValue = (o: BoardObject, name: OwnAttribute) => (ATTRIBUTES[name].shows?.(o) === false ? undefined : valueOf(o, name));
 
-/** Whether `o` has a style to copy or change: frames have none, and images only when they have a shadow or are faded. */
+/** Whether `o` has a style to copy or change: images only when they have a shadow or are faded. */
 export const hasStyle = (o: BoardObject): boolean => OWN.some((name) => shownValue(o, name) !== undefined) || o.opacity !== undefined || o.groupOpacity !== undefined;
 
 /** The style of `objects`: each attribute that all of them that have it share; null for none. `opacities` are

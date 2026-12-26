@@ -32,7 +32,7 @@
     onpreview?: (value: number | null, ids?: string[]) => void;
     /** What a typed 0 does and shows, where it is not the smallest width (inspector spec, "A width of 0"). */
     zero?: { onpick: (ids?: string[]) => void; onpreview: (ids?: string[]) => void } | undefined;
-    /** What the empty field says while the widths differ. */
+    /** What the empty field says while the widths differ, or while there is none. */
     mixed?: string;
   } = $props();
 
@@ -225,7 +225,7 @@
     aria-valuemin={MIN_WIDTH}
     aria-valuemax={most}
     aria-valuenow={shown ?? undefined}
-    aria-valuetext={shown === null ? "Mixed" : String(shown)}
+    aria-valuetext={shown === null ? mixed || "Mixed" : String(shown)}
     {@attach tooltip(() => ({ label: "Width", detail: `${keyLabel("Shift")} for two stops at a time, ${keyLabel("Ctrl")} for steps of 0.1` }))}
     onmousedown={keepFocus}
     onpointerdown={down}

@@ -1,6 +1,7 @@
 // Shapes without an outline: drawing-style, "No outline", "When None is offered", "No shape vanishes" and "No outline
 // for new shapes", and what the other specs say of such shapes. The rules without a browser are in
 // tests/no-outline.test.ts, and two people in a room in no-outline-room.spec.ts.
+import { FORMAT_VERSION } from "../src/engine/format";
 import { readFile } from "node:fs/promises";
 import { type Board, type BoardObject, expect, test } from "./fixtures";
 import { openFile, save } from "./files";
@@ -211,7 +212,7 @@ test("A shape without an outline in a file: it comes back, with the colour and w
   await click(board, 450, 400);
   await (await none(board)).click();
   const { data } = await save(board);
-  expect(data).toMatchObject({ malzeit: 21, objects: [filled()] });
+  expect(data).toMatchObject({ malzeit: FORMAT_VERSION, objects: [filled()] });
   await openFile(board, "again.malzeit", JSON.stringify(data));
   expect(await get(board)).toEqual(filled());
   await board.press("v");

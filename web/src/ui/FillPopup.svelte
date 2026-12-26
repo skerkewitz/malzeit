@@ -6,21 +6,21 @@
   import type { Choice } from "./choice";
   import ColorPopup from "./ColorPopup.svelte";
   import NumberField from "./NumberField.svelte";
-  import type { ShapeChoice } from "./styleChoice";
+  import type { AreaChoice } from "./styleChoice";
   import { coloured, numbered, type StyleGiver } from "./styleGiver";
   import { colorName, FILL_CHOICES, fills, isColor, nearAccent, NO_FILL, secondColors, swatchOf } from "./styleLists";
 
-  let { shape, give }: { shape: ShapeChoice; give: StyleGiver } = $props();
+  let { area, give }: { area: AreaChoice; give: StyleGiver } = $props();
 
-  const KINDS: Choice[] = [{ value: "none", name: "None", detail: "The board shows through", spoken: NO_FILL.name }, ...FILL_CHOICES];
+  let kinds = $derived<Choice[]>([{ value: "none", name: "None", detail: "The board shows through", spoken: NO_FILL.name, ...(!area.canLackFill && { off: "Nothing of the frame would be left to see: it has no outline" }) }, ...FILL_CHOICES]);
 
-  let gradient = $derived(shape.gradient);
+  let gradient = $derived(area.gradient);
   let graded = $derived(gradient.kind === "linear" || gradient.kind === "radial");
   /** The end that gets the colours. */
   let end = $state<"first" | "second">("second");
   let onSecond = $derived(graded && end === "second");
   let second = $derived(gradient.second?.value ?? null);
-  let first = $derived(shape.fill);
+  let first = $derived(area.fill);
 
   function pickKind(kind: string): void {
     if (kind === "none") give.change({ fill: null });
@@ -83,7 +83,7 @@
   of={onSecond ? "second" : "first"}
   items={onSecond ? secondColors() : fills().filter((c) => isColor(String(c.value)))}
   value={gradient.kind === "none" ? NO_FILL.value : onSecond ? second : first === NO_FILL.value ? null : first}
-  kinds={{ label: "Plain or gradient", items: KINDS, selected: gradient.kind, onpick: pickKind }}
+  kinds={{ label: "Plain or gradient", items: kinds, selected: gradient.kind, onpick: pickKind }}
   between={graded ? bar : undefined}
   after={graded ? numbers : undefined}
   {...coloured(give, colorChange)}

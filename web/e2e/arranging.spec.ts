@@ -435,7 +435,7 @@ test("Undo a lock: the note can be moved", async ({ board }) => {
 
 // --- files -----------------------------------------------------------------------------------
 
-test("Arranging comes back: a file holds the group, the lock and the order", async ({ board, page }) => {
+test("Arranging comes back: a file holds the group, the lock and the order", async ({ board }) => {
   const [blue, green, orange] = await threeSquares(board);
   const n = await note(board, 800, 300);
   await select(board, [800, 300]);

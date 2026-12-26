@@ -652,6 +652,14 @@ gives such a shape a fill or an outline, the tool SHALL warn of what it covers s
 - **WHEN** only the empty part of such a label lies on a box, and the agent gives the label a fill
 - **THEN** the answer says that the two partly cover each other
 
+### Requirement: Fills and outlines of frames from the tool
+The tool SHALL take the fill, the gradient and the outline of a frame as those of a shape, with `none` as the fill for no fill, and SHALL know where a connector ends at a thick outline. A frame that is
+added without them SHALL be white with the thin edge.
+
+#### Scenario: The agent adds a dark frame
+- **WHEN** the agent adds a frame with a dark fill and a dashed outline
+- **THEN** the people see it so, and a picture the agent takes shows it
+
 ### Requirement: The description and the tags from the tool
 Reading the board SHALL give its description and its tags beside the objects. In a change the agent SHALL be able to set or take away the
 description and to add and remove single tags, by the rules of `board-description`, so that tags which others add meanwhile stay. A list with a text that

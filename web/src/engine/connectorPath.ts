@@ -205,9 +205,11 @@ function leaving(o: ConnectorObject, which: "start" | "end", outlines: Outlines)
 
 /** How far the tip of a head keeps from the middle of its target's outline, so that its painted
  * end just touches the outline's outer edge; 0 for an end without a head, which joins the outline, and for
- * one that is drawn at its place. */
+ * one that is drawn at its place. At a frame the line itself stops at that edge. */
 function gapOf(o: ConnectorObject, which: "start" | "end", outlines: Outlines): number {
-  return headsOf(o)[which] === "none" || isExact(o, which, outlines) ? 0 : (o.width + (outlines.widths?.[which] ?? 0)) / 2;
+  const painted = outlines.widths?.[which] ?? 0;
+  if (headsOf(o)[which] === "none") return outlines.open?.[which] ? painted / 2 : 0;
+  return isExact(o, which, outlines) ? 0 : (o.width + painted) / 2;
 }
 
 /** `least`, or more for a head that ends farther from the outline, so that an elbow turns only
