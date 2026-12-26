@@ -139,6 +139,55 @@ test("Everything comes back: a file holds every kind of object with all its prop
   expect(data.objects[5]).toMatchObject({ end: { id: objects[4].id } });
 });
 
+/** The lines of `text` that `other` does not have. */
+const linesNotIn = (text: string, other: string) => text.split("\n").filter((line) => !other.split("\n").includes(line));
+
+test("Move one box: the file changes in the line of the box, and the browser keeps the board on one line", async ({ board }) => {
+  await board.drag([[100, 600], [200, 650], [300, 600]]);
+  await board.press("r");
+  await board.drag([[200, 200], [300, 300]]);
+  await note(board, 800, 400, "API");
+  const before = await save(board);
+  const id = (await board.objects())[1]!.id;
+  await board.press("v");
+  await board.drag([[200, 250], [260, 290]]);
+  const after = await save(board);
+  expect(after.data.objects.find((o) => o.id === id)).not.toEqual(before.data.objects.find((o) => o.id === id));
+  const [gone, come] = [linesNotIn(before.text, after.text), linesNotIn(after.text, before.text)];
+  expect(gone).toEqual([expect.stringContaining(`{"id":"${id}","type":"shape",`)]);
+  expect(come).toEqual([expect.stringContaining(`{"id":"${id}","type":"shape",`)]);
+  expect(after.text.endsWith("}\n")).toBe(true);
+  await expect.poll(() => board.page.evaluate(() => localStorage.getItem("malzeit.board"))).toContain(id);
+  expect(await board.page.evaluate(() => localStorage.getItem("malzeit.board"))).not.toContain("\n");
+});
+
+test("Add an object: the file has one line more", async ({ board }) => {
+  await board.press("r");
+  await board.drag([[200, 200], [300, 300]]);
+  const before = await save(board);
+  await board.press("r");
+  await board.drag([[500, 200], [600, 300]]);
+  const after = await save(board);
+  expect(linesNotIn(before.text, after.text)).toEqual([]);
+  expect(linesNotIn(after.text, before.text)).toHaveLength(1);
+});
+
+test("Take a change back; Save an opened board: the file is the same", async ({ board }) => {
+  const shape = { id: "s", type: "shape", shape: "rect", x: 100, y: 100, w: 200, h: 100, color: "#1e1e1e", width: 3, fill: "#ffec99", text: "API", locked: false };
+  await openFile(board, "plan.malzeit", boardFile([shape], FORMAT_VERSION));
+  const before = await save(board);
+  await board.press("v");
+  await board.press("Control+a");
+  await (await board.style("No fill")).click();
+  await expect.poll(async () => (await board.objects())[0]!.fill).toBeUndefined();
+  await board.press("Control+z");
+  // The fill is back, behind the properties it stood before.
+  expect(Object.keys((await board.objects())[0]!).at(-1)).toBe("fill");
+  expect((await save(board)).text).toBe(before.text);
+  await openFile(board, "plan.malzeit", before.text);
+  expect((await save(board)).text).toBe(before.text);
+});
+
 test("New board: the file is named after the date and time", async ({ board, page }) => {
   await page.clock.setFixedTime(new Date(2026, 11, 18, 14, 30));
   await board.drag([[200, 300], [400, 300]]);

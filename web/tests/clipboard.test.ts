@@ -41,6 +41,8 @@ describe("toClipboard", () => {
     const payload = (objects: BoardObject[]) => JSON.parse(decodeURIComponent(/data-malzeit="([^"]*)"/.exec(toClipboard(objects).html)![1]));
     expect(payload([rect])).toEqual({ malzeit: FORMAT_VERSION, objects: [rect] });
     expect(payload([stroke]).objects[0].points).toEqual(expect.any(String));
+    // On one line, unlike a file (ADR-6J683VJX).
+    expect(decodeURIComponent(toClipboard([rect, stroke]).html)).not.toContain("\n");
     const cloud: BoardObject = { ...(rect as ShapeObject), shape: "cloud", fill: "#d0ebff" };
     expect(fromHtml(toClipboard([cloud]).html)?.objects).toEqual([cloud]);
   });

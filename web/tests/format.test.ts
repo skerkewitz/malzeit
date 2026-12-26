@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { checkedObject, FORMAT_VERSION, parseBoard, readStored, serializeBoard, storedForm } from "../src/engine/format";
+import { checkedObject, fileText, FORMAT_VERSION, parseBoard, readStored, serializeBoard, storedForm } from "../src/engine/format";
+import { applyPatches } from "../src/engine/patch";
 import { MAX_SOURCE } from "../src/engine/mermaid";
 import { encodePoints } from "../src/engine/strokes";
 import { pictureFrom, toBase64, type Picture } from "../src/engine/picture";
-import type { BoardObject, ImageObject, ConnectorObject, ShapeObject } from "../src/engine/types";
+import type { BoardEntry, BoardObject, ImageObject, ConnectorObject, ShapeObject } from "../src/engine/types";
 import { jpegHeader, pngHeader } from "./pictureBytes";
 
 const c = { color: "#1e1e1e", width: 3 };
@@ -316,5 +317,87 @@ describe("connector texts in files (board-files spec, 'Connector texts in a file
 
   it("read a connector of format 14 without texts and with Markdown off", () => {
     expect(parseBoard(JSON.stringify({ malzeit: 14, objects: [plain] }))).toEqual({ objects: [plain], pictures: [] });
+  });
+});
+
+describe("the lines of a file (board-files spec, 'A line for each object'; ADR-6J683VJX)", () => {
+  const grid: BoardEntry = { id: "grid", type: "grid", on: true, step: 20 };
+  const palette: BoardEntry = { id: "palette", type: "palette", "#123456": { name: "Ours", place: 1 } };
+  /** The lines of `after` that `before` does not have, and the other way round. */
+  const changed = (before: string, after: string) => {
+    const [a, b] = [before.split("\n"), after.split("\n")];
+    return { gone: a.filter((l) => !b.includes(l)), come: b.filter((l) => !a.includes(l)) };
+  };
+
+  it("are the version, each entry, each object and each picture, and end with a line break", () => {
+    const data = (p: Picture) => toBase64(p.bytes);
+    expect(serializeBoard([grid, palette, rect, shot, photo], pictureOf)).toBe(
+      [
+        "{",
+        `"malzeit":${FORMAT_VERSION}`,
+        ',"objects":[',
+        '{"id":"grid","type":"grid","on":true,"step":20}',
+        ',{"id":"palette","type":"palette","#123456":{"name":"Ours","place":1}}',
+        ',{"id":"r","type":"shape","color":"#1e1e1e","h":50,"shape":"rect","w":100,"width":3,"x":0,"y":0}',
+        `,{"id":"i","type":"image","h":450,"name":"Login page","picture":"${png.name}","w":800,"x":0,"y":500}`,
+        `,{"id":"p","type":"image","description":"The whiteboard","h":480,"picture":"${jpeg.name}","w":640,"x":0,"y":1000}`,
+        "]",
+        ',"images":{',
+        `"${png.name}":{"type":"image/png","data":"${data(png)}"}`,
+        `,"${jpeg.name}":{"type":"image/jpeg","data":"${data(jpeg)}"}`,
+        "}",
+        "}",
+        "",
+      ].join("\n"),
+    );
+    expect(serializeBoard([])).toBe(`{\n"malzeit":${FORMAT_VERSION}\n,"objects":[\n]\n}\n`);
+  });
+
+  it("have one line for whatever else stands at the top", () => {
+    const text = fileText({ malzeit: FORMAT_VERSION, tags: ["b", "a"], objects: [] });
+    expect(text).toBe(`{\n"malzeit":${FORMAT_VERSION}\n,"tags":["b","a"]\n,"objects":[\n]\n}\n`);
+  });
+
+  it("keep a line break in a text inside its line", () => {
+    expect(serializeBoard([text]).split("\n")).toHaveLength(7);
+  });
+
+  it("change by one line when an object changes or is added on top", () => {
+    const before = serializeBoard([stroke, rect, note]);
+    const moved = changed(before, serializeBoard([stroke, { ...rect, x: 40 } as BoardObject, note]));
+    expect([moved.gone.length, moved.come.length]).toEqual([1, 1]);
+    const added = changed(before, serializeBoard([stroke, rect, note, line]));
+    expect([added.gone.length, added.come.length]).toEqual([0, 1]);
+  });
+
+  it("have the properties in the same order after some were removed and set again", () => {
+    const faded = { ...rect, angle: 30, fill: "#ffffff", groups: ["g", "a"], groupOpacity: { g: 0.5, a: 0.2 } } as BoardObject;
+    const objects: BoardEntry[] = [faded, arrow];
+    const before = serializeBoard([...objects, note]);
+    const { inverse } = applyPatches(objects, [
+      { set: "r", props: { angle: null, fill: null, groupOpacity: null } },
+      { set: "a", props: { start: null } },
+    ]);
+    applyPatches(objects, inverse);
+    applyPatches(objects, [
+      { set: "r", props: { groupOpacity: { a: 0.2, g: 0.5 } } },
+      { set: "a", props: { start: { fy: 0.5, fx: 1, id: "r" } } },
+    ]);
+    expect(Object.keys(objects[0]!)).not.toEqual(Object.keys(faded));
+    expect(serializeBoard([...objects, note])).toBe(before);
+    // The order of a list is part of what it says.
+    expect(before).toContain('"groups":["g","a"]');
+  });
+
+  it("leave out what changes that met in a room left behind, as opening does", () => {
+    const loose = { ...arrow, frame: "gone" } as BoardObject;
+    const left = { ...rect, groups: ["g"], groupOpacity: { g: 0.5, gone: 0.2 } } as BoardObject;
+    const alone = { ...ellipse, groupOpacity: { gone: 0.2 } } as BoardObject;
+    const text = serializeBoard([left, alone, loose]);
+    expect(text).not.toContain("gone");
+    expect(text).not.toContain('"end":');
+    const opened = parseBoard(text);
+    if ("error" in opened) throw new Error(opened.error);
+    expect(serializeBoard(opened.objects)).toBe(text);
   });
 });
