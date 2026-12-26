@@ -198,9 +198,9 @@ test("Align without a popup: the buttons stand in the panel", async ({ board }) 
   expect(await popups(board)).toEqual([]);
 });
 
-test("A frame alone: its position and size, no row for a style, its name and its grids", async ({ board }) => {
+test("A frame alone: its position and size, the rows of its fill and its outline, its name and its grids", async ({ board }) => {
   await open(board, { id: "f", type: "frame", x: 100, y: 200, w: 300, h: 300, name: "Plan" });
-  expect(await rows(board)).toEqual([]);
+  expect(await rows(board)).toEqual(["Fill: #ffffff", "Outline: Thin", "Stroke: Thin"]);
   await expect(board.inspectorRow("Position and size")).toBeVisible();
   await expect(board.inspector().getByRole("textbox", { name: "Name" })).toHaveValue("Plan");
   await expect(board.inspector().getByRole("button", { name: "Add grid" })).toBeVisible();

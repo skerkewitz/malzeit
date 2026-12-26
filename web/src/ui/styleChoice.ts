@@ -1,6 +1,6 @@
 // Which colours, widths and shape controls the quick bar and the inspector offer, and which of
 // them look selected (drawing-style, sticky-notes, shape-tools, shape-text and quick-bar specs).
-import { canLackOutline, connectorTextSize, cornersOf, directionOf, endOf, endsOf, isArcLine, kindOfShadow, shadowLookOf, isMark, showsEnds, smoothness, startOf, DEFAULT_TEXT_SIZE, definitionOf, entryOf, gradientOf, keepsRatio, meaningOf, outlineOf, reachOf, secondOf, wrapsCode, type BoardObject, type DashStyle, type EngineState, type FillKind, type Gradient, type HeadShape, type LineEnds, type OutlineStyle, type Route, type Shadow, type ShadowKind, type ShadowLook, type ShapeEntry, type ShapeObject, type TextAlign, type TextFit, type TextWeight } from "../engine";
+import { areaOf, canLackOutline, connectorTextSize, cornersOf, directionOf, endOf, endsOf, isArcLine, isThin, kindOfShadow, shadowLookOf, isMark, showsEnds, smoothness, startOf, DEFAULT_TEXT_SIZE, definitionOf, entryOf, gradientOf, keepsRatio, meaningOf, outlineOf, reachOf, secondOf, wrapsCode, type BoardObject, type DashStyle, type EngineState, type FillKind, type Gradient, type HeadShape, type LineEnds, type OutlineStyle, type Route, type Shadow, type ShadowKind, type ShadowLook, type ShapeEntry, type ShapeObject, type TextAlign, type TextFit, type TextWeight } from "../engine";
 import { SYSTEM_FONT, type FontChoice } from "./styleLists";
 
 /** What the connector controls show; null for a value the connectors do not share. */
@@ -51,18 +51,30 @@ export interface GradientChoice {
   radial: { x: number | null; y: number | null; reach: number | null } | null;
 }
 
+/** The kinds of outline: none, the thin edge of frames, and one with a width. */
+export type Edge = "none" | "thin" | "plain";
+
+/** What the controls for the fill and the outline of shapes and frames show; null for a value they do not share. */
+export interface AreaChoice {
+  /** The fill: a colour, "none", or null when they differ. */
+  fill: string | null;
+  gradient: GradientChoice;
+  /** The line style of those with an outline of a width, null also while a frame has its thin edge; "none" when none has an outline. */
+  outline: OutlineStyle | null;
+  edge: Edge | null;
+  /** Whether a frame has its thin edge. */
+  thin: boolean;
+  /** Whether None can be picked for the outline or the fill: one of them has something else to be seen by. */
+  canLackOutline: boolean;
+  canLackFill: boolean;
+  /** Whether frames are among them, and whether nothing else is. */
+  frames: boolean;
+  onlyFrames: boolean;
+}
+
 /** What the shape controls show; null for a value the shapes do not share. */
 export interface ShapeChoice {
   kind: ShapeEntry | null;
-  /** The fill: a colour, "none", or null when the shapes differ. */
-  fill: string | null;
-  gradient: GradientChoice;
-  /** What those with an outline share, "none" when none has one. */
-  outline: OutlineStyle | null;
-  /** Whether the shapes have an outline, null when some do and others do not. */
-  outlined: boolean | null;
-  /** Whether None can be picked: one of the shapes has something else to be seen by. */
-  canLackOutline: boolean;
   /** The size of their text and of all texts selected with them, null when they differ. */
   textSize: number | null;
   /** Text fit and alignment, for shapes on the board only; new shapes always start at the defaults. */
@@ -117,7 +129,7 @@ export interface StyleChoice {
   highlights: boolean;
   /** Whether it is for strokes of the highlighter and nothing else at all, whose widths are then offered. */
   marks: boolean;
-  /** Whether something it is for shows the colour of lines: not shapes alone that all have no outline. */
+  /** Whether something it is for shows the colour of lines: not shapes and frames alone that all have no outline or the thin edge. */
   colors: boolean;
   /** Whether a width is offered: something it is for has one. */
   widths: boolean;
@@ -130,6 +142,8 @@ export interface StyleChoice {
   /** The width the texts on the board share: "auto" when none has one, null when they differ; no entry
    * without a text. */
   textWidth: { value: number | "auto" | null } | null;
+  /** For shapes and frames. */
+  area: AreaChoice | null;
   shape: ShapeChoice | null;
   connector: ConnectorChoice | null;
   /** For shapes and images. */
@@ -145,7 +159,7 @@ export interface StyleChoice {
   onlyShapes: boolean;
 }
 
-const NOTHING: StyleChoice = { kind: null, color: null, paper: null, markdown: null, font: null, lettered: null, wrapCode: null, highlights: false, marks: false, colors: false, widths: false, width: null, ends: null, texts: null, textWidth: null, shape: null, onlyShapes: false, connector: null, shadow: null, lines: false, keepRatio: null, onlyConnectors: false };
+const NOTHING: StyleChoice = { kind: null, color: null, paper: null, markdown: null, font: null, lettered: null, wrapCode: null, highlights: false, marks: false, colors: false, widths: false, width: null, ends: null, texts: null, textWidth: null, area: null, shape: null, onlyShapes: false, connector: null, shadow: null, lines: false, keepRatio: null, onlyConnectors: false };
 
 /** The value every item has, or null. */
 function shared<T>(values: T[]): T | null {
@@ -177,6 +191,29 @@ function gradientsChoice(shapes: ShapeObject[]): GradientChoice {
 
 const secondChoice = (gradients: Gradient[]): GradientChoice["second"] => (gradients.length ? { value: shared(gradients.map(secondOf)) } : null);
 
+function areaChoice(objects: BoardObject[]): AreaChoice | null {
+  const all = objects.flatMap((o) => {
+    const area = areaOf(o);
+    if (!area) return [];
+    const edge: Edge = outlineOf(area) === "none" ? "none" : hasThinEdge(o) ? "thin" : "plain";
+    return [{ area, edge, frame: o.type === "frame" }];
+  });
+  if (!all.length) return null;
+  const areas = all.map(({ area }) => area);
+  const lined = all.filter(({ edge }) => edge !== "none");
+  return {
+    fill: shared(areas.map((a) => a.fill ?? "none")),
+    gradient: gradientsChoice(areas),
+    outline: lined.length ? shared(lined.map(({ area, edge }) => (edge === "thin" ? null : outlineOf(area)))) : "none",
+    edge: shared(all.map(({ edge }) => edge)),
+    thin: all.some(({ edge }) => edge === "thin"),
+    canLackOutline: areas.some(canLackOutline),
+    canLackFill: all.some(({ frame, edge }) => !frame || edge !== "none"),
+    frames: all.some(({ frame }) => frame),
+    onlyFrames: all.length === objects.length && all.every(({ frame }) => frame),
+  };
+}
+
 /** `sizes` are those of the other texts selected, which take a size picked for the shapes too. */
 function shapesChoice(shapes: ShapeObject[], sizes: number[]): ShapeChoice | null {
   if (shapes.length === 0) return null;
@@ -185,14 +222,8 @@ function shapesChoice(shapes: ShapeObject[], sizes: number[]): ShapeChoice | nul
   const arcs = shapes.filter((s) => s.shape === "arc");
   const holed = arcs.filter((s) => !isArcLine(s));
   const polygons = shapes.filter((s) => s.shape === "polygon");
-  const lined = shapes.filter((s) => outlineOf(s) !== "none");
   return {
     kind: shared(shapes.map(entryOf)),
-    fill: shared(shapes.map((s) => s.fill ?? "none")),
-    gradient: gradientsChoice(shapes),
-    outline: lined.length ? shared(lined.map(outlineOf)) : "none",
-    outlined: shared(shapes.map((s) => outlineOf(s) !== "none")),
-    canLackOutline: shapes.some(canLackOutline),
     textSize: shared([...shapes.map((s) => s.textSize ?? DEFAULT_TEXT_SIZE), ...sizes]),
     text: { fit: shared(shapes.map((s) => s.fit ?? "shrink")), align: shared(shapes.map((s) => s.textAlign ?? "center")) },
     textColor: written.length ? { value: shared(written.map((s) => s.textColor ?? "outline")) } : null,
@@ -234,6 +265,8 @@ function codeChoice(objects: BoardObject[]): StyleChoice["wrapCode"] {
 
 const looksOf = (objects: BoardObject[]) => objects.map(shadowLookOf).filter((look) => look !== undefined);
 
+const hasThinEdge = (o: BoardObject) => o.type === "frame" && isThin(o);
+
 /** For objects on the board: every setting that at least one of them has, with what those that have it
  * share. `find` looks up what
  * connectors stick to; without it nothing is offered for their stuck ends. */
@@ -246,8 +279,13 @@ export function objectsStyle(objects: BoardObject[], find: Lookup = () => undefi
   const shapes = objects.filter((o): o is ShapeObject => o.type === "shape");
   const lines = objects.filter((o): o is Lineish => o.type === "connector");
   // The colour and the width of an outline say nothing where there is none; the objects keep them.
-  const lined = styled.filter((o) => o.type !== "shape" || outlineOf(o) !== "none");
-  const wide = lined.flatMap((o) => ("width" in o ? [o.width] : []));
+  const area = areaChoice(objects);
+  const lined = objects.flatMap((o) => {
+    if (hasThinEdge(o)) return [];
+    const seen = areaOf(o) ?? (definitionOf(o).look === "line" ? o : null);
+    return seen && !(seen.type === "shape" && outlineOf(seen) === "none") ? [seen] : [];
+  });
+  const wide = lined.flatMap((o) => ("width" in o && o.width !== undefined ? [o.width] : []));
   const ended = objects.filter(showsEnds);
   const texts = objects.flatMap((o) => (o.type === "text" ? [o.size] : o.type === "connector" ? [connectorTextSize(o)] : []));
   const textWidths = objects.flatMap((o) => (o.type === "text" ? [o.w ?? ("auto" as const)] : []));
@@ -262,11 +300,12 @@ export function objectsStyle(objects: BoardObject[], find: Lookup = () => undefi
     kind,
     highlights: styled.length > 0 && styled.every(isMark),
     marks: objects.every(isMark),
-    color: shared((lined.length ? lined : styled).map((o) => ("color" in o ? o.color : null))),
+    // The thin edge differs from every line with a colour and a width.
+    color: area?.thin ? null : shared((lined.length ? lined : styled).map((o) => ("color" in o ? o.color : null))),
     paper: notes.length ? { value: shared(notes.map((o) => o.color)) } : null,
     colors: lined.length > 0,
-    widths: wide.length > 0,
-    width: shared(wide),
+    widths: wide.length > 0 || !!area?.thin,
+    width: area?.thin ? null : shared(wide),
     ends: ended.length ? { value: shared(ended.map(endsOf)) } : null,
     texts: texts.length ? { size: shared(texts) } : null,
     textWidth: textWidths.length ? { value: shared(textWidths) } : null,
@@ -274,16 +313,27 @@ export function objectsStyle(objects: BoardObject[], find: Lookup = () => undefi
     font: fontChoice(objects),
     lettered: letteredChoice(objects),
     wrapCode: codeChoice(objects),
+    area,
     shape: shapesChoice(shapes, texts),
     onlyShapes: shapes.length === objects.length,
   };
 }
 
 /** For the quick bar, which has the note colours for notes alone (quick-bar spec, "What the quick bar
- * holds"). */
+ * holds"). Frames count only when they are alone, for their fill: nothing in the bar is for the outline of a frame, so with others it
+ * shows and changes those (`barTargets`). */
 export function barStyle(objects: BoardObject[]): StyleChoice {
-  const style = objectsStyle(objects);
+  const targets = barTargets(objects);
+  const alone = targets.length === objects.length;
+  const all = objectsStyle(targets);
+  const style = alone ? all : { ...all, onlyShapes: false, onlyConnectors: false, marks: false };
   return style.kind === "note" && objects.some((o) => o.type !== "note") ? { ...style, kind: null } : style;
+}
+
+/** What of `objects` the style in the quick bar is for. */
+export function barTargets(objects: BoardObject[]): BoardObject[] {
+  const others = objects.filter((o) => o.type !== "frame");
+  return others.length ? others : objects;
 }
 
 /** For new objects of the active tool: its line colour and width, the note colour for the note
@@ -297,9 +347,10 @@ export function toolStyle(state: Pick<EngineState, "tool" | "font" | "weight" | 
   const outline = state.outline === "none" && state.fill === null ? "solid" : state.outline;
   const lined = state.tool !== "shape" || outline !== "none";
   const gradient: GradientChoice = { kind: state.fill === null ? "none" : (state.gradient?.kind ?? "plain"), second: secondChoice(state.gradient ? [state.gradient] : []), linear: null, radial: null };
-  const shape = state.tool === "shape" ? { kind: state.shapeKind, fill: state.fill ?? "none", gradient, outline, outlined: outline !== "none", canLackOutline: state.fill !== null, textSize: state.shapeTextSize, text: null, textColor: null, arc: null, bends: null, corners: null, cornersMean: false, onlyRects: false } : null;
+  const shape = state.tool === "shape" ? { kind: state.shapeKind, textSize: state.shapeTextSize, text: null, textColor: null, arc: null, bends: null, corners: null, cornersMean: false, onlyRects: false } : null;
+  const area: AreaChoice | null = shape && { fill: state.fill ?? "none", gradient, outline, edge: outline === "none" ? "none" : "plain", thin: false, canLackOutline: state.fill !== null, canLackFill: true, frames: false, onlyFrames: false };
   const connector = state.tool === "line" || state.tool === "arrow" ? { ...state.connector } : null;
   const text = state.tool === "text";
   const ended = connector ? connector.dash !== "dotted" && (connector.startHead === "none" || connector.endHead === "none") : shape?.kind === "arc" && state.fill === null && outline !== "dotted";
-  return { ...NOTHING, kind: "line", color: state.color, colors: lined, widths: !text && lined, width: text || !lined ? null : state.width, ends: ended ? { value: state.ends } : null, texts: text ? { size: state.textSize } : connector ? { size: state.connectorTextSize } : null, markdown: text || shape || connector ? { on: state.textMarkdown } : null, font: text || shape || connector ? { value: state.font } : null, lettered: text || shape ? { weight: state.weight, spacing: state.letterSpacing } : null, shape, shadow: shape && shadowChoice([state.shadow], state.fill === null ? [] : [state.shadow]), onlyShapes: shape !== null, connector, lines: connector !== null || state.tool === "pen", onlyConnectors: connector !== null };
+  return { ...NOTHING, kind: "line", color: state.color, colors: lined, widths: !text && lined, width: text || !lined ? null : state.width, ends: ended ? { value: state.ends } : null, texts: text ? { size: state.textSize } : connector ? { size: state.connectorTextSize } : null, markdown: text || shape || connector ? { on: state.textMarkdown } : null, font: text || shape || connector ? { value: state.font } : null, lettered: text || shape ? { weight: state.weight, spacing: state.letterSpacing } : null, area, shape, shadow: shape && shadowChoice([state.shadow], state.fill === null ? [] : [state.shadow]), onlyShapes: shape !== null, connector, lines: connector !== null || state.tool === "pen", onlyConnectors: connector !== null };
 }

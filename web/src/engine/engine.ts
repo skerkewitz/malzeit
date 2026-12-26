@@ -16,6 +16,7 @@ import { connected, ConnectedCheck } from "./connected";
 import { deriveConnectors, followUps, placeBoundEnds } from "./connectors";
 import { EditSession } from "./editSession";
 import { flowchartOf, hasFlowchart, type LeftOut } from "./flowchartSource";
+import { frameLineWidth } from "./frameLook";
 import { deletedWith, innerFrames, isFrame, joins } from "./frames";
 import type { Grid } from "./grid";
 import { FONTS_WAIT, fontsReady, onFontsReady, whenFontsReady } from "./fontsReady";
@@ -2251,7 +2252,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       if (!box) return null;
       // A frame's title is above its box, where the board draws it.
       const inner = innerFrames(board.objects);
-      const title = objects.some((o) => isFrame(o) && o.y === box.y && !inner.has(o.id)) ? TITLE_HEIGHT : 0;
+      const title = Math.max(0, ...objects.flatMap((o) => (isFrame(o) && o.y === box.y && !inner.has(o.id) ? [TITLE_HEIGHT + (frameLineWidth(o) / 2) * view.zoom] : [])));
       return { x: (box.x - view.x) * view.zoom, y: (box.y - view.y) * view.zoom - title, w: box.w * view.zoom, h: box.h * view.zoom + title };
     },
     opacitiesOf: (ids) => opacitiesOf(board.objects, new Set(ids)),

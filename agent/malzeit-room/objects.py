@@ -34,6 +34,8 @@ NAMED: dict[str, dict[str, str]] = {
 and light for a note, and every other name is the same colour everywhere (room-agent spec, "Colours by their names")."""
 NAMED["fill"] = NAMED["note"]
 """A fill has the light ones too, so that its text can be read."""
+NAMED["fill-or-none"] = {**NAMED["fill"], "none": "none"}
+"""A frame without a fill says so, as one that says nothing is white (web/src/engine/frameLook.ts)."""
 NAMED["highlight"] = {**NAMED["note"], **COLOURS["highlight"]}
 """A stroke of the highlighter has colours of its own (web/src/engine/palette.ts)."""
 PICTURE = re.compile(r"sha256-[0-9a-f]{64}")
@@ -268,7 +270,7 @@ def _rule(kind: str) -> tuple[Check, str]:
     if family == "word":
         return (lambda v: isinstance(v, str) and v in WORDS[which]), "one of " + ", ".join(WORDS[which])
     if family == "colour":
-        return _is_colour, "one of %s, or #rrggbb or #rrggbbaa" % ", ".join(NAMED[which])
+        return (lambda v: _is_colour(v) or (v == "none" and v in NAMED[which])), "one of %s, or #rrggbb or #rrggbbaa" % ", ".join(NAMED[which])
     most = LIMITS.get(which)
     if most is None:
         return (lambda v: isinstance(v, str)), "text"

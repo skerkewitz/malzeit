@@ -89,8 +89,8 @@ test("Nothing to copy; Nothing copied yet: a notice says so", async ({ board }) 
   await board.click(600, 230);
   await board.press("Control+Shift+v");
   await expect(notice(board)).toContainText("No style is copied yet");
-  await board.press("f");
-  await board.drag([[300, 300], [500, 450]]);
+  await pastePicture(board, "screenshot", 200, 150, 400, 400);
+  await expect.poll(async () => (await board.objects()).length).toBe(2);
   await board.press("Control+Shift+c");
   await expect(notice(board)).toContainText("no style to copy");
 });

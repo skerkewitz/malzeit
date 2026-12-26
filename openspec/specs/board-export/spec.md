@@ -394,6 +394,13 @@ A PNG and an SVG SHALL show gradients as the board does, with the opacity of the
 - **WHEN** the user exports a shape with a gradient to a see-through colour as SVG
 - **THEN** it holds a gradient with both colours, the second with its opacity
 
+### Requirement: Frames in an exported image
+An exported image SHALL show the fill and the outline of frames as the board does at 100%, a thin edge as one unit wide, and SHALL hold all of a thick outline.
+
+#### Scenario: Export a styled frame
+- **WHEN** the user exports a frame with a gradient and a dashed outline 24 wide as SVG
+- **THEN** the image has the gradient and the dashed line, and reaches 12 units further on each side than the frame, besides its margin
+
 ### Requirement: Links on the board in an SVG
 A link to an object (see "Links on the board" in `formatted-text`) SHALL lead to that object in an SVG that holds it, in the same tab. In an SVG
 without the object it SHALL be text without a link. A PNG SHALL show both as the board does.

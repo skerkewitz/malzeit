@@ -9,6 +9,7 @@ import { distanceToLoop } from "./box";
 import { hits } from "./hit";
 import { nearestOnOutline } from "./polygon";
 import { definitionOf } from "./objects";
+import { frameLineWidth } from "./frameLook";
 import { outlineWidth } from "./shapes";
 import type { Measure } from "./text";
 import { outlinePoints, ownBox, pointInLoop } from "./transform";
@@ -216,8 +217,8 @@ export function outlinesOf(o: ConnectorObject, byId: ReadonlyMap<string, BoardOb
   const outline = (binding: Binding | undefined) => {
     const target = binding && byId.get(binding.id);
     if (!target || !isTarget(target)) return { points: null, size: null, angle: 0, width: 0, open: false };
-    // Only shapes have a line around them; the others end at the edge of their box.
-    return { points: outlinePoints(target, measure), size: ownBox(target, measure), angle: angleOf(target), width: target.type === "shape" ? outlineWidth(target) : 0, open: isFrame(target) };
+    // Only shapes and frames have a line around them; the others end at the edge of their box.
+    return { points: outlinePoints(target, measure), size: ownBox(target, measure), angle: angleOf(target), width: target.type === "shape" ? outlineWidth(target) : isFrame(target) ? frameLineWidth(target) : 0, open: isFrame(target) };
   };
   const [start, end] = [outline(o.start), outline(o.end)];
   return { start: start.points, end: end.points, widths: { start: start.width, end: end.width }, sizes: { start: start.size, end: end.size }, angles: { start: start.angle, end: end.angle }, open: { start: start.open, end: end.open } };

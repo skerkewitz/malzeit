@@ -273,7 +273,8 @@ Shadow colour has. It may lie over the board, unlike the quick bar's panels, but
 A row's name is short and its value is what one would say about the object: "Left, overflows", not two settings with their names. A value too long for the row is cut
 off, and the tooltip has all of it. Where the objects differ, the row names their values, or counts them. With objects of different kinds selected, a row shows when one of them has the property and changes only
 those that do; shapes and connectors have one row Line then, because one colour and one width are for both. What a choice leaves without effect is not there: without an outline there is no row Stroke. None is a
-colour of the outline, and a width of 0 means the same. Where None cannot be picked, as without fill and text, it is grey and its tooltip says why.
+colour of the outline, and a width of 0 means the same. Where None cannot be picked, as without fill and text, it is grey and its tooltip says why. A frame's outline has a third kind between None and Plain, Thin, for the edge every new frame has: that is no width, so it is not a value of
+the width's field.
 
 X and Y of what is in a frame count from the frame, which
 a light tint shows, as a number alone would not say it, and the tooltip names the frame. A value that cannot be typed, such as the place of
@@ -326,7 +327,7 @@ each item. The inspector shows the same eight as one line of buttons, below its 
 **A frame has its grids on its own bar.** The grid button at the bottom left is the board's; a
 frame's layout grids are a property of that frame, so Grids in the frame's quick bar opens them in a
 popover beside the frame, where an image has Details, and the inspector shows the same list below
-the frame's name. A list with several values for each grid does not fit a small menu, so it is a
+the frame's name. Before Grids stands the frame's fill, the one part of its look people change often; its outline is in the inspector. A list with several values for each grid does not fit a small menu, so it is a
 popover that can be moved and pinned. Remove frame stands in More where Ungroup is, with the same
 key: both take apart what holds the objects together and leave the objects.
 

@@ -89,7 +89,7 @@ More parts of the page:
 | shape | A rectangle, ellipse, diamond and so on, also one with a meaning | `shape` |
 | text | Words that stand on the board by themselves. Words in another object are "the text of" that object | `text` |
 | sticky note | A coloured square with text. "Note" for short, as on the toolbar | `note` |
-| frame | A white area with a name that holds other objects | `frame` |
+| frame | An area with a name that holds other objects, white until it gets another fill | `frame` |
 | image | A picture placed on the board | `image` |
 | Mermaid diagram | A diagram drawn from Mermaid text. "Diagram" alone may also be one drawn with shapes | `mermaid` |
 
@@ -128,7 +128,8 @@ jumps the last few pixels to a line or a point. Snapping is over after the relea
 | meaning | What a shape stands for, such as step, decision or system. Optional | |
 | shadow | What makes a shape or an image look raised above the board or sunken into it: None, Raised, Sunken or Custom | `shadow.ts` |
 | custom shadow | A shadow with an offset, a blur, a colour and a side of one's own. Outside it lies around the object, inside on it | `Shadow` |
-| outline | The line around a shape. Part of the shape, unlike the selection border. A shape with a fill or a text can have none: the outline style None | |
+| outline | The line around a shape. Part of the shape, unlike the selection border. A shape with a fill or a text can have none: the outline style None. A frame has one too, once its thin edge is changed | |
+| thin edge | The grey line around a new frame, one screen pixel wide at every zoom. Thin in the popup of Outline brings it back | `isThin` |
 | corner radius | How round a rectangle's corners are. "Corners" as a label | `radius` |
 | corner | Of a polygon: a point that was clicked | `PolygonCorner` |
 | sharp corner, smooth corner | Of a polygon: at a sharp one two sides meet at an angle, at a smooth one the outline runs through as a curve | `smooth` |
