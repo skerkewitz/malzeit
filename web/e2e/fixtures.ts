@@ -168,6 +168,11 @@ export class Board {
     return this.page.evaluate(() => (window as unknown as { malzeit: { objects(): BoardObject[] } }).malzeit.objects());
   }
 
+  /** The board's description and tags (board-description spec). */
+  async about(): Promise<{ description?: string } & Record<string, unknown>> {
+    return this.page.evaluate(() => (window as unknown as { malzeit: { about(): Record<string, unknown> } }).malzeit.about());
+  }
+
   /** The objects as the board shows them now, with what is dragged or previewed and no change yet. */
   async drawn(): Promise<BoardObject[]> {
     return this.page.evaluate(() => (window as unknown as { malzeit: { drawn(): BoardObject[] } }).malzeit.drawn());
@@ -209,7 +214,7 @@ export class Board {
         this.page.evaluate((key) => {
           try {
             const kept = JSON.parse(localStorage.getItem(key) ?? "null") as Record<string, unknown> & { objects: { id: string; type: string }[] };
-            return { ...kept, objects: kept.objects.filter((o) => o.type !== "grid" && o.type !== "palette").map((o) => o.id) };
+            return { ...kept, objects: kept.objects.filter((o) => o.type !== "grid" && o.type !== "palette" && o.type !== "about").map((o) => o.id) };
           } catch {
             return null;
           }
@@ -433,7 +438,7 @@ export class Board {
   }
 
   /** Opens the menu at the top left and chooses `item` (page-layout spec, "The menu"). */
-  async menu(item: "Open" | "Save" | "Export" | "Find on the board" | "Insert legend" | "What shapes mean" | "Keyboard shortcuts" | "New board" | "New room"): Promise<void> {
+  async menu(item: "Open" | "Save" | "Description and tags" | "Export" | "Find on the board" | "Insert legend" | "What shapes mean" | "Keyboard shortcuts" | "New board" | "New room"): Promise<void> {
     await openMenu(this.page, item);
   }
 

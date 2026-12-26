@@ -4,7 +4,7 @@
 // down its left; its middle is (400, 350).
 import { readFile } from "node:fs/promises";
 import { type Board, expect, test } from "./fixtures";
-import { openFile } from "./files";
+import { openFile, save } from "./files";
 import { encodePoints } from "../src/engine/strokes";
 import { images, pastePicture, type ImageObject } from "./pictures";
 
@@ -50,8 +50,7 @@ async function type(board: Board, field: "Angle" | "Width", value: number): Prom
 
 /** Puts `objects` beside the screenshot on the board. */
 async function add(board: Board, ...objects: object[]): Promise<void> {
-  const [download] = await Promise.all([board.page.waitForEvent("download"), board.press("Control+s")]);
-  const saved = JSON.parse(await readFile((await download.path())!, "utf8"));
+  const { data: saved } = await save(board);
   const [{ id }] = saved.objects;
   const linked = JSON.parse(JSON.stringify(objects).replaceAll("THE IMAGE", id));
   await openFile(board, "b.malzeit", JSON.stringify({ ...saved, objects: [...saved.objects, ...linked] }));

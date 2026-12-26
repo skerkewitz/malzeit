@@ -3,7 +3,7 @@ import { CODE_COLORS, CODE_PAPER } from "../src/engine/codeColors";
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import { Board, expect, test, toolbar } from "./fixtures";
-import { openFile } from "./files";
+import { openFile, save } from "./files";
 import { images, pastePicture } from "./pictures";
 
 function dialog(board: Board) {
@@ -601,7 +601,7 @@ test("No undo step: exporting keeps the selection and the view", async ({ board,
 
 test("Unsaved stays unsaved: exporting leaves a saved board saved", async ({ board, page }) => {
   await rect(board, 300, 200, 500, 300);
-  await Promise.all([page.waitForEvent("download"), page.keyboard.press("Control+s")]);
+  await save(board);
   await expect(page).not.toHaveTitle(/\u2022/);
   await exportPng(board);
   await expect(page).not.toHaveTitle(/\u2022/);

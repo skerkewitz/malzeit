@@ -386,7 +386,7 @@ test.describe("Files and exports", () => {
     await open(board, rect({ angle: 30 }), text({ angle: 270 }));
     const before = await board.objects();
     const { data } = await save(board);
-    expect(data.malzeit).toBe(20);
+    expect(data.malzeit).toBe(21);
     await openFile(board, "again.malzeit", JSON.stringify(data));
     expect(await board.objects()).toEqual(before);
     expect(before.map((o) => o.angle)).toEqual([30, 270]);

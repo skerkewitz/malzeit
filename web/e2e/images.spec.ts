@@ -267,7 +267,7 @@ test.describe("the image in the inspector", () => {
     await board.press("Control+a");
     await board.press("Delete");
     expect(await board.objects()).toEqual([]);
-    await openFile(board, name, JSON.stringify(data));
+    await openFile(board, name, JSON.stringify(data), { answer: "Replace" });
     expect((await images(board))[0]).toMatchObject({ name: "Login error" });
     await board.press("Control+a");
     await expect(inspector(board).getByRole("textbox", { name: "Name" })).toHaveValue("Login error");

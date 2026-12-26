@@ -1,12 +1,13 @@
 // The board's objects as an ordered list (drawing order), changed only through operations.
 // Tools describe their changes as operations; the board turns them into patches (patch.ts),
 // which the history keeps and a room sends to the others.
+import { ABOUT_ID, aboutOf, checkedAbout, DEFAULT_ABOUT } from "./about";
 import { checkedPalette, DEFAULT_PALETTE, PALETTE_ID, paletteOf } from "./boardPalette";
 import { GRID_ID, gridEntry, gridOf, isObject, type Grid } from "./grid";
 import { inOrder } from "./order";
 import { applyPatches, patchedIds, patchesOf, type Patch } from "./patch";
 import { reticked, textIn, tickAt, withTick } from "./ticks";
-import type { BoardEntry, BoardObject, PaletteEntry, TextPlace } from "./types";
+import type { AboutEntry, BoardEntry, BoardObject, PaletteEntry, TextPlace } from "./types";
 
 export interface Placed {
   object: BoardObject;
@@ -26,6 +27,8 @@ export type Op =
   | { kind: "grid"; changes: Partial<Grid> }
   /** Makes the palette `to`, made from the one the board has; on the shared board only, as the grid. */
   | { kind: "palette"; to: PaletteEntry }
+  /** Makes the description and the tags `to`, in the same way. */
+  | { kind: "about"; to: AboutEntry }
   /** Several operations as one step: applied in order, undone in reverse order. */
   | { kind: "batch"; ops: Op[] };
 
@@ -53,6 +56,7 @@ export function applyOp(objects: BoardObject[], op: Op): void {
       return;
     case "grid":
     case "palette":
+    case "about":
       return;
     case "batch":
       for (const part of op.ops) applyOp(objects, part);
@@ -77,9 +81,9 @@ export function beforesOf(op: Op, into: Map<string, BoardObject> = new Map()): M
   return into;
 }
 
-/** `inverse` without what would take the grid's or the palette's entry off the board: undoing the change
- * that made it takes back what that change set, and not what others set since. */
-const ownInverse = (inverse: Patch[]): Patch[] => inverse.filter((p) => !("remove" in p && (p.remove === GRID_ID || p.remove === PALETTE_ID)));
+/** `inverse` without what would take the entry of the grid, the palette or the description off the board: undoing
+ * the change that made it takes back what that change set, and not what others set since. */
+const ownInverse = (inverse: Patch[]): Patch[] => inverse.filter((p) => !("remove" in p && ([GRID_ID, PALETTE_ID, ABOUT_ID].includes(p.remove))));
 
 /** Where each object stands in `objects`, for an op that removes them. */
 export function placesOf(objects: readonly BoardObject[], ids: Iterable<string>): Placed[] {
@@ -231,9 +235,17 @@ export class Board {
     return paletteOf(this.shared);
   }
 
-  /** What a file, the browser's storage or a new room holds of the board on screen. */
+  /** What the board is about; the same object for as long as it does not change. */
+  about(): AboutEntry {
+    return aboutOf(this.shared);
+  }
+
+  /** What a file, the browser's storage or a new room holds of the board on screen. The description comes first, so that it
+   * stands near the start of a file (ADR-6J6ERJ3R). */
   entries(): BoardEntry[] {
     const settings: BoardEntry[] = [];
+    const about = checkedAbout({ ...this.about() });
+    if (about && Object.keys(about).length > Object.keys(DEFAULT_ABOUT).length) settings.push(about);
     if (this.shared.some((e) => e.type === "grid")) settings.push(gridEntry(this.grid()));
     const palette = checkedPalette({ ...this.palette() });
     if (palette && Object.keys(palette).length > Object.keys(DEFAULT_PALETTE).length) settings.push(palette);

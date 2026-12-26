@@ -1,8 +1,7 @@
 // arranging: groups, the drawing order and locks, and what the specs of selection, quick-bar,
 // inspector, clipboard, eraser, board-files and undo-history say of them.
-import { readFile } from "node:fs/promises";
 import type { Locator } from "@playwright/test";
-import { openFile } from "./files";
+import { openFile, save } from "./files";
 import { type Board, expect, test } from "./fixtures";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
@@ -446,8 +445,7 @@ test("Arranging comes back: a file holds the group, the lock and the order", asy
   await select(board, [310, 310]);
   await board.press("PageUp");
   const before = await board.objects();
-  const [download] = await Promise.all([page.waitForEvent("download"), board.press("Control+s")]);
-  const text = await readFile(await download.path(), "utf8");
+  const { text } = await save(board);
   await openFile(board, "arranged.malzeit", text);
   await expect.poll(() => board.objects()).toEqual(before);
   expect(before.map((o) => o.id)).toEqual([green, orange, n, blue]);

@@ -8,6 +8,7 @@
     keyOf,
     takesTyping,
     PICTURE_FILE_TYPES,
+    DEFAULT_ABOUT,
     DEFAULT_PALETTE,
     DEFAULT_STYLE,
     boardData,
@@ -15,6 +16,7 @@
     isMindmap,
     newBoard,
     parseBoard,
+    type AboutEntry,
     type Background,
     type BoardError,
     type Engine,
@@ -44,6 +46,7 @@
   import { styleKey, type StyleAction } from "./copiedStyle";
   import StyleParts from "./StyleParts.svelte";
   import { coversPage } from "./Popup.svelte";
+  import DescriptionDialog from "./DescriptionDialog.svelte";
   import ReplaceDialog from "./ReplaceDialog.svelte";
   import TextConflictDialog from "./TextConflictDialog.svelte";
   import LinkDialog from "./LinkDialog.svelte";
@@ -126,6 +129,7 @@
     keepTool: loadKeepTool(),
     grid: { on: false, step: 20 },
     palette: DEFAULT_PALETTE,
+    about: DEFAULT_ABOUT,
     canUndo: false,
     canRedo: false,
     selection: { count: 0, onlyNotes: false, onlyFrames: false, contents: false, partOfGroup: false, strokes: false, locked: false, groupable: false, grouped: false, alignable: 0, rotatable: false },
@@ -442,8 +446,8 @@
   });
   let room: RoomState = $state.raw(rooms.state);
 
-  /** Whether the board has nothing to lose: no objects, and malzeit's palette (board-files spec, "The
-   * palette in a file"). */
+  /** Whether the board has nothing to lose: no objects, malzeit's palette, and neither
+   * description nor tags (board-files spec, "The palette in a file" and "Description and tags of an opened file"). */
   const isEmpty = (of: Engine) => of.getEntries().every((e) => e.type === "grid");
 
   /** The inspector's New button: a new board, or in a room a new room (board-files spec,
@@ -500,10 +504,35 @@
     });
   }
 
-  /** Downloads the board (board-files spec, "Save to a file"). */
-  async function save(): Promise<void> {
-    if (!engine || engine.busy()) return;
+  /** The dialog for the description and the tags, while it is open. */
+  let describing: { saving: boolean; answer: (to: AboutEntry | null) => void } | null = $state(null);
+
+  /** Asks for the description and the tags and puts them on the board; false after Cancel. With
+   * `saving` for the file that is saved next (board-description spec). */
+  function describe(saving: boolean): Promise<boolean> {
+    return new Promise((resolve) => {
+      describing = {
+        saving,
+        answer: (to) => {
+          describing = null;
+          if (to) engine?.setAbout(to);
+          resolve(to !== null);
+        },
+      };
+    });
+  }
+
+  function openDescription(): void {
+    if (!engine || engine.busy() || describing) return;
     engine.finishWriting();
+    void describe(false);
+  }
+
+  /** Downloads the board (board-files spec, "Save to a file"), which needs a description. */
+  async function save(): Promise<void> {
+    if (!engine || engine.busy() || describing) return;
+    engine.finishWriting();
+    if (!engineState.about.description && !(await describe(true))) return;
     const objects = engine.getEntries();
     // The file holds the pictures of its images: those not loaded yet are fetched first.
     const pictures = engine.pictures;
@@ -535,7 +564,7 @@
   }
 
   async function open(file: File): Promise<void> {
-    if (!engine || engine.busy() || asking || exporting) return;
+    if (!engine || engine.busy() || asking || exporting || describing) return;
     const result = parseBoard(await file.text());
     if ("error" in result) {
       message = REFUSED[result.error];
@@ -654,7 +683,7 @@
     if (!carriesFiles(e)) return;
     e.preventDefault();
     e.dataTransfer!.dropEffect = looking ? "none" : "copy";
-    if (looking || !engine || asking || exporting) return;
+    if (looking || !engine || asking || exporting || describing) return;
     const types = [...e.dataTransfer!.items].filter((i) => i.kind === "file").map((i) => i.type);
     dropping = { hint: dropHint(types, room.id ? "room" : isEmpty(engine) ? "empty" : "own"), x: e.clientX, y: e.clientY };
   }
@@ -725,7 +754,7 @@
     // Opening a file changes the board.
     if (looking && id === "open") return;
     // A dialog waits for its answer first.
-    if (asking || exporting || listing || naming || links || room.phase === "gone" || room.phase === "outdated" || confirming) return;
+    if (asking || exporting || describing || listing || naming || links || room.phase === "gone" || room.phase === "outdated" || confirming) return;
     if (id === "export") openExport();
     else if (id === "save") void save();
     else chooseFile();
@@ -806,6 +835,7 @@
           objects: () => created.getObjects(),
           drawn: () => created.drawnObjects(created.getObjectIds()),
           grid: () => engineState.grid,
+          about: () => engineState.about,
           selection: () => created.getSelection(),
           view: () => ({ ...view }),
           boardChanges: () => boardChanges,
@@ -911,6 +941,7 @@
         inRoom={room.id !== null}
         onopen={chooseFile}
         onsave={save}
+        ondescription={openDescription}
         onexport={openExport}
         onfind={openSearch}
         onlegend={insertLegend}
@@ -1010,6 +1041,9 @@
 {/if}
 {#if asking}
   <ReplaceDialog fileName={asking.fileName} forEveryone={asking.forEveryone} onanswer={asking.answer} />
+{/if}
+{#if describing}
+  <DescriptionDialog about={engineState.about} saving={describing.saving} onanswer={describing.answer} />
 {/if}
 {#if naming}
   <NameDialog purpose={naming.purpose} initial={loadName()} onanswer={naming.answer} />

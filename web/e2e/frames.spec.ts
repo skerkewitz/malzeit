@@ -1,7 +1,7 @@
 // frames: named areas that hold objects, and what the other specs say of them.
 import { readFile } from "node:fs/promises";
 import { type Board, type BoardObject, expect, test } from "./fixtures";
-import { openFile } from "./files";
+import { openFile, save } from "./files";
 
 // The frame tool goes back to Select, and each object is drawn after its key.
 test.use({ keepTool: false });
@@ -549,8 +549,7 @@ test("Save and open a frame: the note still moves along", async ({ board, page }
   const n = await note(board, 250, 400);
   const f = await draw(board, "f", 100, 250, 400, 550);
   await chooseGrid(board, 10);
-  const [download] = await Promise.all([page.waitForEvent("download"), page.keyboard.press("Control+s")]);
-  const text = await readFile((await download.path())!, "utf8");
+  const { text } = await save(board);
   await board.menu("New board");
   await page.getByRole("dialog").getByRole("button", { name: "New board" }).click();
   await expect.poll(() => board.objects()).toEqual([]);

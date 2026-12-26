@@ -73,7 +73,7 @@ import type { PlacedText } from "./richText";
 import type { ConnectChoice } from "./tools/dots";
 import { givingUp, shownHints, type KeyHint, type ShownHint } from "./tools/keyHints";
 import { heldBy, NONE_HELD, type Held, type Point, type CornerTarget, type Recognition, type TextTarget, type Tool, type ToolContext, type ToolName } from "./tools/tool";
-import type { BoardEntry, BoardObject, ImageFit, ImageObject, ConnectorObject, Gradient, MermaidObject, LineEnds, OutlineStyle, PaletteEntry, ShadowLook, ShapeEntry, ShapeObject, TextFont, TextPlace, TextWeight, View } from "./types";
+import type { AboutEntry, BoardEntry, BoardObject, ImageFit, ImageObject, ConnectorObject, Gradient, MermaidObject, LineEnds, OutlineStyle, PaletteEntry, ShadowLook, ShapeEntry, ShapeObject, TextFont, TextPlace, TextWeight, View } from "./types";
 
 /** What the tools make that keep some of their style apart: those of objects with text, and the highlighter. */
 const MAKES: Partial<Record<ToolName, StyledKind>> = { highlighter: "highlight", text: "text", note: "note", shape: "shape", line: "connector", arrow: "connector" };
@@ -131,6 +131,8 @@ export interface EngineState {
   grid: Grid;
   /** The board's palette (drawing-style spec); the same object for as long as it does not change. */
   palette: PaletteEntry;
+  /** The board's description and tags (board-description spec); the same object for as long as they do not change. */
+  about: AboutEntry;
   /** How many objects are selected, and whether all of them are notes. */
   /** `strokes`: the selection holds at least one pen stroke, which Tidy up can turn into a
    * shape (inspector spec). */
@@ -245,6 +247,8 @@ export interface Engine {
   /** Makes the board's palette `to`, made from the one in the state, as one change that can be undone
    * (drawing-style spec). */
   setPalette(to: PaletteEntry): void;
+  /** Makes the board's description and tags `to`, in the same way. */
+  setAbout(to: AboutEntry): void;
   /** Gives the frames `ids` a name or a grid of their own as one change (frames spec). */
   setFrame(ids: string[], changes: FrameChanges): void;
   setTool(tool: ToolName): void;
@@ -981,6 +985,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       keepTool,
       grid: board.grid(),
       palette: board.palette(),
+      about: board.about(),
       canUndo: board.canUndo,
       canRedo: board.canRedo,
       ...summary(board.objects.filter((o) => selection.has(o.id))),
@@ -1379,6 +1384,10 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
 
   function setPalette(to: PaletteEntry): void {
     run({ kind: "palette", to });
+  }
+
+  function setAbout(to: AboutEntry): void {
+    run({ kind: "about", to });
   }
 
   /** Escape: from inside a group back to the whole group, else nothing selected. */
@@ -2376,6 +2385,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
     setKeepTool,
     setGrid,
     setPalette,
+    setAbout,
     setFrame(ids, changes) {
       preview(null);
       run(reframe(board.objects, new Set(ids), changes));

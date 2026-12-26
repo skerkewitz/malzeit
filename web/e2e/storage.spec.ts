@@ -1,6 +1,6 @@
 // board-storage.
 import { Board, expect, test, toolbar } from "./fixtures";
-import { save } from "./files";
+import { describe, save } from "./files";
 import { FORMAT_VERSION } from "../src/engine/format";
 
 async function note(board: Board, x: number, y: number, text: string): Promise<void> {
@@ -117,6 +117,7 @@ test("Two tabs: the board of the tab changed last is kept", async ({ board, page
 const nameField = (board: Board) => board.page.getByRole("textbox", { name: "Board name" });
 
 test("Save and rename in an older tab: the newer board stays kept with its own name, until the older one changes", async ({ board }) => {
+  await describe(board);
   await board.drag([[200, 400], [500, 400]]);
   await board.kept();
   const b = await newTab(board);

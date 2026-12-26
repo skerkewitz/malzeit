@@ -1,8 +1,7 @@
 // Connectors at frames (connectors spec, "Ends stick to a frame's edge" and "Connectors come to a
 // frame from either side"), the cross as a head, and both in a file.
 import { FORMAT_VERSION } from "../src/engine/format";
-import { readFile } from "node:fs/promises";
-import { openFile } from "./files";
+import { openFile, save } from "./files";
 import { type Board, type BoardObject, expect, test } from "./fixtures";
 
 type Connector = BoardObject & { x1: number; y1: number; x2: number; y2: number; start?: { id: string; fx: number; fy: number }; end?: { id: string; fx: number; fy: number } };
@@ -179,9 +178,7 @@ test("An arrow at a frame comes back: saved with a cross and opened again, it fo
   await board.press("v");
   await board.click(250, 280);
   await (await board.style("End: Cross")).click();
-  const download = page.waitForEvent("download");
-  await board.press("Control+s");
-  const text = await readFile(await (await download).path(), "utf8");
+  const { text } = await save(board);
   expect(JSON.parse(text)).toMatchObject({ malzeit: FORMAT_VERSION });
   await openFile(board, "again.malzeit", text);
   const opened = await get(board, a.id);

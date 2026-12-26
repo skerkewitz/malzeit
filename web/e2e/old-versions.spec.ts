@@ -1,6 +1,6 @@
 // Boards saved and kept by older malzeit versions open and are drawn as they were (board-files
 // and board-storage). The fixtures are in tests/fixtures/, made by those versions' own apps.
-import { expectedGrid, expectedObjects, fixture, VERSIONS, type Kept } from "../tests/fixtures/old-versions";
+import { expectedAbout, expectedGrid, expectedObjects, fixture, VERSIONS, type Kept } from "../tests/fixtures/old-versions";
 import { Board, expect, test, type BoardObject } from "./fixtures";
 import { openFile } from "./files";
 
@@ -186,6 +186,7 @@ for (const version of VERSIONS) {
     await openFile(board, `${version}.malzeit`, fixture(`${version}.malzeit`));
     const objects = await board.objects();
     expect(objects).toEqual(expectedObjects(version));
+    expect(await board.about()).toEqual(expectedAbout(version)[0] ?? { id: "about", type: "about" });
     await settled(board, objects);
     await drawn(board, objects);
     await expect(board.page.getByRole("button", { name: "Grid", exact: true })).toHaveAttribute("aria-pressed", String(expectedGrid(version).length > 0));
@@ -219,6 +220,7 @@ for (const version of VERSIONS) {
     await expect.poll(async () => (await board.objects()).length).toBeGreaterThan(0);
     const objects = await board.objects();
     expect(objects).toEqual(expectedObjects(version));
+    expect(await board.about()).toEqual(expectedAbout(version)[0] ?? { id: "about", type: "about" });
     await settled(board, objects);
     await drawn(board, objects);
     await expect(board.page.getByRole("button", { name: "Grid", exact: true })).toHaveAttribute("aria-pressed", String(expectedGrid(version).length > 0));

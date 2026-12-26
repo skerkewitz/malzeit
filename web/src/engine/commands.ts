@@ -2,6 +2,7 @@
 // or null when there is nothing to do, as tidy.ts does. The engine runs what they return as one
 // step (`run` in engine.ts), so a new command is a function here and a key or a method there.
 // Locked objects are left as they are (arranging spec, "Locked objects stay as they are").
+import { aboutOf } from "./about";
 import { rearced } from "./arc";
 import { colorIn } from "./color";
 import type { Change, Op } from "./board";
@@ -286,7 +287,7 @@ export function add(objects: readonly BoardObject[], added: readonly BoardObject
   return added.length ? { kind: "add", items: added.map((object, i) => ({ object, index: objects.length + i })) } : null;
 }
 
-/** Puts `fresh` in place of everything on the board, its grid and palette included. */
+/** Puts `fresh` in place of everything on the board, its grid, palette and description included. */
 export function replaceAll(objects: readonly BoardObject[], fresh: readonly BoardEntry[]): Op {
   return {
     kind: "batch",
@@ -295,6 +296,7 @@ export function replaceAll(objects: readonly BoardObject[], fresh: readonly Boar
       { kind: "add", items: fresh.filter(isObject).map((object, index) => ({ object, index })) },
       { kind: "grid", changes: gridOf(fresh) },
       { kind: "palette", to: paletteOf(fresh) },
+      { kind: "about", to: aboutOf(fresh) },
     ],
   };
 }

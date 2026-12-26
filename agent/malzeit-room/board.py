@@ -9,6 +9,7 @@ from __future__ import annotations
 import uuid
 from typing import Any, Iterable, NamedTuple
 
+import about
 from drawn import on_form
 from objects import FLOOR, MIDDLE, TYPES, box_of, decode_points, encode_points, has_numbers, is_number, mistakes, own_middle, turned, with_colours, with_defaults
 
@@ -24,7 +25,7 @@ TEXT_SIZED = frozenset(("text", "w", "size", "font", "markdown", "cutCode"))
 """What the size of a text follows from."""
 FREE_GAP = 60
 """How far from other objects a free place keeps."""
-NOT_OBJECTS = ("grid", "palette")
+NOT_OBJECTS = ("grid", "palette", about.ID)
 """The entries of a board that are settings of it and nothing on it (web/src/engine/grid.ts)."""
 HOLDS_NO_ENDS = ("connector", "stroke", *NOT_OBJECTS)
 """The types a connector's end cannot stick to."""
@@ -105,7 +106,7 @@ def contents(board: list[Object], frame: str) -> set[str]:
 
 def in_order(board: list[Object]) -> list[Object]:
     """The objects as they are drawn, the lowest first (web/src/engine/order.ts), without the entries
-    of the board's grid and palette.
+    of the board's grid, palette and description.
 
     A frame with `layer` stands in the order with all it holds as one thing. Any other lies on the
     floor of its layer, the board or a frame that is one, below everything there but what has a key
@@ -326,6 +327,8 @@ class _Request:
         """The frame that the place the list gave an object counts from, by the ids of both."""
         self.along: set[str] = set()
         """What went along with a frame that the list moved."""
+        self.about: dict[str, Any] = {}
+        """What the list changes of the board's description and tags."""
 
     def result(self) -> Prepared:
         self.name_new()
@@ -450,7 +453,11 @@ class _Request:
             raise Refused('"relative" has to be true or false')
         if "remove" not in keys:
             keys.discard("relative")
-        if keys == {"add"} and isinstance(patch["add"], dict):
+        if keys == {"about"}:
+            props, wrong = about.changes(with_props(about.of(self.board), self.about), patch["about"])
+            self.wrong += [(at, text) for text in wrong]
+            self.about.update(props)
+        elif keys == {"add"} and isinstance(patch["add"], dict):
             obj = patch["add"]
             name = obj.get("id", "#%d" % at)
             if not isinstance(name, str) or name not in self.names or self.names[name] in self.held:
@@ -492,7 +499,7 @@ class _Request:
             del self.held[object_id]
             self.plan.append((at, "remove", object_id, {}))
         else:
-            raise Refused('a patch is {"add": object}, {"set": id, "props": {...}} or {"remove": id}; "relative": true may stand beside add and set')
+            raise Refused('a patch is {"add": object}, {"set": id, "props": {...}}, {"remove": id} or {"about": {...}}; "relative": true may stand beside add and set')
 
     def move_out(self, at: int, removed: str) -> None:
         """Puts what the frame `removed` holds into the frame around it, as Remove frame does."""
@@ -607,7 +614,14 @@ class _Request:
                 out.append({"set": object_id, "props": {k: obj.get(k) for k in sorted(keys)}})
         added = {p["add"]["id"] for p in out if "add" in p}
         gone = {i for _, kind, i, _ in self.plan if kind == "add"} - added
-        return [p for p in out if p.get("remove") not in gone]
+        return [p for p in out if p.get("remove") not in gone] + self.about_patches()
+
+    def about_patches(self) -> list[Patch]:
+        """As the app does it: when two add the entry at once, the second add does not apply, but what it sets does."""
+        entry = about.of(self.board)
+        props = {k: v for k, v in self.about.items() if entry.get(k) != v}
+        add: list[Patch] = [] if entry in self.board else [{"add": dict(about.EMPTY)}]
+        return [*add, {"set": about.ID, "props": props}] if props else []
 
 
 def prepare(board: list[Object], asked: Any, view: dict[str, float] | None = None, free: bool = False, known: dict[str, str] | None = None) -> Prepared:
@@ -640,6 +654,10 @@ def steps_of(before: list[Object], after: list[Object]) -> list[Step]:
     old = {o["id"]: (n, o) for n, o in enumerate(before)}
     new = {o["id"]: o for o in after}
     locked = locked_ids(after)
+    if about.ID in new:
+        # The entry of the description is as good as always there: undo takes back what was set, and not the entry
+        # with what others set since.
+        old.setdefault(about.ID, (len(before), about.EMPTY))
     changed = [Step(i, o, new.get(i), n, i in locked) for i, (n, o) in old.items() if new.get(i) != o]
     return changed + [Step(i, None, o, -1, i in locked) for i, o in new.items() if i not in old]
 

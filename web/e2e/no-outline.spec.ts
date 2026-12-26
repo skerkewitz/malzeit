@@ -211,7 +211,7 @@ test("A shape without an outline in a file: it comes back, with the colour and w
   await click(board, 450, 400);
   await (await none(board)).click();
   const { data } = await save(board);
-  expect(data).toMatchObject({ malzeit: 20, objects: [filled()] });
+  expect(data).toMatchObject({ malzeit: 21, objects: [filled()] });
   await openFile(board, "again.malzeit", JSON.stringify(data));
   expect(await get(board)).toEqual(filled());
   await board.press("v");

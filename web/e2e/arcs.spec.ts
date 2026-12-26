@@ -278,7 +278,7 @@ test("A ring segment comes back: from a file, with a flat line beside it", async
   const objects = [quarter({ fill: BLUE, hole: 0.5 }), { id: "l", type: "connector", x1: 600, y1: 300, x2: 700, y2: 300, color: BLACK, width: 12, ends: "flat" }];
   await open(board, ...objects);
   const { data } = await save(board);
-  expect(data).toMatchObject({ malzeit: 20 });
+  expect(data).toMatchObject({ malzeit: 21 });
   await openFile(board, "again.malzeit", JSON.stringify(data));
   expect(await board.objects()).toEqual(objects);
 });

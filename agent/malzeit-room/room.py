@@ -43,6 +43,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+import about
 from advice import estimate, only_moved, warnings
 from board import Refused, apply_patches, frame_around, holders, in_order, left_after_undo, left_by_agent, named, prepare, relative_to, shown, steps_of, taking_back
 from objects import TYPES, VERSION
@@ -254,7 +255,7 @@ class Session:
         with self.changed:
             board, people = self.board, self.others()
         wanted = request.get("type")
-        return {"people": people, "objects": self.described(board, [o for o in in_order(board) if wanted in (None, o["type"])], request)}
+        return {"people": people, "about": about.shown(board), "objects": self.described(board, [o for o in in_order(board) if wanted in (None, o["type"])], request)}
 
     def described(self, board: list[dict[str, Any]], objects: list[dict[str, Any]], request: dict[str, Any]) -> list[dict[str, Any]]:
         """What the agent gets to see of `objects`, which are on `board`."""

@@ -1,7 +1,7 @@
 // The width of a text: text-tool, move-and-resize, selection, inspector, copy-style, board-files, board-export.
 import { readFile } from "node:fs/promises";
 import { expect, test, type Board, type BoardObject } from "./fixtures";
-import { openFile, save } from "./files";
+import { describe, openFile, save } from "./files";
 
 const LONG = "The quick brown fox jumps over the lazy dog and runs away";
 
@@ -331,6 +331,7 @@ test("The width of a text goes along: a copied style gives it only to a text tha
 });
 
 test("A width comes back: saved, opened and on the same lines", async ({ board }) => {
+  await describe(board);
   await write(board, 100, 100, LONG);
   await board.click(120, 115);
   await setWidth(board, 200);

@@ -1,7 +1,7 @@
 // The laser pointer (laser-pointer spec, ADR-6J41JTXY), for one person. In a room: laser-room.spec.ts.
 import { readFile } from "node:fs/promises";
 import { expect, test, toolbar, type Board } from "./fixtures";
-import { save } from "./files";
+import { describe, save } from "./files";
 import { cursorOf, hold, inkAt, stopClock, trailAt } from "./laser";
 import { leaveZen, zen } from "./zen";
 
@@ -105,6 +105,7 @@ test("Another tool while it fades: the trail still shows, and then goes", async 
 });
 
 test("Nothing is left behind: not on the board, in the history, the clipboard, the file, the picture or the overview map", async ({ board, page }) => {
+  await describe(board);
   await stopClock(board);
   await lockedRectangle(board);
   const before = await board.objects();

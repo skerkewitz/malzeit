@@ -26,7 +26,7 @@ dialogs, notices and the message about a lost connection.
 - **THEN** the quick bar is gone and the pen's tool option bar shows
 
 ### Requirement: The menu
-A menu button at the top left SHALL open a menu with Open, Save, Export, Find on the board, Insert legend and New board, in a room New room
+A menu button at the top left SHALL open a menu with Open, Save, Description and tags, Export, Find on the board, Insert legend and New board, in a room New room
 instead of it, User guide, What shapes mean (see `shape-meanings` for it and the legend), Keyboard shortcuts, Key hints and last About malzeit,
 each item showing its key where it has one. Choosing an item SHALL do what its key does and close the menu. Escape or a click elsewhere SHALL close the menu without doing anything.
 

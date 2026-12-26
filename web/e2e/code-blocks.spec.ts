@@ -174,7 +174,7 @@ test("Cut off lines come back: a saved note still cuts them off", async ({ board
   const { data } = await save(board);
   expect(data.malzeit).toBeGreaterThanOrEqual(18);
   await board.press("Delete");
-  await openFile(board, "code.malzeit", JSON.stringify(data));
+  await openFile(board, "code.malzeit", JSON.stringify(data), { answer: "Replace" });
   expect(await object(board, id)).toMatchObject({ cutCode: true });
 });
 

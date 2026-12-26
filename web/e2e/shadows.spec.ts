@@ -358,7 +358,7 @@ test("Save and open shadows: all kinds come back", async ({ board }) => {
   const objects = await board.objects();
   expect(objects.map((o) => o.shadow)).toEqual(["sunken", "raised", { x: 0, y: 6, blur: 7, color: "#0000003d" }]);
   const { data } = await save(board);
-  expect(data).toMatchObject({ malzeit: 20 });
+  expect(data).toMatchObject({ malzeit: 21 });
   await openFile(board, "again.malzeit", JSON.stringify(data));
   expect(await board.objects()).toEqual(objects);
 });

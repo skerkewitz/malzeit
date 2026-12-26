@@ -283,7 +283,7 @@ test("Save and open a faded group: both opacities are in the file", async ({ boa
   expect(data.objects[1]).not.toHaveProperty("opacity");
   await board.press("Control+a");
   await board.press("Delete");
-  await openFile(board, "again.malzeit", JSON.stringify(data));
+  await openFile(board, "again.malzeit", JSON.stringify(data), { answer: "Replace" });
   expect(await opacities(board)).toEqual({ panel: [0.5, 0.4], button: [1, 0.4] });
 });
 
