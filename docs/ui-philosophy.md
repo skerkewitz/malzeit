@@ -178,9 +178,10 @@ frames around what is in sight stay at the top of the list, so that one always s
 **Zen Mode leaves only the board.** For showing a board in a call, `Z` or the button in the bottom left corner takes every control away and
 makes the board read-only for this person (ADR-6J3F3EKB). The button that leaves it is at the same place, so a second click undoes the first. It is faint, so
 that it does not disturb what is shown, and says "Leave Zen Mode" with its key once the pointer or the keyboard focus is on it. That stands in the place
-of a tooltip, as Zen Mode shows no tooltips and no key hints. Notices and the message that the connection is lost still show. A new control does not
-show in Zen Mode, and what it has open ends before Zen Mode begins. A key that only moves the view, such as `1`, works there, as the wheel and Space do.
-The laser pointer works there with its key too, as its trail is not on the board, and the mouse pointer alone says that it is on (ADR-6J41JTXY).
+of a tooltip, as Zen Mode shows no tooltips and no key hints. Notices and the message that the connection is lost still show. The grids
+are not drawn, as they are aids for drawing, and no setting changes for that. A new control does not show in Zen Mode, and what it has open ends before Zen Mode begins. A key that only moves the view, such as `1`, works there, as the wheel and Space do.
+The laser pointer is on there from the start, as one wants to circle things while showing a board and its trail is not on it (ADR-6J41JTXY); the mouse pointer
+alone says so, and `K` lets a drag move the view instead.
 
 **Typing ends the same way everywhere.** What was typed goes to the object it was typed for, also when the next press is on
 another one. Enter takes it, and Escape leaves the field: a text is kept, a number dropped (ADR-6J34TPM6). Then the keys are the

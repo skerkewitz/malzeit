@@ -262,8 +262,6 @@
   function onPageKey(e: KeyboardEvent): void {
     if (viewing || e.repeat || e.defaultPrevented || takesTyping(e.target as Element | null)) return;
     const id = keyOf(e, "board");
-    // The laser pointer ends before Zen Mode does.
-    if (zen && id === "leave" && engine?.endLaser()) return e.preventDefault();
     const key = id && pageKeys[zen && id === "leave" ? "zen" : id];
     if (!key || (zen && !key.zen) || engine?.busy()) return;
     e.preventDefault();
@@ -271,9 +269,9 @@
   }
 
   $effect(() => {
-    const [current, on, links] = [engine, looking, !viewing];
+    const [current, on, inZen] = [engine, looking, !viewing && zen];
     if (viewing) zen = false;
-    untrack(() => current?.setViewOnly(on, links));
+    untrack(() => current?.setViewOnly(on, inZen));
     if (!on) return;
     source = null;
     mindmap = null;
