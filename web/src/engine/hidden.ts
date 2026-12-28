@@ -1,13 +1,13 @@
-// What the frames above an object leave to be seen of it (frames spec, "Behind a frame"): a frame is
-// white, so it hides what lies behind it. For a point, frames.ts has `uncovered`.
+// What the frames above an object leave to be seen of it (frames spec, "Behind a frame"): a frame and its tab
+// hide what lies behind them. For a point, frames.ts has `uncovered`.
 import { around, type Box } from "./box";
-import { innerFrames, isFrame } from "./frames";
+import { isFrame, untitledFrames, type OnTab } from "./frames";
 import { hits } from "./hit";
 import { definitionOf } from "./objects";
-import { titleBox } from "./objects/frame";
+import { onTitle, titleBox } from "./objects/frame";
 import type { Measure } from "./text";
 import { drawnBounds } from "./transform";
-import type { BoardObject, FrameObject } from "./types";
+import type { BoardObject } from "./types";
 
 /** Of an object that a frame covers in part, what is smaller than this, in canvas units, does not count as seen. */
 const LEAST = 0.5;
@@ -17,19 +17,26 @@ const LEAST = 0.5;
 export function hiddenByFrames(objects: readonly BoardObject[], ids: ReadonlySet<string>, measure: Measure, zoom: number): Set<string> {
   const hidden = new Set<string>();
   if (!objects.some(isFrame)) return hidden;
-  const inner = innerFrames(objects);
+  const untitled = untitledFrames(objects);
   // From the top down, so that the frames passed are those above.
-  const above: FrameObject[] = [];
+  const above: Box[] = [];
   for (let i = objects.length - 1; i >= 0; i--) {
     const o = objects[i];
-    if (above.length > 0 && ids.has(o.id) && hides(above, o, isFrame(o) && !inner.has(o.id) ? titleBox(o, measure, zoom) : null, measure)) hidden.add(o.id);
-    if (isFrame(o)) above.push(o);
+    const tab = isFrame(o) && !untitled.has(o.id) ? titleBox(o, measure, zoom) : null;
+    if (above.length > 0 && ids.has(o.id) && hides(above, o, tab, measure)) hidden.add(o.id);
+    if (isFrame(o)) above.push(o, ...(tab ? [tab] : []));
   }
   return hidden;
 }
 
-/** Whether the frames `above` hide all of `o` and its `title`, if one is drawn. */
-function hides(above: readonly FrameObject[], o: BoardObject, title: Box | null, measure: Measure): boolean {
+/** `OnTab` for the board `objects` at `zoom`. */
+export function tabsOf(objects: readonly BoardObject[], measure: Measure, zoom: number): OnTab {
+  const untitled = untitledFrames(objects);
+  return (f, x, y) => !untitled.has(f.id) && onTitle(f, x, y, measure, zoom);
+}
+
+/** Whether the frames and tabs `above` hide all of `o` and its `title`, if one is drawn. */
+function hides(above: readonly Box[], o: BoardObject, title: Box | null, measure: Measure): boolean {
   const drawn = around(drawnBounds(o, measure), definitionOf(o).halfWidth(o));
   const touching = above.filter((f) => overlap(drawn, f));
   if (touching.length === 0) return false;

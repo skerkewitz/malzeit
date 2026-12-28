@@ -267,23 +267,26 @@ export function remove(objects: readonly BoardObject[], ids: ReadonlySet<string>
   return without(objects, deletedWith(objects, ids, new Groups(objects)));
 }
 
-/** What a frame can be given: a name, or its whole list of grids. */
+/** What a frame can be given: a name, its whole list of grids, or whether its title is hidden. */
 export interface FrameChanges {
   name?: string;
   grids?: readonly LayoutGrid[];
+  hideTitle?: boolean;
 }
 
-/** Gives the frames `ids` a name or a grid (frames spec). An empty name is none. */
+/** Gives the frames `ids` what `changes` says (frames spec). An empty name is none. */
 export function reframe(objects: readonly BoardObject[], ids: ReadonlySet<string>, changes: FrameChanges): Op | null {
   return updated(objects, ids, (before) => reframed(before, changes));
 }
 
 /** `o` after `changes` when it is a frame. */
-export function reframed(o: BoardObject, { name, grids }: FrameChanges): BoardObject {
+export function reframed(o: BoardObject, { name, grids, hideTitle }: FrameChanges): BoardObject {
   if (!isFrame(o)) return o;
   const text = name?.trim().slice(0, MAX_FRAME_NAME);
   const after = { ...o };
   if (text) after.name = text;
+  if (hideTitle) after.hideTitle = true;
+  else if (hideTitle === false) delete after.hideTitle;
   if (grids) {
     const checked = checkedGrids({ grids });
     if (checked?.length) after.grids = checked;

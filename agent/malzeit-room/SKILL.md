@@ -212,7 +212,7 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
 | `text` | `x y`, `text` | `w`, `size` (24), `font`, `weight`, `letterSpacing`, `markdown`, `cutCode`, `angle`, `color` |
 | `note` | `x y`, `text` | `w h` (200), `font`, `markdown`, `cutCode`, `color` |
 | `mermaid` | `x y w h`, `source` | `look` (`board`, `mermaid`, `plain`) |
-| `frame` | `x y w h`, `name` | `grids`, `layer`, `fill` (also `none`), `gradient`, `outline` (`dashed`, `dotted`, `none`), `color`, `width` |
+| `frame` | `x y w h`, `name` | `grids`, `layer`, `hideTitle`, `fill` (also `none`), `gradient`, `outline` (`dashed`, `dotted`, `none`), `color`, `width` |
 | `image` | only copies of images on the board | `shadow` (`raised`, `sunken`, or an object), `angle` |
 | `stroke` | `points` (`[x0, y0, x1, y1, ...]`) | `highlight`, `color`, `width` |
 
@@ -278,6 +278,8 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
   orange. Add it after what it marks, so that it lies above it, and in the same frame.
 - An object is in a frame when its `frame` names it; lying on it is not enough. A frame can be in a larger
   frame the same way. A frame that is moved takes along what it holds, see "Places in a frame".
+- The `name` of a frame stands in a tab above it, as high on the screen at every zoom, in the colour of its outline or else its
+  fill. Keep about 25 units free above the frame, or leave the tab out with `"hideTitle": true`.
 - The board does not draw the title of a frame that is in another one. Its `name` is still there to read, and
   people see it in the inspector. Put a text into the frame when it needs a heading.
 - A frame is white with a thin grey edge that is one pixel wide at every zoom. Give it a `fill` and a `gradient` as a shape for the screen of a

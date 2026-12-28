@@ -277,8 +277,8 @@ test("A thick line: the image holds its whole width", async ({ board }) => {
 test("A frame at the top of the image: 24 units above its name", async ({ board }) => {
   await openFile(board, "frame.malzeit", JSON.stringify({ malzeit: 19, objects: [{ id: "f", type: "frame", x: 0, y: 0, w: 400, h: 300, name: "Lane" }] }));
   await expect.poll(async () => (await board.objects()).length).toBe(1);
-  // The name takes 20.25 units above the frame, and the frame's own line is 1 wide.
-  expect(await exportSvg(board)).toContain('width="449" height="368.75" viewBox="-24.5 -44.25 449 368.75"');
+  // The tab takes 22 units above the frame, and the line around both is 1 wide.
+  expect(await exportSvg(board)).toContain('width="449" height="371" viewBox="-24.5 -46.5 449 371"');
 });
 
 test("Objects without lines: an image has 24 units around its box, as before", async ({ board }) => {

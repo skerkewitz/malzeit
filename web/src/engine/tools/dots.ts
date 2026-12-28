@@ -4,13 +4,13 @@
 import { connectorGeometry, headsOf, keepGeometry, routeOf } from "../connectorPath";
 import { holeOf, isArcLine } from "../arc";
 import { isTarget, onEdge, onForm, outlinesIn, STICK_REACH, targetAt, type Target } from "../connectors";
-import { innerFrames, isFrame, uncovered } from "../frames";
+import { isFrame, uncovered, type OnTab } from "../frames";
+import { tabsOf } from "../hidden";
 import { constrainLine } from "../geometry";
 import { Groups } from "../groups";
 import { newId } from "../ids";
 import { endsOf } from "../lineEnds";
 import { NOTE_SIZE } from "../note";
-import { onTitle } from "../objects/frame";
 import { PENTAGON } from "../polygon";
 import { drawObject } from "../render";
 import { guidesOfEnd, snapEnd, type Guide, type SnapTargets } from "../snap";
@@ -127,13 +127,13 @@ export interface Stick {
  * outline (connectors spec, "Ends at their place"). */
 export const endsExactly = ({ target }: Pick<Stick, "target">, ctrl: boolean): boolean => ctrl && target !== null && !isFrame(target);
 
-/** Whether a frame above `objects[index]` hides `q`, a place on it; at the frame's very edge it still shows. */
-const hiddenAt = (objects: readonly BoardObject[], index: number, q: Point): boolean =>
-  objects.some((f, i) => i > index && isFrame(f) && q.x > f.x + SAME && q.x < f.x + f.w - SAME && q.y > f.y + SAME && q.y < f.y + f.h - SAME);
+/** Whether a frame above `objects[index]`, or its tab, hides `q`, a place on it; at the frame's very edge it still shows. */
+const hiddenAt = (objects: readonly BoardObject[], index: number, q: Point, onTab: OnTab): boolean =>
+  objects.some((f, i) => i > index && isFrame(f) && ((q.x > f.x + SAME && q.x < f.x + f.w - SAME && q.y > f.y + SAME && q.y < f.y + f.h - SAME) || (q.y < f.y - SAME && onTab(f, q.x, q.y))));
 
 /** The spot nearest to `p` within MAGNET, of whichever object that is not in `without`. Of spots at one
  * place, as the centres of two boxes in each other, that of `on` goes first, then that of the object drawn last. */
-function nearestSpot(ctx: ToolContext, p: Point, without: ReadonlySet<string>, on: Target | null): (Stick & { target: Target }) | null {
+function nearestSpot(ctx: ToolContext, p: Point, without: ReadonlySet<string>, on: Target | null, onTab: OnTab): (Stick & { target: Target }) | null {
   const { objects } = ctx.board;
   const reach = MAGNET / ctx.view().zoom;
   let best = Infinity;
@@ -148,7 +148,7 @@ function nearestSpot(ctx: ToolContext, p: Point, without: ReadonlySet<string>, o
       const point = spotPoint(o, spot, ctx.measure);
       const d = Math.hypot(point.x - p.x, point.y - p.y);
       const first = d < best - SAME || (d <= best + SAME && o === on && found?.target !== on);
-      if (d > reach || !first || hiddenAt(objects, i, point)) continue;
+      if (d > reach || !first || hiddenAt(objects, i, point, onTab)) continue;
       best = d;
       found = { point, target: o, near: o, spot };
     }
@@ -179,14 +179,14 @@ export function stickAt(ctx: ToolContext, p: Point, freely: boolean, skip: Reado
   const { zoom } = ctx.view();
   const { objects } = ctx.board;
   const without = new Set([...skip, ...ctx.editing]);
-  const at = (reach: number) => targetAt(objects, p.x, p.y, reach / zoom, ctx.measure, without);
+  const onTab = tabsOf(objects, ctx.measure, zoom);
+  const at = (reach: number) => targetAt(objects, p.x, p.y, reach / zoom, ctx.measure, without, onTab);
   const target = at(STICK_REACH);
   if (!freely) {
-    const nearest = nearestSpot(ctx, p, without, target);
+    const nearest = nearestSpot(ctx, p, without, target, onTab);
     if (nearest) return nearest;
     // The name of a frame stands for the edge below it.
-    const inner = target ? null : innerFrames(objects);
-    const frame = target ?? uncovered(objects, p.x, p.y).filter((o) => isFrame(o) && !without.has(o.id) && !inner!.has(o.id) && onTitle(o, p.x, p.y, ctx.measure, zoom)).at(-1);
+    const frame = target ?? uncovered(objects, p.x, p.y, onTab).filter((o) => isFrame(o) && !without.has(o.id) && onTab(o, p.x, p.y)).at(-1);
     if (frame && isFrame(frame)) return { point: onEdge(frame, p.x, p.y), target: frame, near: frame, spot: null };
     return { point: target ? onForm(target, p.x, p.y, ctx.measure) : p, target, near: target ?? at(NEAR), spot: null };
   }

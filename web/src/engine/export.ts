@@ -2,7 +2,7 @@
 // the board's own drawing code, and an SVG written from the same geometry, with each Mermaid
 // diagram as the SVG Mermaid drew.
 import { deadLinks, targetOf } from "./boardLinks";
-import { innerFrames } from "./frames";
+import { untitledFrames } from "./frames";
 import { around, type Box } from "./box";
 import { opacityOf, opaque } from "./color";
 import { drawnBox } from "./drawnBox";
@@ -33,7 +33,7 @@ export type Ascent = (size: number, style: FontStyle) => number;
 
 /** The part of the board an image of `objects` shows, or null for none: all that is drawn of them,
  * without the titles of the frames in `untitled`, and the margin around it (board-export spec, "Crop"). */
-export function exportArea(objects: BoardObject[], measure: Measure, untitled: ReadonlySet<string> = innerFrames(objects)): Box | null {
+export function exportArea(objects: BoardObject[], measure: Measure, untitled: ReadonlySet<string> = untitledFrames(objects)): Box | null {
   const box = drawnBox(objects, measure, untitled);
   return box && around(box, EXPORT_MARGIN);
 }
@@ -54,7 +54,7 @@ export type Shown = { frame: string } | { area: Box } | null;
  * there. */
 export function pictureArea(objects: BoardObject[], shown: Shown, measure: Measure): Box | null {
   if (shown && "area" in shown) return shown.area;
-  const box = drawnBox(shown ? objects.filter((o) => o.type === "frame" && o.id === shown.frame) : objects, measure, innerFrames(objects));
+  const box = drawnBox(shown ? objects.filter((o) => o.type === "frame" && o.id === shown.frame) : objects, measure, untitledFrames(objects));
   if (!box) return null;
   // The title above a frame keeps its size in pixels, so on a picture made smaller it takes more units.
   const longest = Math.max(box.w, box.h);
@@ -69,7 +69,7 @@ export function pictureScale(area: Box): number {
 
 /** A canvas that shows `area` with `objects` drawn as the board draws them, at `scale` pixels per board
  * unit. At `zoom`, the titles of frames are as large as on a board zoomed to it; those of `untitled`, else
- * of the frames in others of `objects`, are not drawn. `isDead` says which links lead nowhere on the board, of which `objects` can be a part. */
+ * those the board does not draw, are left out. `isDead` says which links lead nowhere on the board, of which `objects` can be a part. */
 export function drawArea(
   objects: BoardObject[],
   area: Box,
@@ -79,7 +79,7 @@ export function drawArea(
   look?: DiagramLook,
   picture?: PictureLook,
   zoom = 1,
-  untitled: ReadonlySet<string> = innerFrames(objects),
+  untitled: ReadonlySet<string> = untitledFrames(objects),
   isDead: (href: string) => boolean = deadLinks(objects),
 ): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
@@ -119,7 +119,7 @@ export function toSvg(
   background: Background,
   look?: DiagramLook,
   pictureOf?: (name: string) => Picture | undefined,
-  untitled: ReadonlySet<string> = innerFrames(objects),
+  untitled: ReadonlySet<string> = untitledFrames(objects),
   isDead: (href: string) => boolean = deadLinks(objects),
 ): string | null {
   const area = exportArea(objects, measure, untitled);
