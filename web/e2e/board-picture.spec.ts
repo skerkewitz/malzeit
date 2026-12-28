@@ -69,10 +69,10 @@ test("One frame: the picture holds its title and what lies in it, and not the fr
     box("b", 1100, 100),
   ]);
   const seen = await look(agent, stefan, "--frame", "Checkout");
-  expect(seen.area).toEqual({ x: -24.5, y: -44.2, w: 449, h: 368.8 });
+  expect(seen.area).toEqual({ x: -24.5, y: -46.5, w: 449, h: 371 });
   expect(await seen.at(160, 120)).toBe("#a5d8ff");
-  // Its title, in grey above the frame.
-  expect(await seen.at(20, -12, 14)).not.toBe("#ffffff");
+  // Its tab above the frame, beside the name.
+  expect(await seen.at(4, -11)).toBe("#e9ecef");
   const part = await look(agent, stefan, "--area", "1090", "90", "100", "50");
   expect([part.width, part.height]).toEqual([200, 100]);
   expect(await part.at(1140, 120)).toBe("#a5d8ff");

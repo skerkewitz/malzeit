@@ -2,6 +2,7 @@
 // the release opens one where the pointer is, so the press does not take the focus away from
 // the new field again (text-tool and sticky-notes specs).
 import { uncovered } from "../frames";
+import { tabsOf } from "../hidden";
 import { Groups } from "../groups";
 import { hits } from "../hit";
 import type { BoardObject } from "../types";
@@ -94,7 +95,7 @@ export abstract class WritingTool implements Tool, FieldOwner {
   /** The topmost object of `type` at `p` that is neither locked nor behind a frame there, within `reach`
    * canvas units. */
   protected topmost<K extends BoardObject["type"]>(type: K, p: Point, reach: number): Extract<BoardObject, { type: K }> | null {
-    const objects = uncovered(this.ctx.board.objects, p.x, p.y);
+    const objects = uncovered(this.ctx.board.objects, p.x, p.y, tabsOf(this.ctx.board.objects, this.ctx.measure, this.ctx.view().zoom));
     const groups = new Groups(this.ctx.board.objects);
     for (let i = objects.length - 1; i >= 0; i--) {
       const o = objects[i];

@@ -282,7 +282,8 @@ an arrow that sticks to something, is shown without the field's grey ground. The
 where there is no choice, as for texts. A locked object has no lock for its proportions, so that the two locks are never in sight together.
 
 What is no style of an object stands below the rows, in place and under a heading of its own: actions such as Align, and texts to read and write, such as a frame's name with its grids, an image's
-description or a diagram's source. A popup would only hide them.
+description or a diagram's source. A popup would only hide them. The eye beside a frame's name hides its title on the board, as the eye of a grid hides that grid; a frame in
+another one has none, as its title is never drawn (ADR-6JE00JZ1).
 
 **The heading says what is selected.** It names one object by its kind, several of one kind by their number,
 and mixed ones as objects, with the kinds in the tooltip. A Mermaid diagram goes by its type with "(Mermaid)", as a

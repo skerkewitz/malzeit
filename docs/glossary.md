@@ -132,6 +132,7 @@ jumps the last few pixels to a line or a point. Snapping is over after the relea
 | shadow | What makes a shape or an image look raised above the board or sunken into it: None, Raised, Sunken or Custom | `shadow.ts` |
 | custom shadow | A shadow with an offset, a blur, a colour and a side of one's own. Outside it lies around the object, inside on it | `Shadow` |
 | outline | The line around a shape. Part of the shape, unlike the selection border. A shape with a fill or a text can have none: the outline style None. A frame has one too, once its thin edge is changed | |
+| title tab | The small box above an outer frame that its name stands in, in the colour of the frame. Hide title in the inspector takes it away | `tabColors` |
 | thin edge | The grey line around a new frame, one screen pixel wide at every zoom. Thin in the popup of Outline brings it back | `isThin` |
 | corner radius | How round a rectangle's corners are. "Corners" as a label | `radius` |
 | corner | Of a polygon: a point that was clicked | `PolygonCorner` |

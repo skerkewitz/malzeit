@@ -3,6 +3,7 @@
 // faint (eraser spec).
 import type { Placed } from "../board";
 import { isFrame, uncovered } from "../frames";
+import { tabsOf } from "../hidden";
 import { Groups } from "../groups";
 import { hits } from "../hit";
 import type { BoardObject } from "../types";
@@ -102,8 +103,8 @@ export class EraserTool implements Tool {
   }
 
   /** What the eraser takes of `objects` at `p`: the topmost it touches there. */
-  private topmost(objects: readonly BoardObject[], groups: Groups, p: Point): BoardObject | null {
-    const seen = uncovered(objects, p.x, p.y);
+  private topmost(objects: readonly BoardObject[], groups: Groups, p: Point, onTab = tabsOf(objects, this.ctx.measure, this.ctx.view().zoom)): BoardObject | null {
+    const seen = uncovered(objects, p.x, p.y, onTab);
     for (let i = seen.length - 1; i >= 0; i--) if (this.takes(seen[i], groups) && this.touches(seen[i], p)) return seen[i];
     return null;
   }
@@ -127,10 +128,11 @@ export class EraserTool implements Tool {
       }
     }
     near.reverse();
+    const onTab = tabsOf(near, this.ctx.measure, this.ctx.view().zoom);
     const steps = Math.max(1, Math.ceil(length * this.ctx.view().zoom));
     for (let i = 1; i <= steps; i++) {
       const p = between(from, to, i / steps);
-      const top = this.topmost(near, groups, p);
+      const top = this.topmost(near, groups, p, onTab);
       if (top) this.erase(top, p);
     }
   }
