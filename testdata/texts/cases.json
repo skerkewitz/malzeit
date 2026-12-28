@@ -55,6 +55,15 @@
    "struck links": {"w":392.352,"h":30},
    "nested": {"w":100.104,"h":214.5}
   }},
+ {"name": "addresses that a browser refuses or takes", "objects": [
+   {"id":"refused","type":"text","x":0,"y":0,"text":"[a](http://x^y) [b](http://x.256) [c](http://x:99999) [d](http://u@) [e](http://%zz) [f](mailto://x)","size":24,"color":"#1e1e1e","font":"sans","markdown":true},
+   {"id":"taken","type":"text","x":0,"y":0,"text":"[a](http:x) [b](http:\\\\\\\\x) [c](mailto:/) [d](http://[::1]:80/) [e](http://é.x) [f](http://u^p@x) [g](http://x.y\\)\\(z)","size":24,"color":"#1e1e1e","font":"sans","markdown":true},
+   {"id":"written","type":"text","x":0,"y":0,"text":"http://x^*y* www.1/*y* http://x:1a/*y* www.x)(/*y* http://x.y)(z*y*","size":24,"color":"#1e1e1e","font":"sans","markdown":true}
+  ], "expected": {
+   "refused": {"w":1056.384,"h":30},
+   "taken": {"w":134.616,"h":30},
+   "written": {"w":678.672,"h":30}
+  }},
  {"name": "notes", "objects": [
    {"id":"short","type":"note","x":0,"y":0,"w":200,"h":200,"text":"Lunch","color":"#ffec99","font":"sans"},
    {"id":"long","type":"note","x":0,"y":0,"w":200,"h":200,"text":"The server orders the changes, and the last value of a property wins. The server orders the changes, and the last value of a property wins.","color":"#ffec99","font":"sans"},
