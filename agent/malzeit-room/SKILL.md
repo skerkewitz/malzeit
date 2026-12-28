@@ -79,7 +79,8 @@ The tool estimates how large texts are, with nobody's browser. It is usually wit
 - To know a size before you draw, run the list with `--try`. `estimates` has the sizes by your names, only of texts
   and of what would shrink.
 - `warnings` names text that is shrunk to much less than its size, text that runs out of its shape, objects that run out of their frame,
-  objects that partly cover each other, and connectors that run through a text. The change is made all the same. The worst come first;
+  objects that partly cover each other, connectors that run through a text, and shapes and frames drawn with a line despite `"outline": "none"`,
+  or without their shadow or gradient, for want of a fill. The change is made all the same. The worst come first;
   `more_warnings` counts those left out.
 - A shape with neither a fill nor an outline counts only where its words are, so labels may stand close together. A shadow
   without a fill is not drawn and does not count. Without words its outline is drawn after all, and it counts whole.
@@ -232,7 +233,7 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
   its `text`, which stands in the middle. A pie chart is one arc for each part, all with the same box.
 - `"ends": "flat"` cuts off the ends of an `arc` without a fill, and of a connector where it has no head, instead of rounding them.
 - `"outline": "none"` suits a coloured area behind other things, a header cell or a bar. It counts only with a `fill` or a
-  `text`, on an `arc` only with a `fill`: without them the shape is drawn with a solid line. `color` stays the colour of the text.
+  `text`, on an `arc` only with a `fill`: without them the shape is drawn with a solid line, and a warning says so. Give it a fill or leave it out. `color` stays the colour of the text.
 - `"shadow": "raised"` makes a shape or an image look as if it lay above the board, as a button does, and `"sunken"` as if it lay
   below, as a display or a text field does. Both get larger with the shape, up to a shorter side of 300. One of your own is
   `{"x": 0, "y": 6, "blur": 7, "color": "#0000003d"}`: how far it lies to the right and down (-200 to 200), its blur (0 to 100) and

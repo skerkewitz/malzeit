@@ -11,6 +11,8 @@ from tests import TOOL  # noqa: F401 - puts the tool on the path
 from advice import MOST, estimate, warnings
 from board import apply_patches, prepare, steps_of
 
+GRADIENT = {"kind": "linear", "from": [0.5, 0], "to": [0.5, 1], "stops": [[1, "#1971c2"]]}
+
 
 def shape(name, x, y, w=200, h=100, kind="rect", **more):
     return {"add": {"id": name, "type": "shape", "shape": kind, "x": x, "y": y, "w": w, "h": h, **more}}
@@ -212,13 +214,15 @@ class LabelTest(AdviceCase):
             self.change({"remove": "velo"})
 
     def test_a_shadow_without_a_fill_is_not_drawn(self):
-        self.assertEqual(self.warned(self.label("velo", 0, 0, "Env Velo", shadow="raised"), shape("box", 92, 0, 200, 36)), [])
+        self.change(self.label("velo", 0, 100, "Env Velo", shadow="raised"), shape("box", 92, 0, 200, 36))
+        self.assertEqual(self.warned({"set": "velo", "props": {"y": 0}}), [])
         # With a fill it is, and so is the form.
         self.assert_one(self.warned({"set": "velo", "props": {"fill": "#a5d8ff"}}), '"velo" and "box" partly cover each other')
 
     def test_without_words_the_outline_is_drawn(self):
         for words in ("", "  "):
-            self.assert_one(self.warned(self.label("empty", 0, 0, words), shape("box", 92, 0, 200, 36)), '"empty" and "box"')
+            found = self.warned(self.label("empty", 0, 0, words), shape("box", 92, 0, 200, 36))
+            self.assert_one([w for w in found if "cover" in w], '"empty" and "box"')
             self.board = []
 
     def test_a_label_at_the_edge_of_its_frame(self):
@@ -232,6 +236,74 @@ class LabelTest(AdviceCase):
         self.assert_one(self.warned({"set": "velo", "props": {"fill": "#a5d8ff"}}), '"velo" and "box" partly cover each other')
         self.assert_one(self.warned({"set": "gain", "props": {"outline": None}}), '"gain" runs out of its frame "Synth"')
         self.assertEqual(self.warned({"set": "gain", "props": {"fill": "#a5d8ff"}}), [])
+
+
+class NoFillTest(AdviceCase):
+    """What a shape or a frame is drawn with, or without, against what was asked for, as it has no fill (issue #525)."""
+
+    LINED = 'is drawn with a solid outline despite "outline": "none", as it has neither a fill nor a text: give it a fill, or leave it out'
+
+    def test_an_empty_shape_without_an_outline(self):
+        for words in ({}, {"text": "  "}):
+            self.assertEqual(self.warned(shape("off", 0, 0, 80, 40, outline="none", **words)), ['"off" ' + self.LINED])
+            self.board = []
+
+    def test_where_none_counts(self):
+        found = self.warned(
+            shape("filled", 0, 0, outline="none", fill="#a5d8ff", shadow="raised", gradient=GRADIENT),
+            shape("label", 300, 0, outline="none", text="Gain"),
+            shape("pie", 600, 0, kind="arc", outline="none", fill="#a5d8ff"),
+            frame("Screen", 900, 0, 200, 200, outline="none"),
+            shape("dashed", 1200, 0, outline="dashed"),
+        )
+        self.assertEqual(found, [])
+
+    def test_a_change_that_takes_the_last_away(self):
+        for props, change in (({"outline": "none", "fill": "#a5d8ff"}, {"fill": None}), ({"outline": "none", "text": "Gain"}, {"text": None}), ({}, {"outline": "none"})):
+            self.assertEqual(self.warned(shape("off", 0, 0, **props)), [])
+            self.assertEqual(self.warned({"set": "off", "props": change}), ['"off" ' + self.LINED])
+            self.board = []
+
+    def test_not_again_what_was_so_before(self):
+        self.change(shape("off", 0, 0, outline="none", shadow="raised"), shape("other", 400, 0))
+        for props in ({"x": 100}, {"w": 120}, {"color": "#1971c2"}, {"shadow": "sunken"}):
+            self.assertEqual(self.warned({"set": "off", "props": props}), [])
+        self.assertEqual(self.warned({"set": "other", "props": {"y": 200}}), [])
+        # Only what is new: that its shadow is not drawn was told before.
+        self.change({"set": "off", "props": {"text": "Gain"}})
+        self.assertEqual(self.warned({"set": "off", "props": {"text": None}}), ['"off" ' + self.LINED])
+
+    def test_an_arc_counts_only_with_a_fill(self):
+        self.assert_one(self.warned(shape("knob", 0, 0, 200, 200, "arc", outline="none", text="7")), '"knob" is drawn with a solid outline', "as it has no fill: give it a fill, or leave it out")
+
+    def test_a_frame(self):
+        lined = '"Screen" is drawn with its line despite "outline": "none", as it has no fill: give it a fill'
+        self.assertEqual(self.warned(frame("Screen", 0, 0, 400, 300, fill="none", outline="none")), [lined])
+        self.change({"set": "Screen", "props": {"fill": None}})
+        self.assertEqual(self.warned({"set": "Screen", "props": {"fill": "none"}}), [lined])
+        self.assertEqual(self.warned(frame("Lane", 500, 0, 400, 300, fill="none", gradient=GRADIENT)), ['"Lane" is drawn without its gradient, as it has no fill: give it one'])
+        # A frame without a fill of its own is white.
+        self.assertEqual(self.warned(frame("White", 1000, 0, 400, 300, gradient=GRADIENT)), [])
+
+    def test_a_shadow_and_a_gradient_in_the_same_warning(self):
+        both = {"shadow": "raised", "gradient": GRADIENT}
+        self.assert_one(self.warned(shape("off", 0, 0, outline="none", **both)), '"off" is drawn with a solid outline despite "outline": "none" and without its shadow and its gradient, as it has neither')
+
+    def test_a_shadow_or_a_gradient_alone(self):
+        self.assertEqual(self.warned(shape("a", 0, 0, shadow="raised")), ['"a" is drawn without its shadow, as it has no fill: give it one'])
+        self.assertEqual(self.warned(shape("b", 300, 0, gradient=GRADIENT)), ['"b" is drawn without its gradient, as it has no fill: give it one'])
+        self.assertEqual(self.warned({"set": "a", "props": {"fill": "#a5d8ff"}}), [])
+
+    def test_its_place_among_the_others(self):
+        found = self.warned(
+            shape("plain", 0, 300, shadow="raised"), shape("off", 300, 300, outline="none"), shape("a", 0, 0, 100), shape("b", 800, 0, 100),
+            text("heading", 400, 35, "A loop"), line("asks", "a", "b"), frame("Lane", 0, 600, 300, 200), shape("wide", 200, 650, frame="Lane"),
+        )  # fmt: skip
+        self.assertEqual([next(w for w in ("runs out", "solid outline", "runs through", "without its shadow") if w in line) for line in found], ["runs out", "solid outline", "runs through", "without its shadow"])
+
+    def test_an_object_without_a_name_of_the_agent(self):
+        self.board = [{"id": "3f2a91bc-0", "type": "shape", "shape": "rect", "x": 0, "y": 0, "w": 80, "h": 40, "color": "#1e1e1e", "width": 2, "fill": "#a5d8ff", "outline": "none"}]
+        self.assertEqual(self.warned({"set": "3f2a", "props": {"fill": None}}), ["the shape 3f2a91bc " + self.LINED])
 
 
 class ThroughTest(AdviceCase):
