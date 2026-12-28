@@ -66,7 +66,8 @@ Markdown", and everyone in the room sees what it draws. malzeit itself holds no 
 
 Select something and say "this note" or "what I have selected", and tell the agent your screen name: it then asks your malzeit
 what is selected. To name one exact object, copy the first eight characters of its ID, which the inspector shows
-beside what is selected, and say "make 3f2a91bc green".
+beside what is selected, and say "make 3f2a91bc green". You can also say "look at what I just changed": the agent's tool tells it what others did
+since it last read the board, and who.
 
 The folder `agent/malzeit-room` in the unpacked zip is all it needs, with Python 3.9 or later. For Claude Code, copy
 it to your skills:

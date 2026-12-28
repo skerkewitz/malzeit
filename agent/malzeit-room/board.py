@@ -689,15 +689,22 @@ def left_after_undo(own: dict[str, Object], earlier: dict[str, Object], patches:
     return out
 
 
+def follows_others(was: Object, obj: Object) -> set[str]:
+    """The properties of `obj` that follow other objects, so that a difference from `was` is no change of `obj` itself:
+    the places of a connector's stuck ends, and the frame they lead it into."""
+    out: set[str] = set()
+    if obj.get("type") == "connector":
+        for end, place in (("start", ("x1", "y1")), ("end", ("x2", "y2"))):
+            if obj.get(end) and obj.get(end) == was.get(end):
+                out.update(place, ("frame",))
+    return out
+
+
 def changed_by_others(own: Object, obj: Object) -> list[str]:
     """The properties of `obj` that are not as the agent left them in `own`. What changes by itself when
     somebody changes another object is not told: the drawing order, and a connector's stuck ends with
     the frame they lead it into."""
-    ignored = {"order"}
-    if obj.get("type") == "connector":
-        for end, place in (("start", ("x1", "y1")), ("end", ("x2", "y2"))):
-            if obj.get(end) and obj.get(end) == own.get(end):
-                ignored.update(place, ("frame",))
+    ignored = {"order", *follows_others(own, obj)}
     return [k for k in {**own, **obj} if k not in ignored and own.get(k) != obj.get(k)]
 
 
