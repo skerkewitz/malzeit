@@ -7,13 +7,12 @@ import { boxOf, corners } from "../box";
 import { bindTo, followUps, keptOnOutline, outlinesIn, withBinding } from "../connectors";
 import { askewAlone, type Askew, keepsProportions, movedBy, scaledAlong, scaledBy, turnedBy } from "../dragged";
 import { normaliseBox } from "../geometry";
-import { heldAfter, innerFrames, isFrame, joins, uncovered } from "../frames";
+import { heldAfter, isFrame, joins, uncovered, untitledFrames } from "../frames";
 import { withContents } from "../frameTree";
 import { Groups } from "../groups";
-import { hiddenByFrames } from "../hidden";
+import { hiddenByFrames, tabsOf } from "../hidden";
 import { hits, insideShape } from "../hit";
 import { definitionOf } from "../objects";
-import { onTitle } from "../objects/frame";
 import { nameOf, targetOf } from "../boardLinks";
 import { checkAt, linkAt } from "../richText";
 import { MIN_CORNERS, withCornerAdded, withCorners, type CornerPoint } from "../polygon";
@@ -793,7 +792,7 @@ export class SelectTool implements Tool {
     }
     if (target?.type !== "text" && target?.type !== "note" && target?.type !== "frame") return;
     // Its name is not on the board to write in (frames spec, "Name a frame").
-    if (target.type === "frame" && innerFrames(this.ctx.board.objects).has(id)) return;
+    if (target.type === "frame" && untitledFrames(this.ctx.board.objects).has(id)) return;
     this.finish();
     if (target.type === "frame") {
       this.writing = this.ctx.openFrameName(id);
@@ -940,12 +939,12 @@ export class SelectTool implements Tool {
    * with `locked`. One that `also` accepts counts as hit too. */
   private objectAt(p: Point, wanted: (o: BoardObject) => boolean = () => true, locked = false, also: (o: BoardObject) => boolean = () => false): BoardObject | null {
     const all = this.ctx.board.objects;
-    const objects = uncovered(all, p.x, p.y);
-    const groups = new Groups(all);
-    const inner = innerFrames(all);
     const { zoom } = this.ctx.view();
+    const onTab = tabsOf(all, this.ctx.measure, zoom);
+    const objects = uncovered(all, p.x, p.y, onTab);
+    const groups = new Groups(all);
     const reach = ERASER_REACH / zoom;
-    const onIt = (o: BoardObject) => hits(o, p.x, p.y, reach, this.ctx.measure) || (isFrame(o) && !inner.has(o.id) && onTitle(o, p.x, p.y, this.ctx.measure, zoom));
+    const onIt = (o: BoardObject) => hits(o, p.x, p.y, reach, this.ctx.measure) || (isFrame(o) && onTab(o, p.x, p.y));
     for (let i = objects.length - 1; i >= 0; i--) {
       const o = objects[i];
       if (wanted(o) && (locked || !groups.locked(o.id)) && (this.writing || !this.ctx.editing.has(o.id)) && (onIt(o) || also(o))) return o;
@@ -987,8 +986,9 @@ export class SelectTool implements Tool {
 
   /** The topmost shape that is not locked whose outline `p` is inside. */
   private shapeAround(p: Point): BoardObject | null {
-    const groups = new Groups(this.ctx.board.objects);
-    const objects = uncovered(this.ctx.board.objects, p.x, p.y);
+    const all = this.ctx.board.objects;
+    const groups = new Groups(all);
+    const objects = uncovered(all, p.x, p.y, tabsOf(all, this.ctx.measure, this.ctx.view().zoom));
     for (let i = objects.length - 1; i >= 0; i--) {
       const o = objects[i];
       if (o.type === "shape" && !groups.locked(o.id) && !this.ctx.editing.has(o.id) && insideShape(o, p.x, p.y)) return o;

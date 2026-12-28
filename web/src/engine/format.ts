@@ -46,6 +46,7 @@ import type { Arranged, BoardEntry, BoardObject } from "./types";
  * - frames with a fill and an outline (ADR-6J68EGTA);
  * - the description and the tags of a board (ADR-6J6ERJ3R).
  * Version 22, of malzeit 0.17.0, adds:
+ * - frames whose title is hidden (ADR-6JE00JZ1);
  * - shapes with their text aligned right (ADR-6JDYV798).
  * Files with a higher one come from a newer malzeit. */
 export const FORMAT_VERSION = 22;
@@ -231,6 +232,7 @@ export function readBoard(data: unknown, options: { picturesElsewhere?: boolean 
   // - `fill`, `gradient`, `outline`, `color` and `width` of frames: without them one is white with a thin edge, as before (ADR-6J68EGTA).
   // - the entry of the description and the tags: a board without one has none (ADR-6J6ERJ3R).
   // Nor the one to version 22, which only adds:
+  // - `hideTitle` of frames: without it the title shows, as before (ADR-6JE00JZ1).
   // - `right` as the `textAlign` of shapes: no shape before it has that (ADR-6JDYV798).
   const compact = data.malzeit >= COMPACT_VERSION;
   for (const raw of data.objects) {

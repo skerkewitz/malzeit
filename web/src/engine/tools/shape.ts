@@ -5,6 +5,7 @@ import type { Change, Op } from "../board";
 import { takesWords } from "../connectorText";
 import { STICK_REACH, targetAt, withEndOn, type Target } from "../connectors";
 import { adopted, frameAround, nextFrameName } from "../frames";
+import { tabsOf } from "../hidden";
 import { constrainBox, normaliseBox } from "../geometry";
 import { isEven } from "../shapes";
 import { newEndsIn, newFormIn, newTextOn, reconnected, reshaped } from "../style";
@@ -29,7 +30,7 @@ export const MIN_DRAG_PIXELS = 3;
 
 /** The object an end of a line at (x, y) would stick to (connectors spec). */
 function stickTarget(ctx: ToolContext, x: number, y: number): Target | null {
-  return targetAt(ctx.board.objects, x, y, STICK_REACH / ctx.view().zoom, ctx.measure, ctx.editing);
+  return targetAt(ctx.board.objects, x, y, STICK_REACH / ctx.view().zoom, ctx.measure, ctx.editing, tabsOf(ctx.board.objects, ctx.measure, ctx.view().zoom));
 }
 
 /** `line`, recognised from a pen stroke, with the help that both ends of a line drawn with the line tool get

@@ -4,7 +4,6 @@ import type { Box } from "./box";
 import { drawObjects } from "./fades";
 import type { CanvasSize } from "./layers";
 import { definitionOf } from "./objects";
-import { FRAME_TEXT_COLOR } from "./objects/frame";
 import { lineLeft, type DiagramLook, type Paint, type Painter, type TextBlock, type TextRun } from "./painter";
 import type { Seg } from "./path";
 import { CanvasPainter, type PictureLook } from "./render";
@@ -28,7 +27,7 @@ const LETTER = 0.5;
 const TEXT_SHADE = 0.45;
 
 /** The names of frames, in pixels: their font, the space around them, and how many letters say something. */
-const LABEL = { size: 10, pad: 3, letters: 4 };
+const LABEL = { size: 10, pad: 3, letters: 4, color: "#495057" };
 
 interface Size {
   w: number;
@@ -242,7 +241,7 @@ export function createOverview(container: HTMLElement, context: OverviewContext)
       // Over what lies in the frame's corner.
       ctx.fillStyle = "rgba(255, 255, 255, 0.8)";
       ctx.fillRect(box.x + 1, box.y + 1, box.w - 1, box.h - 1);
-      ctx.fillStyle = FRAME_TEXT_COLOR;
+      ctx.fillStyle = LABEL.color;
       ctx.fillText(text, box.x + LABEL.pad, box.y + LABEL.pad);
     }
   }

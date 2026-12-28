@@ -162,3 +162,22 @@ test("Export text aligned right: it ends at the right of its area in an SVG and 
   expect(png[2] - 24).toBeCloseTo(Math.max(...onBoard.map((box) => box[2])), 0);
   expect(png[0] - 24).toBeCloseTo(Math.min(...onBoard.map((box) => box[0])), 0);
 });
+
+test("a file with both additions of version 22, a hidden frame title and a text aligned right, opens, saves and exports", { tag: "@regression" }, async ({ board }) => {
+  const frame = { id: "f", type: "frame", x: 250, y: 150, w: 400, h: 200, name: "Prices", fill: "#e9ecef" };
+  await open(board, [{ ...frame, hideTitle: true }, shape("s", 200, { textAlign: "right", frame: "f" })]);
+  const before = await board.objects();
+  expect(before).toMatchObject([{ hideTitle: true }, { textAlign: "right" }]);
+  const { name, data } = await save(board);
+  expect(data.malzeit).toBe(FORMAT_VERSION);
+  await open(board, [frame, shape("s", 200, { frame: "f" })]);
+  // The same words with neither: the title shows, and the text is in the middle.
+  const plain = (await exported(board, "Download SVG")).toString("utf8");
+  expect(plain).toContain(">Prices</text>");
+  expect(plain).not.toContain('text-anchor="end"');
+  await openFile(board, name, JSON.stringify(data));
+  await expect.poll(() => board.objects()).toEqual(before);
+  const svg = (await exported(board, "Download SVG")).toString("utf8");
+  expect(svg).not.toContain(">Prices</text>");
+  expect(svg).toMatch(/text-anchor="end"[^>]*>\s*<text x="592"[^>]*>HIM</);
+});

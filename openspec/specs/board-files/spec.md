@@ -606,3 +606,11 @@ empty when another is about to take its place.
 #### Scenario: Only a description to lose
 - **WHEN** the user describes an empty board and opens a file
 - **THEN** malzeit asks whether to replace the unsaved changes
+
+### Requirement: Hidden titles in a file
+That the title of a frame is hidden SHALL be saved and come back, also from the clipboard, from the browser and in a room. Files are written in format version 22 or
+higher from then on. Frames in older files SHALL show their titles.
+
+#### Scenario: Save and open a frame with a hidden title
+- **WHEN** the user saves a board with a frame whose title is hidden and one whose title shows, and opens the file again
+- **THEN** both are as before
