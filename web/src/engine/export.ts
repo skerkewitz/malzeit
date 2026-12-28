@@ -10,14 +10,14 @@ import { drawObjects } from "./fades";
 import { fitInto, withRootAttributes } from "./mermaid";
 import { definitionOf } from "./objects";
 import { pictureBox } from "./objects/image";
-import { DIAGRAM_ERROR, DIAGRAM_ERROR_TEXT, glyphTop, HALF_LEADING, PLACEHOLDER, SHADOW, type DiagramLook, type GradientFill, type Paint, type Painter, type TextBlock, type TextRun } from "./painter";
+import { DIAGRAM_ERROR, DIAGRAM_ERROR_TEXT, glyphTop, HALF_LEADING, LEFT_OF_X, PLACEHOLDER, SHADOW, type DiagramLook, type GradientFill, type Paint, type Painter, type TextBlock, type TextRun } from "./painter";
 import { svgPath, type Seg } from "./path";
 import { dataUrl, type Picture } from "./picture";
 import { CanvasPainter, type PictureLook } from "./render";
 import { HOLDS, shadowFilter, THROWS, type Caster } from "./shadow";
 import { embeddedFonts, UsedCharacters } from "./fonts";
 import { familyOf, FONT_FAMILY, weightOf, type FontStyle, type Measure } from "./text";
-import type { BoardObject, ImageObject, MermaidObject, Shadow } from "./types";
+import type { BoardObject, ImageObject, MermaidObject, Shadow, TextAlign } from "./types";
 
 /** The room around what is drawn of the objects, in board units. */
 export const EXPORT_MARGIN = 24;
@@ -270,13 +270,13 @@ class SvgPainter implements Painter {
   }
 
   text(block: TextBlock): void {
-    const { lines, size, family, color, centred, within } = block;
+    const { lines, size, family, color, align = "left", within } = block;
     const style: FontStyle = { family };
-    const x = centred ? middleOf(block.x, size, block) : block.x;
+    const x = anchorOf(block.x, align, size, block);
     for (const line of lines) this.used.add(line, style);
     const clip = within ? this.clip(within) : "";
     const placed = lines.map((t, i) => ({ text: t, x, y: glyphTop(block, i) + this.ascent(size, style) }));
-    this.body.push(...textGroup(`${colored("fill", color)}${centred ? ' text-anchor="middle"' : ""}${clip}${letters(block)}`, familyOf(style), size, placed));
+    this.body.push(...textGroup(`${colored("fill", color)}${ANCHORS[align]}${clip}${letters(block)}`, familyOf(style), size, placed));
   }
 
   /** One `text` element per run, each with its own font, in a group that carries the colour. */
@@ -291,7 +291,7 @@ class SvgPainter implements Painter {
         this.used.add(r.text, r.font);
         const family = familyOf(r.font);
         const font = `${letters(r.font)}${r.font.italic ? ' font-style="italic"' : ""}${family === common ? "" : ` font-family="${attr(family)}"`}`;
-        const element = `<text x="${n(r.middle === undefined ? r.x : middleOf(r.middle, r.size, r.font))}" y="${n(r.top + HALF_LEADING * r.size + this.ascent(r.size, r.font))}" font-size="${n(r.size)}"${r.color ? ` ${colored("fill", r.color)}` : ""}${r.middle === undefined ? "" : ' text-anchor="middle"'}${font} xml:space="preserve" style="white-space: pre">${text(r.text)}</text>`;
+        const element = `<text x="${n(r.anchor ? anchorOf(r.anchor.x, r.anchor.align, r.size, r.font) : r.x)}" y="${n(r.top + HALF_LEADING * r.size + this.ascent(r.size, r.font))}" font-size="${n(r.size)}"${r.color ? ` ${colored("fill", r.color)}` : ""}${ANCHORS[r.anchor?.align ?? "left"]}${font} xml:space="preserve" style="white-space: pre">${text(r.text)}</text>`;
         return r.link ? this.linkAround(r.link, element) : element;
       }),
       "</g>",
@@ -356,8 +356,11 @@ function letters(style: FontStyle): string {
   return `${weight === "normal" ? "" : ` font-weight="${weight}"`}${style.spacing ? ` letter-spacing="${style.spacing}em"` : ""}`;
 }
 
-/** Where a line in the middle of `x` is anchored: a viewer counts the room after its last letter to it. */
-const middleOf = (x: number, size: number, { spacing = 0 }: FontStyle): number => x + (spacing * size) / 2;
+/** The attribute that places a line by its middle or its right end. */
+const ANCHORS: Record<TextAlign, string> = { left: "", center: ' text-anchor="middle"', right: ' text-anchor="end"' };
+
+/** Where a line placed by `x` is anchored: a viewer counts the room after its last letter to it. */
+const anchorOf = (x: number, align: TextAlign, size: number, { spacing = 0 }: FontStyle): number => x + LEFT_OF_X[align] * spacing * size;
 
 /** The attributes that paint with `color`, its opacity apart: programs that know only SVG 1.1 read no
  * "#rrggbbaa". */

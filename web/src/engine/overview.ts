@@ -5,7 +5,7 @@ import { drawObjects } from "./fades";
 import type { CanvasSize } from "./layers";
 import { definitionOf } from "./objects";
 import { FRAME_TEXT_COLOR } from "./objects/frame";
-import type { DiagramLook, Paint, Painter, TextBlock, TextRun } from "./painter";
+import { lineLeft, type DiagramLook, type Paint, type Painter, type TextBlock, type TextRun } from "./painter";
 import type { Seg } from "./path";
 import { CanvasPainter, type PictureLook } from "./render";
 import { fontFor, LINE_HEIGHT, type Measure } from "./text";
@@ -100,11 +100,12 @@ class SmallPainter extends CanvasPainter {
   /** Too small to be seen, and the map is to be quick (overview-map spec). */
   override shadows(): void {}
 
-  override text({ lines, x, top, size, color, centred }: TextBlock): void {
+  override text(block: TextBlock): void {
+    const { lines, top, size, color } = block;
     this.shaded(TEXT_SHADE, () =>
       lines.forEach((line, i) => {
         const w = line.length * size * LETTER;
-        this.bar(centred ? x - w / 2 : x, top + i * size * LINE_HEIGHT, w, size, color);
+        this.bar(lineLeft(block, w), top + i * size * LINE_HEIGHT, w, size, color);
       }),
     );
   }

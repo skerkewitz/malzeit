@@ -86,7 +86,7 @@ describe("in a file", () => {
     const text = serializeBoard(board.entries());
     expect(text.split("\n").slice(0, 5)).toEqual([
       "{",
-      '"malzeit":21',
+      '"malzeit":22',
       ',"objects":[',
       '{"id":"about","type":"about","description":"How login works","tag:api":"API","tag:login":"Login"}',
       ',{"id":"grid","type":"grid","on":true,"step":20}',

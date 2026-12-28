@@ -5,7 +5,7 @@ import type { DiagramState } from "./mermaid";
 import type { Seg } from "./path";
 import type { Caster } from "./shadow";
 import { LINE_HEIGHT, type Face, type FontStyle } from "./text";
-import type { ImageObject, MermaidObject, Shadow } from "./types";
+import type { ImageObject, MermaidObject, Shadow, TextAlign } from "./types";
 
 /** Where the glyphs of a line start below the top of its line box, as in a textarea. */
 export const HALF_LEADING = (LINE_HEIGHT - 1) / 2;
@@ -41,12 +41,13 @@ export interface Paint {
 /** Lines of text below each other, the first line box's top at `top`. */
 export interface TextBlock extends Face {
   lines: string[];
-  /** The left end of the lines, or their middle with `centred`. */
+  /** The left end of the lines, or their middle or right end, as `align` says. */
   x: number;
   top: number;
   size: number;
   color: string;
-  centred?: boolean;
+  /** Where `x` is in the lines; "left" when left out. */
+  align?: TextAlign;
   /** What sticks out of this box is cut off. */
   within?: Box;
 }
@@ -62,9 +63,9 @@ export interface TextRun {
   color?: string;
   /** The checked address the run links to; the SVG makes it a link. */
   link?: string;
-  /** The middle of a run that is a centred line by itself. The SVG centres the text there, so it
-   * stays in the middle in a program whose font is wider or narrower. */
-  middle?: number;
+  /** The middle or right end of a run that is a line by itself, centred or aligned right. The SVG places the text by it, so it
+   * stays there in a program whose font is wider or narrower. */
+  anchor?: { x: number; align: "center" | "right" };
 }
 
 export interface Painter {
@@ -97,6 +98,12 @@ export interface Painter {
 
 /** What a diagram shows: its drawing, or why there is none yet. */
 export type DiagramLook = (o: MermaidObject) => DiagramState;
+
+/** The share of a line that lies left of the `x` it is placed by. */
+export const LEFT_OF_X: Record<TextAlign, number> = { left: 0, center: 0.5, right: 1 };
+
+/** The left end of a line of `block` that is `w` wide. */
+export const lineLeft = ({ x, align = "left" }: Pick<TextBlock, "x" | "align">, w: number): number => x - LEFT_OF_X[align] * w;
 
 /** The top of line `i` of `block`, where its glyphs start. */
 export function glyphTop(block: TextBlock, i: number): number {

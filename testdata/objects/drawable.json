@@ -1,6 +1,7 @@
 [
   {"name": "A plain rectangle", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2}},
   {"name": "A shape with everything a shape can have", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "text": "Step\n**one**", "textColor": "#ffffffcc", "textSize": 16, "textAlign": "left", "fit": "grow", "font": "serif", "weight": "semibold", "letterSpacing": -0.05, "markdown": true, "cutCode": true, "fill": "#a5d8ff80", "outline": "dashed", "radius": [0, 16, 4, 9999], "meaning": "step", "keepRatio": true}},
+  {"name": "A shape with its text aligned right", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "text": "12.50", "textAlign": "right"}},
   {"name": "A shape without a size", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 0, "h": 0, "color": "#1e1e1e", "width": 2}},
   {"name": "Text that runs out of its shape, a dotted outline and one radius", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "fit": "overflow", "outline": "dotted", "radius": 16}},
   {"name": "A filled shape without an outline", "object": {"id": "o", "type": "shape", "shape": "rect", "x": 10, "y": 20, "w": 120, "h": 80, "color": "#1e1e1e", "width": 2, "fill": "#a5d8ff", "outline": "none"}},

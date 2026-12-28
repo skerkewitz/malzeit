@@ -6,7 +6,7 @@ import { drawObjects } from "./fades";
 import { fitInto } from "./mermaid";
 import { definitionOf } from "./objects";
 import { pictureBox } from "./objects/image";
-import { DIAGRAM_ERROR, DIAGRAM_ERROR_TEXT, glyphTop, HALF_LEADING, PLACEHOLDER, SHADOW, type DiagramLook, type GradientFill, type Paint, type Painter, type TextBlock, type TextRun } from "./painter";
+import { DIAGRAM_ERROR, DIAGRAM_ERROR_TEXT, glyphTop, HALF_LEADING, LEFT_OF_X, PLACEHOLDER, SHADOW, type DiagramLook, type GradientFill, type Paint, type Painter, type TextBlock, type TextRun } from "./painter";
 import { tracePath, type Seg } from "./path";
 import type { Caster } from "./shadow";
 import { drawShadows, type ShadowPictures } from "./shadowPictures";
@@ -206,9 +206,10 @@ export class CanvasPainter implements Painter {
     this.clipped(block.within);
     ctx.font = fontFor(block.size, block);
     this.setRoom(block.size, block);
-    if (block.centred) ctx.textAlign = "center";
-    // The browser counts the room after the last letter to the line, which is centred without it.
-    const x = block.x + (block.centred ? ((block.spacing ?? 0) * block.size) / 2 : 0);
+    const { align = "left" } = block;
+    ctx.textAlign = align;
+    // The browser counts the room after the last letter to the line, which is placed without it.
+    const x = block.x + LEFT_OF_X[align] * (block.spacing ?? 0) * block.size;
     ctx.textBaseline = "top";
     ctx.fillStyle = block.color;
     block.lines.forEach((line, i) => ctx.fillText(line, x, glyphTop(block, i)));

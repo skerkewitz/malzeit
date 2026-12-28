@@ -424,9 +424,9 @@ export function retextSizedTo(object: BoardObject, size: number): BoardObject {
   return next;
 }
 
-/** A shape whose text is centred or aligned left; anything else is left as it is. */
+/** A shape whose text is centred or aligned left or right; anything else is left as it is. */
 export function realigned(object: BoardObject, align: TextAlign): BoardObject {
-  if (object.type !== "shape" || !["center", "left"].includes(align)) return object;
+  if (object.type !== "shape" || !["left", "center", "right"].includes(align)) return object;
   const next = { ...object };
   if (align === "center") delete next.textAlign;
   else next.textAlign = align;

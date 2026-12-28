@@ -193,6 +193,12 @@ class LabelTest(AdviceCase):
         self.assertEqual(self.warned(self.label("left", 0, 0, "Env Velo", w=200, textAlign="left"), near), [])
         self.board = []
         self.assert_one(self.warned(self.label("left", 0, 0, "Env Velo", w=200, textAlign="left"), {"add": {**near["add"], "x": 30}}), '"left" and "near"')
+        # At the right the words end at 192.
+        beside = self.label("beside", 0, 0, "Gain", w=60)
+        self.board = []
+        self.assertEqual(self.warned(self.label("right", 0, 0, "Env Velo", w=200, textAlign="right"), beside), [])
+        self.board = []
+        self.assert_one(self.warned(self.label("right", 0, 0, "Env Velo", w=200, textAlign="right"), {"add": {**beside["add"], "x": 110}}), '"right" and "beside"')
 
     def test_a_turned_label(self):
         # Its words run downwards in the middle of its box, from about 20 to 80 at x = 50.

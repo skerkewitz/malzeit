@@ -23,8 +23,9 @@ export interface TextLayout {
 /** Wraps `text` to `width` at font size `size`: typed line breaks stay, lines break at spaces,
  * and a word longer than a line is broken between characters (like CSS pre-wrap with
  * overflow-wrap: anywhere). With `inWords` lines break after hyphens as well, as those of a text do
- * (ADR-6J0Y5C5V). */
-export function wrapText(text: string, width: number, size: number, measure: Measure, inWords = false): string[] {
+ * (ADR-6J0Y5C5V). With `hang` the spaces at which a line wraps are left out, as a browser's field lets them hang
+ * over; those before a typed break stay. */
+export function wrapText(text: string, width: number, size: number, measure: Measure, inWords = false, hang = false): string[] {
   const lines: string[] = [];
   for (const paragraph of splitLines(text)) {
     let line = "";
@@ -36,7 +37,7 @@ export function wrapText(text: string, width: number, size: number, measure: Mea
         started = true;
         if (measure(line, size) <= width) continue;
       } else {
-        lines.push(line);
+        lines.push(hang ? line.replace(/ +$/, "") : line);
         line = word;
       }
       // The line is a single word that is too long: break it between characters.
@@ -60,11 +61,11 @@ export function blockHeight(lineCount: number, size: number): number {
 /**
  * The lines of `text` in an area `w` by `h`. `shrink` gives the largest size up to `size` at
  * which they fit; `grow` and `overflow` keep `size` and wrap to the width, however tall the
- * lines become.
+ * lines become. `hang` as for wrapText.
  */
-export function layoutText(text: string, w: number, h: number, size: number, fit: TextFit, measure: Measure): TextLayout {
+export function layoutText(text: string, w: number, h: number, size: number, fit: TextFit, measure: Measure, hang = false): TextLayout {
   const width = Math.max(1, w);
-  const layout = (s: number): TextLayout => ({ size: s, lines: wrapText(text, width, s, measure) });
+  const layout = (s: number): TextLayout => ({ size: s, lines: wrapText(text, width, s, measure, false, hang) });
   const largest = layout(size);
   if (fit !== "shrink") return largest;
   const height = Math.max(1, h);
