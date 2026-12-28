@@ -678,6 +678,13 @@ and how to search a folder of files for them.
 - **WHEN** the agent adds a tag of 31 characters
 - **THEN** the change is refused with the limit, and nothing changes
 
+### Requirement: Hidden titles from the tool
+The tool SHALL take `hideTitle` for a frame, and SHALL give it when it reads one whose title is hidden. The agent SHALL find such a frame by its name.
+
+#### Scenario: The agent hides a title
+- **WHEN** the agent sets `hideTitle` for a frame and takes a picture of the frame by its name
+- **THEN** the people see no tab at it, and the picture shows none
+
 ### Requirement: Point at something
 On request, the tool SHALL show the people in the room an object or a place on the board with the agent's pointer. An object SHALL be
 found as in "Refer to objects". Several objects SHALL be shown one after the other in the order given. Pointing SHALL change neither the

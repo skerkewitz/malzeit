@@ -509,6 +509,8 @@ test("make the fixtures of this version", async ({ page }) => {
     await row("Fill", "Light blue", "Linear fill");
     await row("Outline", "Red");
     await row("Stroke", "Dashed");
+    // From format 22: its title is hidden.
+    await press(page, "Hide title");
     await page.keyboard.press("Escape");
     await page.keyboard.press("v");
   }

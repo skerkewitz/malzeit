@@ -86,7 +86,7 @@ describe("in a file", () => {
     const text = serializeBoard(board.entries());
     expect(text.split("\n").slice(0, 5)).toEqual([
       "{",
-      '"malzeit":21',
+      '"malzeit":22',
       ',"objects":[',
       '{"id":"about","type":"about","description":"How login works","tag:api":"API","tag:login":"Login"}',
       ',{"id":"grid","type":"grid","on":true,"step":20}',
@@ -104,7 +104,7 @@ describe("in a file", () => {
 
   it("a connector cannot stick to them", () => {
     const line = { id: "l", type: "connector", x1: 0, y1: 0, x2: 9, y2: 9, color: "#1e1e1e", width: 2, start: { id: "about", fx: 0, fy: 0 } };
-    const opened = parseBoard(JSON.stringify({ malzeit: 21, objects: [LOGIN, line] }));
+    const opened = parseBoard(JSON.stringify({ malzeit: 22, objects: [LOGIN, line] }));
     expect("error" in opened ? opened : opened.objects[1]).not.toHaveProperty("start");
   });
 
@@ -120,7 +120,7 @@ describe("from outside", () => {
 
   it.each(cases.map((c) => [c.name, c] as const))("%s", (_, { entry, taken }) => {
     expect(checkedEntry(entry)).toEqual(taken ? entry : null);
-    expect(parseBoard(JSON.stringify({ malzeit: 21, objects: [entry] }))).toEqual(taken ? { objects: [entry], pictures: [] } : { error: "invalid" });
+    expect(parseBoard(JSON.stringify({ malzeit: 22, objects: [entry] }))).toEqual(taken ? { objects: [entry], pictures: [] } : { error: "invalid" });
   });
 
   it("they are taken without what malzeit does not know, and only under their id", () => {

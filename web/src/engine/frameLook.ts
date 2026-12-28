@@ -11,7 +11,7 @@ import type { BoardObject, FrameObject, ShapeObject } from "./types";
 export const EDGE_COLOR = "#adb5bd";
 /** The width of an outline that was given no other: at 100% as wide as the thin edge. */
 const FIRST_WIDTH = 1;
-const WHITE = "#ffffff";
+export const WHITE = "#ffffff";
 
 type Look = Pick<FrameObject, "fill" | "gradient" | "outline" | "color" | "width">;
 

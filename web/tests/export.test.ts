@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EXPORT_MARGIN, exportArea, PICTURE_SIDE, pictureArea, pictureScale, pngScale, PNG_MAX_SIDE, toSvg } from "../src/engine/export";
 import { HALF_LEADING } from "../src/engine/painter";
-import { TITLE_HEIGHT } from "../src/engine/objects/frame";
+import { TAB_HEIGHT } from "../src/engine/objects/frame";
 import { LINE_HEIGHT, type Measure } from "../src/engine/text";
 import type { DiagramState } from "../src/engine/mermaid";
 import { pictureFrom, toBase64 } from "../src/engine/picture";
@@ -85,7 +85,7 @@ describe("exportArea", () => {
   });
 
   it("holds the title of a frame where it is drawn", () => {
-    expect(beyond([frame], frame)).toEqual([0.5, TITLE_HEIGHT, 0.5, 0.5]);
+    expect(beyond([frame], frame)).toEqual([0.5, TAB_HEIGHT + 0.5, 0.5, 0.5]);
     expect(exportArea([frame], measure, new Set(["f"]))).toEqual({ x: -24.5, y: -24.5, w: 449, h: 349 });
   });
 
@@ -129,7 +129,7 @@ describe("a picture of the board for an agent", () => {
   it("shows the area asked for, or one frame", () => {
     const area = { x: 5, y: 6, w: 70, h: 80 };
     expect(pictureArea([rect], { area }, measure)).toBe(area);
-    expect(pictureArea([rect, { ...frame, w: 200, h: 100 }], { frame: "f" }, measure)).toEqual({ x: -24.5, y: -24 - TITLE_HEIGHT, w: 249, h: 148.5 + TITLE_HEIGHT });
+    expect(pictureArea([rect, { ...frame, w: 200, h: 100 }], { frame: "f" }, measure)).toEqual({ x: -24.5, y: -24.5 - TAB_HEIGHT, w: 249, h: 149 + TAB_HEIGHT });
   });
 
   it("is none for an empty board, a frame that is gone and an object that is no frame", () => {
@@ -142,7 +142,7 @@ describe("a picture of the board for an agent", () => {
     const area = pictureArea([frame], null, measure)!;
     const scale = pictureScale(area);
     expect(area.w * scale).toBeCloseTo(PICTURE_SIDE);
-    expect((frame.y - area.y) * scale).toBeGreaterThan(TITLE_HEIGHT);
+    expect((frame.y - area.y) * scale).toBeGreaterThan(TAB_HEIGHT);
   });
 });
 

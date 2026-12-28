@@ -195,8 +195,8 @@ every connector of the bar.
 ### Requirement: The More menu
 More SHALL open a menu of actions on the bar's objects with their keys (Command for Ctrl on
 macOS): Copy (Ctrl+C), Cut (Ctrl+X), Duplicate (Ctrl+D); Edit text (Enter) for one shape, note, text
-or connector, and Edit text at start and end for a connector, Edit source for one Mermaid diagram,
-Rename for an outer frame; the arranging items; Export… (Ctrl+Shift+E); and Delete (Delete) last. An item
+or connector, Edit text at start and end for a connector, Edit source for one Mermaid diagram,
+Rename for a frame with a tab; the arranging items; Export… (Ctrl+Shift+E); and Delete (Delete) last. An item
 SHALL act on the bar's objects, also a pinned bar's. Escape or a click elsewhere SHALL only close it.
 
 #### Scenario: The items and their keys
