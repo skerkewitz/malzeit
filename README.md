@@ -69,6 +69,10 @@ what is selected. To name one exact object, copy the first eight characters of i
 beside what is selected, and say "make 3f2a91bc green". You can also say "look at what I just changed": the agent's tool tells it what others did
 since it last read the board, and who.
 
+Ask "which box do you mean?", and the agent points: its pointer goes to the object and draws a trail round it that fades, as with
+your laser pointer. It moves nobody's view
+([ADR-6JDZVTSS](docs/adr/6JDZVTSS-an-agent-points-with-its-pointer-and-a-laser-trail.md)).
+
 The folder `agent/malzeit-room` in the unpacked zip is all it needs, with Python 3.9 or later. For Claude Code, copy
 it to your skills:
 

@@ -11,6 +11,7 @@
     python3 room.py look [file] [--frame ...]          a picture of the board, as a PNG file
     python3 room.py selection <name> [--full] [--relative]
                                                        what the person of that screen name has selected
+    python3 room.py point <object> ... [--seconds 5]   shows the people an object, or a place with --at X Y
     python3 room.py undo                               take back the last change
     python3 room.py leave
 
@@ -31,6 +32,7 @@ import math
 import os
 import re
 import secrets
+import select
 import shutil
 import signal
 import socket
@@ -43,12 +45,13 @@ import urllib.parse
 import urllib.request
 import uuid
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import about
 from advice import estimate, only_moved, warnings
 from board import Refused, apply_patches, frame_around, holders, in_order, left_after_undo, left_by_agent, named, prepare, relative_to, shown, steps_of, taking_back
 from objects import TYPES, VERSION
+from pointing import LONGEST, SECONDS, SEND_EVERY, SHORTEST, TOGETHER, Leg, Target, seconds_for, target_at, target_of
 from since import Since, told
 
 LINK = re.compile(r"(https?://[^/?#\s]+)/r/([0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})/?(?:[?#].*)?")
@@ -72,6 +75,9 @@ NO_SELECTION = {
     "nobody": "%s's malzeit cannot tell what is selected: the page is gone or from an older malzeit; ask your user to open the room's link again (or to reload it), and try again",
     "no-answer": "%s's malzeit did not answer in time, so what is selected is not known; ask your user to bring its tab to the front, and try again",
 }
+TAKE_AWAY = 10.0
+"""Seconds the tool tries to take its pointer away: by then the server counts an agent it does not hear as gone."""
+BROKEN_OFF = "the pointing was broken off"
 MAX_COMMAND = 32 * 1024 * 1024
 """The largest command in bytes: above the largest request a room takes."""
 
@@ -126,6 +132,9 @@ class Session:
         self.changed = threading.Condition()
         self.command = threading.Lock()
         self.looking = threading.Lock()
+        self.pointing = threading.Lock()
+        self.trails = 0
+        """The number of the last trail."""
         self.awaited: str | None = None
         """The picture or the selection a command waits for, by the id of its question."""
         self.arrived: dict[str, Any] | None = None
@@ -261,7 +270,8 @@ class Session:
 
     # --- the commands --------------------------------------------------------------------
 
-    def answer(self, request: dict[str, Any]) -> Any:
+    def answer(self, request: dict[str, Any], stopped: Callable[[], bool] = lambda: False) -> Any:
+        """Does what `request` asks. `stopped` says whether the command that waits for the answer was interrupted."""
         if request.get("do") == "here":
             return True  # also while the connection is down: the stay goes on
         asking = {"look": self.look, "selection": self.selection}.get(request.get("do", ""))
@@ -271,6 +281,8 @@ class Session:
                 if not self.connected:
                     raise Refused("there is no connection to the room at the moment; try again")
             return asking(request)
+        if request.get("do") == "point":
+            return self.point(request, stopped)  # beside the others too: it takes seconds
         commands = {"read": self.read, "changes": self.changes, "change": self.change, "try": self.change, "undo": self.undo, "leave": self.leave}
         with self.command:
             command = commands.get(request.get("do", ""))
@@ -418,6 +430,97 @@ class Session:
             answer["not_on_the_board"] = gone
         return answer
 
+    def point(self, request: dict[str, Any], stopped: Callable[[], bool]) -> dict[str, Any]:
+        """Shows the people objects, one after the other, or a place (room-agent spec, "Point at something")."""
+        with self.changed:
+            if not self.connected:
+                raise Refused("there is no connection to the room at the moment; try again")
+            if not self.others():
+                raise Refused("nobody else is in the room, so nobody would see it")
+            held = {o["id"]: o for o in in_order(self.board)}
+        wanted: list[tuple[dict[str, Any], str | None]] = [({"object": name}, object_named(held, name, self.names)) for name in request["objects"]]
+        if request.get("at"):
+            wanted = [({"at": request["at"]}, None)]
+        for what, object_id in wanted:
+            if object_id is not None and target_of(held[object_id], held, []) is None:
+                raise Refused("where %r is on the board cannot be told" % what["object"])
+        if not self.pointing.acquire(blocking=False):
+            raise Refused("you are pointing at something already; wait until that is over")
+        # The trails of this command, for the message that takes them away.
+        trails: list[int] = []
+        whole = False
+        try:
+            shown_at: list[dict[str, Any]] = []
+            origin = None
+            for what, object_id in wanted:
+                target = self.target(what, object_id)
+                if target is None:
+                    shown_at.append({**what, "no_longer_on_the_board": True})
+                    continue
+                leg = Leg(target, request["seconds"], origin)
+                self.trails += 1
+                shown_at.append({**what, "outside_the_view_of": self.show(leg, trails, stopped)})
+                origin = target.way[-1]
+            whole = True
+        finally:
+            self.take_away(trails, whole)
+            self.pointing.release()
+            if self.over is not None:  # a message that went after the agent had left was refused for that
+                raise Refused(BROKEN_OFF) from None
+        with self.changed:
+            return {"pointed_at": shown_at, "view_not_known_of": [name for client, name in self.watching().items() if client not in self.views]}
+
+    def watching(self) -> dict[str, str]:
+        """The people who could see where the agent points, by client: other agents see nothing."""
+        return {client: name for client, name in self.people.items() if client != self.client and not name.endswith(MARK)}
+
+    def target(self, what: dict[str, Any], object_id: str | None) -> Target | None:
+        """Where to point now, None when the object is gone meanwhile."""
+        with self.changed:
+            held = {o["id"]: o for o in self.board}
+            views = list(self.views.values())
+        if object_id is None:
+            return target_at(*what["at"], views)
+        return target_of(held[object_id], held, views) if object_id in held else None
+
+    def show(self, leg: Leg, trails: list[int], stopped: Callable[[], bool]) -> list[str]:
+        """Points at one target and gives who did not have it in view. The trail before it ends with the first message."""
+        ended = [{"id": trail, "points": [], "ended": True} for trail in trails[-1:]]
+        trails.append(self.trails)
+        start = time.monotonic()
+        before, last = 0.0, None
+        while True:
+            now = time.monotonic() - start
+            if self.over is not None or stopped():
+                raise Refused(BROKEN_OFF)
+            if now >= leg.length:
+                break
+            pointer = dict(zip("xy", (round(v, 2) for v in leg.pointer(now))))
+            points = leg.trail(before, now)
+            if points or ended or pointer != last:
+                self.post(presence(pointer, ended + ([{"id": trails[-1], "points": points}] if points else [])))
+                ended = []
+            before, last = now, pointer
+            time.sleep(max(0.0, SEND_EVERY - (time.monotonic() - start - now)))
+        with self.changed:
+            return [name for client, name in self.watching().items() if client in self.views and not leg.target.seen_in(self.views[client])]
+
+    def take_away(self, trails: list[int], whole: bool) -> None:
+        """Takes the pointer away. The last trail fades when the pointing is over, and goes at once when it was broken off."""
+        if whole:
+            pieces = [{"id": trail, "points": [], "ended": True} for trail in trails[-1:]]
+        else:
+            pieces = [{"id": trail, "points": [], "dropped": True} for trail in trails[-2:]]  # the one before may still fade
+        end = time.monotonic() + TAKE_AWAY
+        while trails and self.over is None:  # who has left took the pointer along
+            try:
+                return self.post(presence(None, pieces))
+            except Refused:
+                if time.monotonic() > end:
+                    return
+                with self.changed:
+                    self.changed.wait_for(lambda: self.over is not None, 0.5)
+
     def asked(self, question: dict[str, Any], topic: str, no_answer: str) -> dict[str, Any]:
         """Asks the room `question`, one at a time, and waits for what an open page answers. `topic` says
         what a server too old for it cannot give."""
@@ -489,6 +592,21 @@ class Session:
         return {"left": True}
 
 
+def presence(pointer: dict[str, float] | None, trails: list[dict[str, Any]]) -> dict[str, Any]:
+    """The message by which the others see the agent's pointer. It has no view, so nobody who follows the agent is moved."""
+    return {"type": "presence", "pointer": pointer, "view": None, "editing": None, "laser": trails}
+
+
+def object_named(held: dict[str, dict[str, Any]], wanted: str, names: dict[str, str]) -> str:
+    """The id of the object `wanted` stands for: its id, the name the agent gave it or the start of its id."""
+    if wanted in held:
+        return wanted
+    found = [i for i in [named(wanted, names, held)] if i] or [i for i in held if wanted and i.startswith(wanted)]
+    if len(found) != 1:
+        raise Refused("%s has the name %r or an id that starts with it" % ("more than one object" if found else "no object", wanted))
+    return found[0]
+
+
 def frame_named(board: list[dict[str, Any]], wanted: str, names: dict[str, str]) -> str:
     """The id of the frame `wanted` stands for: its id, the name the agent gave it, its title or the
     start of its id."""
@@ -536,7 +654,7 @@ def ask(request: dict[str, Any]) -> Any:
     nobody = Refused("not in a room; first run `join <room link>` in the background")
     try:
         state = json.loads((state_folder() / "room.json").read_text(encoding="utf-8"))
-        line = socket.create_connection(("127.0.0.1", state["port"]), timeout=2 * WAIT + LOOK_WAIT)
+        line = socket.create_connection(("127.0.0.1", state["port"]), timeout=2 * WAIT + LOOK_WAIT + request.get("takes", 0))
     except (OSError, ValueError, KeyError, TypeError):
         raise nobody from None
     with line:
@@ -598,8 +716,13 @@ class Desk:
                 return
             if not known:
                 return
+
+            def stopped() -> bool:
+                # The command sends nothing after its request, so what can be read is that it ended.
+                return bool(select.select([line], [], [], 0)[0])
+
             try:
-                answer = {"ok": self.session.answer(request)}
+                answer = {"ok": self.session.answer(request, stopped)}
             except Refused as refused:
                 answer = {"refused": str(refused)}
             except Exception as error:  # a fault in one command must not end the stay in the room
@@ -629,8 +752,9 @@ def join(link: str, name: str) -> int:
         session.end("stopped")
     finally:
         desk.close()
-        if session.looking.locked():
-            time.sleep(0.2)  # the answer to `look` or `selection`, that nothing comes, is on its way
+        if session.looking.locked() or session.pointing.locked():
+            session.pointing.acquire(timeout=2)  # it notices with its next message
+            time.sleep(0.2)  # the answer to `look`, `selection` or `point`, that nothing comes, is on its way
         session.tidy()
     if session.over == "":
         time.sleep(0.2)  # the answer to `leave` is on its way
@@ -669,6 +793,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("name", help="the person's screen name")
     p.add_argument("--full", action="store_true", help="with every point of the handwriting")
     p.add_argument("--relative", action="store_true", help="places count from the top left corner of the frame an object is in")
+    p = commands.add_parser("point", help="show the people in the room an object or a place, with your pointer")
+    p.add_argument("objects", nargs="*", metavar="object", help="its id, the name you gave it, or the start of its id; several are shown one after the other")
+    p.add_argument("--at", nargs=2, type=float, metavar=("X", "Y"), help="this place on the board, in place of an object")
+    p.add_argument("--seconds", type=float, default=SECONDS, help="how long the pointer stays at each, %g to %g; without it, %g" % (SHORTEST, LONGEST, SECONDS))
     commands.add_parser("undo", help="take back your last change")
     commands.add_parser("leave", help="leave the room")
     args = vars(parser.parse_args(argv))
@@ -689,6 +817,16 @@ def main(argv: list[str] | None = None) -> int:
             area = args["area"]
             if area and not (all(map(math.isfinite, area)) and area[2] > 0 and area[3] > 0):
                 raise Refused("an area is x, y, a width and a height above 0")
+        if args["do"] == "point":
+            if bool(args["objects"]) == bool(args["at"]):
+                raise Refused("name one or more objects, or a place with --at X Y")
+            if not all(map(math.isfinite, args["at"] or [])):
+                raise Refused("a place is two numbers")
+            if not SHORTEST <= args["seconds"] <= LONGEST:
+                raise Refused("the pointer stays between %g and %g seconds" % (SHORTEST, LONGEST))
+            args["takes"] = seconds_for(len(args["objects"]) or 1, args["seconds"])
+            if args["takes"] > TOGETHER:
+                raise Refused("one command points for at most %g seconds; point at fewer objects, or for fewer seconds" % TOGETHER)
         if args["do"] == "change":
             file = args.pop("file")
             # A command of its own, so that a `join` from before it refuses it and does not make the change.
