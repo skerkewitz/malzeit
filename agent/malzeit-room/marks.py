@@ -169,9 +169,32 @@ def inline(text: str) -> list[Span]:
 
 
 class _Line:
+    """A line, with what is already known of it. Marks that never close are searched for up to the end of the line, so
+    each answer is kept for every place the search came past: the next search stops at the first of them, and the time
+    grows as the line does (issue #517). The app does the same.
+    """
+
     def __init__(self, text: str):
         self.text = text
+        self.runs = [0] * len(text)
+        """Where the run of equal characters that each place is in ends."""
+        self.closing: dict[int, int] = {}
+        """For a backtick, where the run of as many backticks as from there starts that closes it."""
         self.found: dict[tuple[int, int, int], Any] = {}
+        """The emphasis found, by its start, the end and the depth."""
+        self.closers: dict[tuple[str, int, int], dict[int, int | None]] = {}
+        """The closers found, by the marks, the end and the depth, then by the place where the search went on after a mark."""
+        self.partners: dict[int, tuple[int, list[int | None], list[int | None]]] = {}
+        """By the end: the first place looked at, and from there on the closing brackets and parentheses."""
+        nearest: dict[int, int] = {}
+        for i in range(len(text) - 1, -1, -1):
+            self.runs[i] = self.runs[i + 1] if text[i] == text[i + 1 : i + 2] else i + 1
+            if text[i] == "`":
+                run = self.runs[i] - i
+                if run in nearest:
+                    self.closing[i] = nearest[run]
+                if i == 0 or text[i - 1] != "`":
+                    nearest[run] = i
 
     def spans(self, start: int, end: int, style: Span) -> list[Span]:
         text, out, plain, i = self.text, [], "", start
@@ -227,63 +250,60 @@ class _Line:
         return out
 
     def run(self, i: int, end: int) -> int:
-        j = i
-        while j < end and self.text[j] == self.text[i]:
-            j += 1
-        return j - i
+        return min(self.runs[i], end) - i
 
     def code(self, i: int, end: int) -> tuple[str, int] | None:
-        run = self.run(i, end)
-        j = i + run
-        while j < end:
-            if self.text[j] != "`":
-                j += 1
-                continue
-            closing = self.run(j, end)
-            if closing == run:
-                inner = self.text[i + run : j]
-                if len(inner) > 2 and inner[0] == inner[-1] == " " and inner.strip():
-                    inner = inner[1:-1]
-                return inner, j + closing
-            j += closing
-        return None
+        close = self.closing.get(i, end)
+        if close >= end:
+            return None
+        inner = self.text[self.runs[i] : close]
+        if len(inner) > 2 and inner[0] == inner[-1] == " " and inner.strip():
+            inner = inner[1:-1]
+        return inner, self.runs[close]
+
+    def after_backticks(self, i: int, end: int) -> int:
+        """Where the text goes on after the backticks at `i`: after the code they open, or after them."""
+        close = self.closing.get(i, end)
+        return self.runs[close if close < end else i]
 
     def link(self, i: int, end: int) -> tuple[int, int, int] | None:
         """Where the text of the link that opens at `i` starts and ends, and what comes after the link."""
-        text, depth, j = self.text, 0, i + 1
-        while j < end:
-            c = text[j]
-            if c == "\\":
-                j += 1
-            elif c == "`":
-                code = self.code(j, end)
-                j = (code[1] if code else j + self.run(j, end)) - 1
-            elif c == "[":
-                depth += 1
-            elif c == "]":
-                if depth == 0:
-                    break
-                depth -= 1
-            j += 1
-        if j >= end or j == i + 1 or text[j + 1 : j + 2] != "(":
+        if end not in self.partners:
+            # A line is read from the left, so the first bracket asked for comes before all others up to this end.
+            self.partners[end] = i, self.partners_in("[", i, end), self.partners_in("(", i, end)
+        first, brackets, parens = self.partners[end]
+        j = brackets[i + 1 - first]
+        if j is None or j == i + 1 or self.text[j + 1 : j + 2] != "(" or j + 2 >= end:
             return None
-        parens, k = 0, j + 2
-        while k < end:
-            c = text[k]
-            if c.isspace():
-                return None
-            if c == "\\":
-                k += 1
-            elif c == "(":
-                parens += 1
-            elif c == ")":
-                if parens == 0:
-                    break
-                parens -= 1
-            k += 1
-        if k >= end or not ALLOWED.fullmatch(re.sub(r"\\(.)", r"\1", text[j + 2 : k])):
+        k = parens[j + 2 - first]
+        if k is None or not ALLOWED.fullmatch(re.sub(r"\\(.)", r"\1", self.text[j + 2 : k])):
             return None
         return i + 1, j, k + 1
+
+    def partners_in(self, opening: str, first: int, end: int) -> list[int | None]:
+        """For each place from `first` to `end`, where the first bracket is that closes an `opening` right before that
+        place. Read from the right, so that what comes after a place is known when it is reached."""
+        text, closing = self.text, "]" if opening == "[" else ")"
+        # Two places more than the text has, for what a backslash at its end skips.
+        at: list[int | None] = [None] * (end - first + 2)
+        for k in range(end - 1, first - 1, -1):
+            c, after = text[k], k + 1
+            if c == closing:
+                at[k - first] = k
+                continue
+            if c == opening:
+                inner = at[after - first]
+                if inner is None:
+                    continue
+                after = inner + 1
+            elif c == "\\":
+                after = k + 2
+            elif c == "`" and opening == "[":
+                after = self.after_backticks(k, end)
+            elif opening == "(" and c.isspace():
+                continue
+            at[k - first] = at[after - first]
+        return at
 
     def written(self, i: int, end: int) -> int | None:
         """The end of the web address written out from `i`."""
@@ -320,14 +340,17 @@ class _Line:
 
     def closer(self, start: int, marks: str, end: int, depth: int) -> int | None:
         text, k = self.text, start
+        known = self.closers.setdefault((marks, end, depth), {})
+        # Where this search goes on after marks it comes past: a later one that gets to such a place ends as this one does.
+        passed: list[int] = []
+        found = None
         while k < end:
             here = text[k]
             if here == "\\":
                 k += 2
                 continue
             if here == "`":
-                code = self.code(k, end)
-                k = code[1] if code else k + self.run(k, end)
+                k = self.after_backticks(k, end)
                 continue
             if here not in "*_~":
                 k += 1
@@ -336,7 +359,13 @@ class _Line:
             after = k + run
             closes = k > start and not text[k - 1].isspace() and (here != "_" or after >= end or not text[after].isalnum())
             if here == marks[0] and run >= len(marks) and closes:
-                return k
+                found = k
+                break
             inner = self.emphasis(k, end, depth + 1) if depth < MAX_DEPTH else None
             k = inner[3] if inner else after
-        return None
+            if k in known:
+                found = known[k]
+                break
+            passed.append(k)
+        known.update(dict.fromkeys(passed, found))
+        return found
