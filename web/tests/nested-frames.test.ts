@@ -211,8 +211,8 @@ describe("the drawing order", () => {
 
   it("hides what is behind a frame from the pointer", () => {
     const behind = arranged(objects, "back", "a");
-    expect(uncovered(behind, 5, 5).map((o) => o.id)).toEqual(["f", "x", "b", "y"]);
-    expect(uncovered(behind, 500, 5)).toHaveLength(5);
+    expect(uncovered(behind, 5, 5, () => false).map((o) => o.id)).toEqual(["f", "x", "b", "y"]);
+    expect(uncovered(behind, 500, 5, () => false)).toHaveLength(5);
   });
 });
 

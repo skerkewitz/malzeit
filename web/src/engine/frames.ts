@@ -30,13 +30,25 @@ export function frameAround(objects: readonly BoardObject[], x: number, y: numbe
 }
 
 /** Those of `objects`, in drawing order, that a frame does not hide at (x, y): what is behind the
- * topmost frame there cannot be seen, nor pointed at. */
-export function uncovered(objects: readonly BoardObject[], x: number, y: number): readonly BoardObject[] {
-  const top = frameAt(objects, x, y);
-  return top ? objects.slice(objects.indexOf(top)) : objects;
+ * topmost frame there cannot be seen, nor pointed at. `onTab` says where the frames' tabs are, which hide as well. */
+export function uncovered(objects: readonly BoardObject[], x: number, y: number, onTab: OnTab): readonly BoardObject[] {
+  for (let i = objects.length - 1; i > 0; i--) {
+    const o = objects[i];
+    if (isFrame(o) && (contains(o, x, y) || onTab(o, x, y))) return objects.slice(i);
+  }
+  return objects;
 }
 
-/** The ids of the frames in another frame, whose titles the board does not draw. */
+/** Whether (x, y) is on the tab with the title of `f`, if the board draws one. */
+export type OnTab = (f: FrameObject, x: number, y: number) => boolean;
+
+/** The ids of the frames whose titles the board does not draw: those in another frame, and those it is hidden of. */
+export function untitledFrames(objects: readonly BoardObject[]): Set<string> {
+  const held = holders(objects);
+  return new Set(objects.filter((o) => isFrame(o) && (o.hideTitle || held.has(o.id))).map((o) => o.id));
+}
+
+/** The ids of the frames in another frame. */
 export function innerFrames(objects: readonly BoardObject[]): Set<string> {
   const held = holders(objects);
   return new Set(objects.filter((o) => isFrame(o) && held.has(o.id)).map((o) => o.id));

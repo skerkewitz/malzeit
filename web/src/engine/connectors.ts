@@ -4,7 +4,7 @@
 import type { Change } from "./board";
 import { deriveGeometry, type Outlines } from "./connectorPath";
 import { fromHole } from "./arc";
-import { isFrame, uncovered } from "./frames";
+import { isFrame, uncovered, type OnTab } from "./frames";
 import { distanceToLoop } from "./box";
 import { hits } from "./hit";
 import { nearestOnOutline } from "./polygon";
@@ -35,7 +35,7 @@ function isOn(o: Target, x: number, y: number, reach: number, measure: Measure):
   return pointInLoop(x, y, points) || (o.type === "shape" && distanceToLoop(x, y, points) <= reach);
 }
 
-/** The topmost target at (x, y), ignoring the objects whose ids are in `skip`. */
+/** The topmost target at (x, y), ignoring the objects whose ids are in `skip` and what the frames' tabs hide, which `onTab` knows. */
 export function targetAt(
   objects: readonly BoardObject[],
   x: number,
@@ -43,8 +43,9 @@ export function targetAt(
   reach: number,
   measure: Measure,
   skip: ReadonlySet<string> = new Set(),
+  onTab: OnTab = () => false,
 ): Target | null {
-  const seen = uncovered(objects, x, y);
+  const seen = uncovered(objects, x, y, onTab);
   for (let i = seen.length - 1; i >= 0; i--) {
     const o = seen[i];
     if (isTarget(o) && !skip.has(o.id) && isOn(o, x, y, reach, measure)) return o;

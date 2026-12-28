@@ -3,7 +3,8 @@
 // exported. What is found is in search.ts.
 import type { Board } from "./board";
 import { around, boxOf, corners, type Box } from "./box";
-import { innerFrames, isFrame } from "./frames";
+import { isFrame, untitledFrames } from "./frames";
+import { titleBox } from "./objects/frame";
 import { boxAround, hitsIn, lookedThrough, piecesOf, wanted, wordsIn, type Hit } from "./search";
 import type { Measure } from "./text";
 import { bounds, ownBox } from "./transform";
@@ -98,19 +99,19 @@ export function createSearch(ctx: SearchContext): OpenSearch {
     for (const listener of listeners) listener(state);
   }
 
-  /** The frames in other frames, whose titles are not drawn. */
-  let inner: ReadonlySet<string> = new Set();
+  /** The frames whose titles are not drawn. */
+  let untitled: ReadonlySet<string> = new Set();
   const objectOf = (id: string) => board.objects.find((o) => o.id === id);
 
   /** The laid out text of `hit`, as it is before the object turns. */
-  const pieces = (o: BoardObject, hit: Hit, zoom: number) => (inner.has(o.id) ? [] : piecesOf(o, hit.place, measure, 1 / zoom));
+  const pieces = (o: BoardObject, hit: Hit, zoom: number) => (untitled.has(o.id) ? [] : piecesOf(o, hit.place, measure, 1 / zoom));
 
-  /** What is marked for `hit`: the object, a frame with its title; of a connector, which can reach over the whole board, the text. */
+  /** What is marked for `hit`: the object, a frame with its tab; of a connector, which can reach over the whole board, the text. */
   function markedBox(o: BoardObject, hit: Hit, zoom: number): Box {
-    if (o.type !== "connector" && !isFrame(o)) return bounds(o, measure);
-    const text = boxAround(pieces(o, hit, zoom));
     const whole = bounds(o, measure);
-    return o.type === "connector" ? (text ?? whole) : boxAround(text ? [whole, text] : [whole])!;
+    if (o.type === "connector") return boxAround(pieces(o, hit, zoom)) ?? whole;
+    const tab = isFrame(o) && !untitled.has(o.id) ? titleBox(o, measure, zoom) : null;
+    return tab ? boxAround([whole, tab])! : whole;
   }
 
   /** `box`, a part of `o` before that turns, where it is on the board. */
@@ -149,7 +150,7 @@ export function createSearch(ctx: SearchContext): OpenSearch {
 
   /** The hits for `text` now, and the present one: that of `before` if it is still there, else the one now at its place. */
   function found(text: string, before: SearchState): SearchState {
-    inner = innerFrames(board.objects);
+    untitled = untitledFrames(board.objects);
     const hits = hitsIn(board.objects, wanted(text), measure);
     const present = before.hits[before.at];
     const at = present ? hits.findIndex((hit) => same(hit, present)) : -1;
@@ -204,7 +205,7 @@ export function createSearch(ctx: SearchContext): OpenSearch {
     showObject(id) {
       const o = objectOf(id);
       if (!o) return;
-      inner = innerFrames(board.objects);
+      untitled = untitledFrames(board.objects);
       goTo({ id, place: lookedThrough(o).find(({ text }) => text)?.place ?? "text" }, "");
     },
     boardChanged() {
