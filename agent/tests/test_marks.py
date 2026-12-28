@@ -1,4 +1,5 @@
-"""How the reader of Markdown gets through long lines. What it reads is tested with the shared cases in test_measure.py."""
+"""What the reader of Markdown makes of links in struck-through text, and how it gets through long lines. The rest of what
+it reads is tested with the shared cases in test_measure.py."""
 
 from __future__ import annotations
 
@@ -8,7 +9,7 @@ from typing import Any
 
 import marks
 
-NEVER_CLOSED = ["*a ", "_a ", "~~a ", "***a ", "*", "*a _b ~~c ", "``x *a ", "`a ``b ```c ", "[a ", "[", "[a](", "[a `` ", "*a _b ~~c [d ", "\\[a *b "]
+NEVER_CLOSED = ["*a ", "_a ", "~~a ", "***a ", "*", "*a _b ~~c ", "``x *a ", "`a ``b ```c ", "[a ", "[", "[a](", "[a `` ", "*a _b ~~c [d ", "\\[a *b ", "~~[a](http://x.y)~~ [b "]
 
 
 def steps(text: str) -> int:
@@ -29,6 +30,22 @@ def steps(text: str) -> int:
     finally:
         sys.settrace(before)
     return count
+
+
+class StruckLinksTest(unittest.TestCase):
+    def test_reads_a_link_and_struck_through_text_in_each_other(self):
+        both = marks.Span("a", struck=True, link=True)
+        for text in ("~~[a](http://x.y)~~", "[~~a~~](http://x.y)"):
+            with self.subTest(text=text):
+                self.assertEqual(marks.inline(text), [both])
+        self.assertEqual(marks.inline("~~*[a](http://x.y)* b~~"), [both._replace(italic=True), marks.Span(" b", struck=True)])
+
+    def test_reads_an_address_written_out_in_struck_through_text(self):
+        address = marks.Span("http://x.y/*b*/c", struck=True, link=True)
+        self.assertEqual(marks.inline("~~a http://x.y/*b*/c~~"), [marks.Span("a ", struck=True), address])
+
+    def test_reads_no_link_inside_a_link(self):
+        self.assertEqual(marks.inline("[~~www.a.b~~](http://x.y)"), [marks.Span("www.a.b", struck=True, link=True)])
 
 
 class LongLinesTest(unittest.TestCase):

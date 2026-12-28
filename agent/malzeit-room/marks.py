@@ -28,8 +28,9 @@ class Span(NamedTuple):
     bold: bool = False
     italic: bool = False
     code: bool = False
-    other: bool = False
-    """Struck through or a link: it looks different, and is as wide."""
+    struck: bool = False
+    """Struck through: it looks different, and is as wide. So is a link."""
+    link: bool = False
 
 
 class Block(NamedTuple):
@@ -223,24 +224,24 @@ class _Line:
                     plain += text[i : i + run]
                     i += run
                 continue
-            link = self.link(i, end) if c == "[" and not style.other else None
+            link = self.link(i, end) if c == "[" and not style.link else None
             if link:
                 flush()
-                out += self.spans(link[0], link[1], style._replace(other=True))
+                out += self.spans(link[0], link[1], style._replace(link=True))
                 i = link[2]
                 continue
-            if c in "hHwW" and not style.other and (i == start or text[i - 1].isspace() or text[i - 1] in "([{<\"'*_~"):
+            if c in "hHwW" and not style.link and (i == start or text[i - 1].isspace() or text[i - 1] in "([{<\"'*_~"):
                 to = self.written(i, end)
                 if to:
                     flush()
-                    out.append(style._replace(text=text[i:to], other=True))
+                    out.append(style._replace(text=text[i:to], link=True))
                     i = to
                     continue
             match = self.emphasis(i, end, 0) if c in "*_~" else None
             if match:
                 flush()
                 marks, first, last, after = match
-                inner = style._replace(other=True) if marks == "~~" else style._replace(bold=style.bold or len(marks) > 1, italic=style.italic or len(marks) != 2)
+                inner = style._replace(struck=True) if marks == "~~" else style._replace(bold=style.bold or len(marks) > 1, italic=style.italic or len(marks) != 2)
                 out += self.spans(first, last, inner)
                 i = after
                 continue
