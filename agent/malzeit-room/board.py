@@ -7,11 +7,12 @@ Boards are lists of objects in the order the room holds them, as in the welcome 
 from __future__ import annotations
 
 import uuid
-from typing import Any, Iterable, NamedTuple
+from typing import Any, Callable, Iterable, NamedTuple
 
 import about
 from drawn import on_form
 from objects import FLOOR, MIDDLE, TYPES, box_of, decode_points, encode_points, has_numbers, is_number, mistakes, own_middle, turned, with_colours, with_defaults
+from pictures import NoPicture, Picture, read
 
 Object = dict[str, Any]
 Patch = dict[str, Any]
@@ -306,16 +307,20 @@ class Prepared(NamedTuple):
     """What to send to the room."""
     names: dict[str, str]
     """The id each new object got, by the name the agent gave it."""
+    pictures: dict[str, Picture]
+    """The pictures of the new images that came from files, by the images' ids; they go to the room before `patches`."""
 
 
 class _Request:
     """One list of the agent, turned into patches (room-agent spec, "Change the board in one step")."""
 
-    def __init__(self, board: list[Object], asked: list[Any], view: dict[str, float] | None, free: bool, known: dict[str, str]):
-        self.board, self.asked, self.view, self.free, self.known = board, asked, view, free, known
+    def __init__(self, board: list[Object], asked: list[Any], view: dict[str, float] | None, free: bool, known: dict[str, str], read_file: Callable[[str], Picture]):
+        self.board, self.asked, self.view, self.free, self.known, self.read_file = board, asked, view, free, known, read_file
         self.held = {o["id"]: o for o in board}
         self.locked = locked_ids(board)
         self.pictures = {o.get("picture") for o in board if o.get("type") == "image"}
+        self.files: dict[str, Picture] = {}
+        """The pictures of files, by the ids of the new images."""
         self.wrong: list[tuple[int, str]] = []
         self.names: dict[str, str] = {}
         self.added: set[str] = set()
@@ -342,7 +347,10 @@ class _Request:
             # In the order of the list, each once: several patches can meet on one object.
             lines = dict.fromkeys("  %d: %s" % mistake for mistake in sorted(self.wrong, key=lambda m: m[0]))
             raise Refused("nothing was changed; counting the list from 0:\n" + "\n".join(lines))
-        return Prepared(self.patches(), self.names)
+        patches = self.patches()
+        shown = {p["add"]["id"]: p["add"].get("picture") for p in patches if "add" in p}
+        # Not of an image that the list removes again or gives another picture.
+        return Prepared(patches, self.names, {i: picture for i, picture in self.files.items() if shown.get(i) == picture.name})
 
     def name_new(self) -> None:
         for at, patch in enumerate(self.asked):
@@ -464,6 +472,8 @@ class _Request:
                 raise Refused("the id %r is taken, or no text" % (name,))
             self.added.add(name)
             new = {**with_defaults(obj), "id": self.names[name]}
+            if new.get("type") == "image" and "file" in new:
+                new = self.with_picture(at, new)
             if relative:
                 new = self.on_board(new["id"], {}, new)
             self.give_place(new["id"], new, relative)
@@ -480,6 +490,8 @@ class _Request:
                 raise Refused("an object's id and type cannot be changed")
             if old.get("type") not in TYPES:
                 raise Refused("a %s cannot be changed" % old.get("type"))
+            if old["type"] == "image" and "file" in props:
+                raise Refused("only a new image takes a file; add one and remove this one")
             unlocks = "locked" in props and not props["locked"] and old.get("locked")
             self.refuse_locked(object_id, patch["set"], bool(unlocks))
             props = {**props, **place_kept(old, props)}
@@ -500,6 +512,24 @@ class _Request:
             self.plan.append((at, "remove", object_id, {}))
         else:
             raise Refused('a patch is {"add": object}, {"set": id, "props": {...}}, {"remove": id} or {"about": {...}}; "relative": true may stand beside add and set')
+
+    def with_picture(self, at: int, image: Object) -> Object:
+        """The new `image` with the picture of its `file`, and the size it leaves out. It keeps its proportions, as an
+        image that a person pastes (images spec, "New images keep their proportions")."""
+        image = {"keepRatio": True, **image}
+        file = image.pop("file")
+        if "picture" in image:
+            raise Refused("an image has a file or a picture, not both")
+        if not isinstance(file, str) or not file:
+            raise Refused("file has to be the path of a PNG or JPEG file")
+        try:
+            picture = self.read_file(file)
+        except NoPicture as error:
+            self.wrong.append((at, str(error)))
+            picture = Picture(file, "", b"", 1, 1)  # stands in, so that what refers to the image is no mistake too
+        self.files[image["id"]] = picture
+        self.pictures.add(picture.name)
+        return {**picture.sized(image), "picture": picture.name}
 
     def move_out(self, at: int, removed: str) -> None:
         """Puts what the frame `removed` holds into the frame around it, as Remove frame does."""
@@ -562,7 +592,7 @@ class _Request:
         if frame and frame.get("type") != "frame":
             out.append("frame is the id of a %s, not of a frame" % frame.get("type"))
         if obj.get("type") == "image" and "picture" not in mistakes(obj) and obj["picture"] not in self.pictures:
-            out.append("the room does not have this picture; only pictures of images on the board can be used")
+            out.append("the room does not have this picture; only pictures of images on the board can be used, or a file: {\"file\": path} in place of the picture")
         return out
 
     def free_to_move(self, added: list[str]) -> list[str]:
@@ -624,14 +654,15 @@ class _Request:
         return [*add, {"set": about.ID, "props": props}] if props else []
 
 
-def prepare(board: list[Object], asked: Any, view: dict[str, float] | None = None, free: bool = False, known: dict[str, str] | None = None) -> Prepared:
+def prepare(board: list[Object], asked: Any, view: dict[str, float] | None = None, free: bool = False, known: dict[str, str] | None = None,
+            read_file: Callable[[str], Picture] = read) -> Prepared:
     """The patches that do what the agent asks for on `board`, whole and valid. `view` is what
     somebody sees, for `free`, which moves all new objects to a free place. `known` has the ids of
-    objects by the names the agent gave them in earlier changes. Raises Refused with
+    objects by the names the agent gave them in earlier changes. `read_file` gives the picture of a file. Raises Refused with
     every mistake in the list (room-agent spec, "Refuse what malzeit cannot draw")."""
     if not isinstance(asked, list) or not asked:
         raise Refused("a change is a list of patches, with at least one")
-    return _Request(board, asked, view, free, known or {}).result()
+    return _Request(board, asked, view, free, known or {}, read_file).result()
 
 
 # --- taking back ----------------------------------------------------------------------------
