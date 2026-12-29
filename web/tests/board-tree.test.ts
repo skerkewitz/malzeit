@@ -62,14 +62,14 @@ describe("the board as a tree", () => {
     expect(after.find((o) => o.id === "n")).toMatchObject({ groups: ["in", "out"], groupOpacity: { out: 0.5 }, x: 600, y: 900 });
   });
 
-  // 150 boards in a row from the seed 7, in five tests of 30: each has a limit of its own, which a busy machine
-  // does not reach (issue #561). The other seeds are where the row stands after every 30 boards.
-  it.each([7, 122731465, 617566258, 2037642626, 741760898])("lands exactly where it was dropped, on any board: 30 from the seed %i", (start) => {
+  // 150 boards in a row from the seed 7, in ten tests of 15: each has a limit of its own, which a busy machine
+  // does not reach (issue #561). The other seeds are where the row stands after every 15 boards.
+  it.each([7, 91063245, 122731465, 1744014520, 617566258, 1470702185, 2037642626, 2089878434, 741760898, 445471247])("lands exactly where it was dropped, on any board: 15 from the seed %i", (start) => {
     let seed = start;
     const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
     let moves = 0;
     const refused: Record<string, number> = {};
-    for (let round = 0; round < 30; round++) {
+    for (let round = 0; round < 15; round++) {
       let objects: BoardObject[] = [frame("F", 0, 0, 1600, 1600), inside(frame("G", 50, 50, 700, 700), "F"), inside(frame("H", 60, 60, 300, 300), "G"), frame("I", 2000, 0, 900, 900), frame("J", 3200, 0, 600, 600)];
       for (let i = 0; i < 9; i++) objects.push(box(`o${i}`, random(3800), random(1000)));
       for (const { after } of joins(objects, { kind: "add", items: objects.map((object, index) => ({ object, index })) }, measure)) objects = objects.map((o) => (o.id === after.id ? after : o));
@@ -129,7 +129,7 @@ describe("the board as a tree", () => {
         expect(joins(objects, touch, measure).filter((c) => node.ids.includes(c.before.id) && c.before.frame !== c.after.frame), what).toEqual([]);
       }
     }
-    expect(moves).toBeGreaterThan(150);
+    expect(moves).toBeGreaterThan(75);
     expect(Object.keys(refused)).toEqual(expect.arrayContaining(["It cannot go into itself", "This frame is not larger"]));
   });
 });
