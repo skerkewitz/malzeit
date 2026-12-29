@@ -10,6 +10,7 @@ import type { Painter, TextBlock } from "../painter";
 import { checkedGrids, gridTimes } from "../layoutGrid";
 import { polySegs, type Seg } from "../path";
 import { outlineOf } from "../shapes";
+import { layoutCache } from "../layoutCache";
 import { MAX_WIDTH, MIN_WIDTH } from "../style";
 import { LINE_HEIGHT, type Measure } from "../text";
 import type { FrameObject } from "../types";
@@ -39,9 +40,28 @@ export function tabColors(o: FrameObject): { fill: string; line: string | null; 
   return { fill, line: lined && isThin(o) ? EDGE_COLOR : null, ink: readableOn(fill) };
 }
 
+interface Tab {
+  box: Box;
+  name: TextBlock;
+  /** Its shape, and the colours of that. */
+  segs: Seg[];
+  fill: string;
+  line: string | null;
+}
+
+/** The tab of each frame at the zoom it was last asked for, as panning draws the same ones again and again. */
+const tabs = layoutCache<FrameObject, { pixel: number; tab: Tab | null }>();
+
+/** laidTab, kept per object: a changed frame is a new object. */
+function tabOf(o: FrameObject, measure: Measure, pixel: number): Tab | null {
+  let kept = tabs.get(o);
+  if (kept?.pixel !== pixel) tabs.set(o, (kept = { pixel, tab: laidTab(o, measure, pixel) }));
+  return kept.tab;
+}
+
 /** The title of `o` in its tab, on the outer side of the outline and no wider than that, where a screen pixel is `pixel` canvas units; null
  * when not even one letter fits. */
-function tabOf(o: FrameObject, measure: Measure, pixel: number): { box: Box; name: TextBlock } | null {
+function laidTab(o: FrameObject, measure: Measure, pixel: number): Tab | null {
   const half = frameLineWidth(o) / 2;
   const width = (s: string) => measure(s, TITLE_SIZE) * pixel;
   const pad = TAB_PAD * pixel;
@@ -59,20 +79,23 @@ function tabOf(o: FrameObject, measure: Measure, pixel: number): { box: Box; nam
     text = `${text.slice(0, low)}…`;
   }
   const top = o.y - half - TAB_HEIGHT * pixel;
-  const box = { x: o.x - half, y: top, w: width(text) + 2 * pad, h: o.y - top };
+  const [x, right, r] = [o.x - half, o.x - half + width(text) + 2 * pad, TAB_ROUND * pixel];
   const size = TITLE_SIZE * pixel;
-  return { box, name: { lines: [text], x: box.x + pad, top: top + (TAB_HEIGHT * pixel - LINE_HEIGHT * size) / 2, size, color: tabColors(o).ink } };
+  const { fill, line, ink } = tabColors(o);
+  return {
+    box: { x, y: top, w: right - x, h: o.y - top },
+    name: { lines: [text], x: x + pad, top: top + (TAB_HEIGHT * pixel - LINE_HEIGHT * size) / 2, size, color: ink },
+    // Down to the middle of the outline, so that no gap is left at its round corner.
+    segs: [{ op: "M", p: [x, o.y] }, { op: "L", p: [x, top + r] }, { op: "Q", p: [x, top, x + r, top] }, { op: "L", p: [right - r, top] }, { op: "Q", p: [right, top, right, top + r] }, { op: "L", p: [right, o.y] }, { op: "Z" }],
+    fill,
+    line,
+  };
 }
 
 function drawTab(painter: Painter, o: FrameObject, measure: Measure): void {
   const tab = tabOf(o, measure, painter.pixel);
   if (!tab) return;
-  const { x, y, w, h } = tab.box;
-  const [right, bottom, r] = [x + w, y + h, TAB_ROUND * painter.pixel];
-  const { fill, line } = tabColors(o);
-  // Down to the middle of the outline, so that no gap is left at its round corner.
-  const segs: Seg[] = [{ op: "M", p: [x, bottom] }, { op: "L", p: [x, y + r] }, { op: "Q", p: [x, y, x + r, y] }, { op: "L", p: [right - r, y] }, { op: "Q", p: [right, y, right, y + r] }, { op: "L", p: [right, bottom] }, { op: "Z" }];
-  painter.path(segs, { fill, ...(line && { line: { color: line, width: painter.pixel } }) });
+  painter.path(tab.segs, { fill: tab.fill, ...(tab.line && { line: { color: tab.line, width: painter.pixel } }) });
   painter.text(tab.name);
 }
 

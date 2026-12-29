@@ -1,6 +1,6 @@
 // A coding agent in a room (room-agent spec): its tool, agent/malzeit-room/room.py, run as an agent
 // runs it, and what a person in the same room sees. agent/tests/ proves the rest of the spec.
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { box, type Changed, test } from "./agent";
 import { type BoardObject } from "./fixtures";
 import { images, pastePicture } from "./pictures";
@@ -153,6 +153,46 @@ test("The agent points into a picture: the arrow's head is at that place in the 
   await stefan.frame();
   const view = await stefan.view();
   expect(await stefan.darkPixels((x - view.x) * view.zoom - 8, (y - view.y) * view.zoom, 6)).toBeGreaterThan(5);
+});
+
+// A photo of 60 × 40 pixels, red on the left and blue on the right, whose Exif data says that the camera was held
+// upright: a browser shows it 40 × 60, red above blue.
+const TURNED_PHOTO =
+  "/9j/4QAiRXhpZgAATU0AKgAAAAgAAQESAAMAAAABAAYAAAAAAAD/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCAAoADwDAREAAhEBAxEB/8QAFwABAQEBAAAAAAAAAAAAAAAAAAcFCP/EABoQAQABBQAAAAAAAAAAAAAAAAACBAY2g7P/xAAWAQEBAQAAAAAAAAAAAAAAAAAACQf/xAAbEQEAAQUBAAAAAAAAAAAAAAAAAwQHNoOzBf/aAAwDAQACEQMRAD8A50YYqmAAwL8xSu19Itysjn/nbeMjHLv4RX6+0aQqqJrgAAL6hysWAAwL8xSu19Itysjn/nbeMjHLv4RX6+0aQqqJrgAAL6hysWAAwL8xSu19Itysjn/nbeMjHLv4RX6+0aQqqJrgAAL6hysWAAwL8xSu19Itysjn/nbeMjHLv4RX6+0aQqqJrgAAL6hysWAAwL8xSu19Itysjn/nbeMjHLv4RX6+0aQqqJrgAAP/2Q==";
+
+test("A screenshot from the project; A photo taken upright: the agent adds a photo that lies on its side, and it shows upright, in Crop and in an SVG too", async ({
+  people,
+  agent,
+}, info) => {
+  const stefan = await people.open("Stefan");
+  await agent.join(await stefan.share());
+  const area = await stefan.area();
+  const file = info.outputPath("photo.jpg");
+  writeFileSync(file, Buffer.from(TURNED_PHOTO, "base64"));
+  await agent.run(["change", "-"], [{ add: { type: "image", file, x: area.x + 300, y: area.y + 200, h: 240 } }]);
+  const [image] = await images(stefan);
+  expect(image).toMatchObject({ w: 160, h: 240, keepRatio: true });
+  const upright = async () => {
+    await expect.poll(() => stefan.colorAt(380, 230)).toMatch(/^#f[c-f]0/);
+    expect(await stefan.colorAt(380, 410)).toMatch(/f[c-f]$/);
+  };
+  await upright();
+
+  const box = { x: 0, y: 0, w: 160, h: 240 };
+  await stefan.page.keyboard.press("v");
+  await stefan.page.mouse.click(380, 320);
+  await stefan.inspector().getByRole("group", { name: "Mode" }).getByRole("button", { name: "Crop", exact: true }).click();
+  await expect.poll(async () => (await images(stefan))[0]).toMatchObject({ fit: "crop", crop: box });
+  await stefan.page.keyboard.press("Escape");
+  await upright();
+
+  await stefan.inspector().getByRole("group", { name: "Mode" }).getByRole("button", { name: "Fill", exact: true }).click();
+  await stefan.press("Control+Shift+E");
+  const [svg] = await Promise.all([
+    stefan.page.waitForEvent("download"),
+    stefan.page.getByRole("dialog", { name: "Export" }).getByRole("button", { name: "Download SVG" }).click(),
+  ]);
+  expect(readFileSync((await svg.path())!, "utf8")).toContain('<image x="0" y="0" width="160" height="240"');
 });
 
 /** What `undo` answers. */

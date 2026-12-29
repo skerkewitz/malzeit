@@ -17,7 +17,7 @@
     "weight": ["regular", "medium", "semibold"],
     "gradient": ["linear", "radial"],
     "text-fit": ["shrink", "grow", "overflow"],
-    "text-align": ["center", "left"],
+    "text-align": ["left", "center", "right"],
     "image-fit": ["fit", "crop"],
     "grid-align": ["stretch", "start", "center", "end"],
     "shadow": ["raised", "sunken"],

@@ -5,6 +5,8 @@ import { hold, stopClock } from "./laser";
 import { expect, type Person } from "./room";
 import { zen } from "./zen";
 
+type Clock = Awaited<ReturnType<typeof stopClock>>;
+
 /** The strongest colour near the place (x, y) of the board on `person`'s page, "" for nothing on the live layer. */
 async function trailOn(person: Person, x: number, y: number): Promise<string> {
   const view = await person.view();
@@ -20,6 +22,16 @@ async function trailOn(person: Person, x: number, y: number): Promise<string> {
   );
 }
 
+/**
+ * What `person` sees of somebody else's trail at `places`, while `clock` is stopped. The other's pointer has the colour of the
+ * trail and a white ring, and glides by the same clock, so while that stands still it can rest on the trail's way (issues #510
+ * and #552). A little time for each look, far less than a trail stays, brings it to its place, which has to be away from `places`.
+ */
+async function sees(person: Person, clock: Clock, ...places: [number, number][]): Promise<string[]> {
+  await clock.pass(50);
+  return Promise.all(places.map(([x, y]) => trailOn(person, x, y)));
+}
+
 const colourOf = async (person: Person) => (await person.room())!.you!.colour;
 
 test("Anna sees the circle: in Zen Mode, and Tom on his phone, in Stefan's colour until it fades", async ({ people }) => {
@@ -33,9 +45,10 @@ test("Anna sees the circle: in Zen Mode, and Tom on his phone, in Stefan's colou
   await expect.poll(async () => (await tom.objects()).length).toBe(1);
   const colour = await colourOf(stefan);
   const clocks = await Promise.all([stefan, anna, tom].map(stopClock));
+  const [, annas, toms] = clocks;
   await stefan.press("k");
   await hold(stefan, [[280, 280], [520, 280], [520, 520], [280, 520], [280, 300]]);
-  await Promise.all([anna, tom].map((p) => expect.poll(() => trailOn(p, 400, 520)).toBe(colour)));
+  await Promise.all(([[anna, annas!], [tom, toms!]] as const).map(([p, clock]) => expect.poll(() => sees(p, clock, [400, 520])).toEqual([colour])));
   expect(await trailOn(stefan, 400, 520)).toBe(colour);
   await stefan.page.mouse.up();
   await Promise.all(clocks.map((clock) => clock.go()));
@@ -51,12 +64,10 @@ test("Join while a trail is drawn: Anna sees only what comes after", async ({ pe
   await stefan.press("k");
   await hold(stefan, [[250, 300], [450, 300]]);
   const anna = await people.join("Anna", link);
-  await stopClock(anna);
+  const clock = await stopClock(anna);
   await hold(stefan, [[500, 400], [800, 400]]);
-  await expect.poll(() => trailOn(anna, 700, 400)).not.toBe("");
-  expect(await trailOn(anna, 350, 300)).toBe("");
-  // Nor is what she sees joined to where the trail was before.
-  expect(await trailOn(anna, 475, 350)).toBe("");
+  // The third place: nor is what she sees joined to where the trail was before.
+  await expect.poll(() => sees(anna, clock, [700, 400], [350, 300], [475, 350])).toEqual([await colourOf(stefan), "", ""]);
   expect(await trailOn(stefan, 350, 300)).not.toBe("");
 });
 
@@ -65,13 +76,7 @@ test("Give up a trail: it is gone for both at once, and the next Escape picks Se
   const anna = await people.join("Anna", await stefan.share());
   // The trail does not fade meanwhile: what takes it away is the key.
   const [, clock] = await Promise.all([stefan, anna].map(stopClock));
-  // Stefan's pointer has the colour of his trail and glides by the same clock, so while that stands still the dot can rest on
-  // the trail's way (issue #510). A little time for each look, far less than a trail stays, brings it to its place; and it
-  // never covers both places at once.
-  const annaSees = async () => {
-    await clock!.pass(50);
-    return [await trailOn(anna, 380, 300), await trailOn(anna, 450, 300)];
-  };
+  const annaSees = () => sees(anna, clock!, [380, 300], [450, 300]);
   const colour = await colourOf(stefan);
   await stefan.press("k");
   await hold(stefan, [[300, 300], [600, 300]]);

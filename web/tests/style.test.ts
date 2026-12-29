@@ -69,7 +69,9 @@ describe("realigned (shape-text spec, 'Text alignment')", () => {
 
   it("aligns the text of shapes, leaving the property out when centred", () => {
     expect(realigned(rect, "left")).toEqual({ ...rect, textAlign: "left" });
-    expect(realigned({ ...rect, textAlign: "left" } as BoardObject, "center")).toEqual(rect);
+    expect(realigned({ ...rect, textAlign: "left" } as BoardObject, "right")).toEqual({ ...rect, textAlign: "right" });
+    for (const textAlign of ["left", "right"]) expect(realigned({ ...rect, textAlign } as BoardObject, "center")).toEqual(rect);
+    expect(realigned(rect, "end" as never)).toBe(rect);
   });
 
   it("leaves texts as they are", () => {

@@ -1,10 +1,11 @@
 // The tab with a frame's title (frames spec, "The tab of a frame", "Hide the title of a frame"): its place, its colours and
 // what it covers. How it is drawn on the board is in e2e/frame-title.spec.ts.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { reframed } from "../src/engine/commands";
 import { exportArea, toSvg } from "../src/engine/export";
 import { uncovered, untitledFrames } from "../src/engine/frames";
 import { hiddenByFrames, tabsOf } from "../src/engine/hidden";
+import { forgetLayouts } from "../src/engine/layoutCache";
 import { definitionOf } from "../src/engine/objects";
 import { onTitle, TAB_HEIGHT, TAB_PAD, tabColors, titleBox } from "../src/engine/objects/frame";
 import type { BoardObject, FrameObject } from "../src/engine/types";
@@ -40,6 +41,41 @@ describe("the place of the tab", () => {
     const { x, y, w } = titleBox(frame(), measure, 1)!;
     for (const [px, py] of [[x + 1, y + 1], [x + w - 1, y + 1], [x + 1, 99]]) expect(onTitle(frame(), px, py, measure, 1)).toBe(true);
     for (const [px, py] of [[x + w + 1, y + 5], [x - 1, y + 5], [x + 5, y - 1], [x + 5, 101]]) expect(onTitle(frame(), px, py, measure, 1)).toBe(false);
+  });
+});
+
+describe("a tab that was shown before", () => {
+  const shown = frame({ name: "Everything a customer goes through", w: 200 });
+  const name = (o: FrameObject, by = measure, pixel = 1) => (definitionOf(o).laid!(o, by, "name", pixel) as { lines: string[] }).lines[0];
+
+  it("is not measured again at the same zoom", () => {
+    const counted = vi.fn(measure);
+    const o = { ...shown };
+    const box = titleBox(o, counted, 1);
+    const times = counted.mock.calls.length;
+    expect(times).toBeGreaterThan(0);
+    expect(titleBox(o, counted, 1)).toEqual(box);
+    expect(onTitle(o, 101, 95, counted, 1)).toBe(true);
+    expect(counted).toHaveBeenCalledTimes(times);
+  });
+
+  it("is new at once for a frame that was renamed, resized or recoloured, and at another zoom", () => {
+    expect(svg(shown)).toContain('fill="#e9ecef"');
+    expect(name(shown)).toBe("Everything a customer goes …");
+    expect(name({ ...shown, name: "Plan" })).toBe("Plan");
+    expect(name({ ...shown, w: 100 })).toBe("Everything …");
+    expect(titleBox({ ...shown, x: 300 }, measure, 1)!.x).toBe(300);
+    expect(svg({ ...shown, fill: "#1b3a5c" })).toContain('Z" fill="#1b3a5c"');
+    expect(name(shown, measure, 2)).toBe("Everything …");
+    expect(name(shown)).toBe("Everything a customer goes …");
+  });
+
+  it("is new once a font has loaded", () => {
+    const narrow = (text: string, size: number) => measure(text, size) / 2;
+    expect(name(shown)).toBe("Everything a customer goes …");
+    forgetLayouts();
+    expect(name(shown, narrow)).toBe("Everything a customer goes through");
+    forgetLayouts();
   });
 });
 

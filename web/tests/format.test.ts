@@ -82,7 +82,8 @@ describe("serializeBoard and parseBoard", () => {
     expect(read({ ...rect, markdown: false, textAlign: "center" })).toEqual({ objects: [rect], pictures: [] });
     expect(read({ ...text, markdown: 1 })).toEqual({ error: "invalid" });
     expect(read({ ...rect, markdown: "yes" })).toEqual({ error: "invalid" });
-    expect(read({ ...rect, textAlign: "right" })).toEqual({ error: "invalid" });
+    expect(read({ ...rect, textAlign: "right" })).toEqual({ objects: [{ ...rect, textAlign: "right" }], pictures: [] });
+    expect(read({ ...rect, textAlign: "end" })).toEqual({ error: "invalid" });
   });
 
   it("read a version 1 file as before", () => {
