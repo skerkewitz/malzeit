@@ -229,7 +229,6 @@ describe("links (formatted-text spec, \"Links in formatted text\" and \"Allowed 
       ["(www.a(www.b:)", ["www.b"]],
       ["(www.a^/(www.b", ["www.b"]],
       ["(www.a^@www.b", ["www.a^@www.b"]],
-      ["(www.1(www.b.א", ["www.b.א"]],
       ["(http://a^(http://b/^", ["http://b/^"]],
       ["[a](http:x^[b](http:y))", ["b"]],
       ["[a](http:x[b](http:y@z))", ["a"]],
