@@ -85,7 +85,8 @@ describe("connected", () => {
     expect(connected(chain, ["b0"]).size).toBe(2 * n);
     const hub = [box("hub", 0, 0), ...Array.from({ length: n }, (_, i) => [box(`b${i}`, 0, 0), line(`l${i}`, "hub", `b${i}`)]).flat()];
     expect(connected(hub, ["b7"]).size).toBe(2 * n + 1);
-  });
+    // The size is the point: two boards of 40,000 objects take a busy machine seconds (issue #561).
+  }, 30_000);
 });
 
 describe("ConnectedCheck", () => {
