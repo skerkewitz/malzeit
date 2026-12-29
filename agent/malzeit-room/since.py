@@ -9,12 +9,10 @@ from __future__ import annotations
 from typing import Any, Callable, Iterable, NamedTuple
 
 import about
-from board import NOT_OBJECTS, PLACE, Object, follows_others, holders, in_order, with_props
+from board import NOT_OBJECTS, PLACE, Object, changed_by_others, follows_others, holders, in_order, with_props, words_of
 
 NEVER = object()
 """No value of a property, not even a missing one."""
-LONGEST = 80
-"""The most characters of a name or text that says which object is meant."""
 NOT_KNOWN = 'The connection to the room was lost for a while. What has "by": null was changed meanwhile, and who did it is not known.'
 Describe = Callable[["list[Object]", "list[Object]"], "list[Object]"]
 """Gives objects of a board as `read` prints them: first the board, then the objects."""
@@ -150,12 +148,25 @@ def _one(others: Others) -> str | None:
 
 def _called(obj: Object) -> Object:
     """What tells a reader which object is meant."""
-    out = {k: obj[k] for k in ("id", "goes_by", "type") if k in obj}
-    for key in ("name", "text", "source"):
-        words = " ".join(str(obj.get(key) or "").split())
-        if words:
-            return {**out, key: words if len(words) <= LONGEST else words[: LONGEST - 1].rstrip() + "…"}
-    return out
+    words = words_of(obj)
+    return {**{k: obj[k] for k in ("id", "goes_by", "type") if k in obj}, **dict([words] if words else [])}
+
+
+def not_the_agents(obj: Object, held: dict[str, Object], own: dict[str, Object], since: Since | None, makers: dict[str, str | None]) -> str | None:
+    """Why `obj` is not the agent's alone, None when it is: somebody else added it, or changed it by the rule of undo (`changed_by_others`)
+    and the agent has not read that yet. `own` has the objects the agent added, `makers` who added others, as far as that is known."""
+    others = since.of(obj["id"], held) if since is not None else None
+    changed = {k: who for who, keys in others.by.items() for k in keys if k != "order"} if others else {}
+    if obj["id"] not in own:
+        maker = makers.get(obj["id"])
+        text = "%s added it" % maker if maker else "you did not add it"
+        by = dict.fromkeys(changed.values())
+        return text + (", and %s changed it since you read it" % " and ".join(who or "somebody" for who in by) if by else "")
+    theirs = [k for k in changed_by_others(own[obj["id"]], obj) if since is None or k in changed]
+    if not theirs:
+        return None
+    by = dict.fromkeys(changed.get(k) or "somebody" for k in theirs)
+    return "%s changed its %s" % (" and ".join(by), ", ".join(theirs))
 
 
 def _who(kind: str, key: str, others: Others | None, frames: list[Others]) -> Any:

@@ -313,6 +313,39 @@ class RoomTest(RoomCase):
         told = self.ok("read", "--changes")
         self.assertEqual([(c["goes_by"], c["by"], c["props"]) for c in told["changed"]], [("shot", "Stefan", {"w": 400, "h": 300})])
 
+    def test_a_new_picture_in_place_of_a_frame(self):
+        self.join()
+        self.ok("read")
+        lane = {"add": {"id": "lane", "type": "frame", "name": "Lane", "x": 1000, "y": 0, "w": 900, "h": 900}}
+        inside = {"add": {"id": "a", "type": "note", "x": 1010, "y": 10, "text": "Old", "frame": "lane"}}
+        ids = self.ok("change", "-", stdin=[lane, inside])["added"]
+        # One list, in which an image that goes with the frame is not uploaded.
+        patches = [self.shot(id="brief", x=1100, frame="lane", file="other.png"), {"remove": "lane", "contents": True}, self.shot()]
+        (self.work / "other.png").write_bytes(png(20, 10))
+        together = [{"remove": "lane", "contents": True, "objects": 2}]
+        tried = self.ok("change", "-", "--try", stdin=patches)
+        self.assertEqual((tried["removed_together"], tried["images"], self.puts), (together, {"shot": {"w": 800, "h": 600}}, []))
+
+        his = {"add": {**NOTE, "id": "his", "text": "Mine", "frame": ids["lane"]}}
+        self.stefan(his)
+        before = self.room.objects
+        self.assertIn("Stefan added it", self.refused("change", "-", stdin=patches))
+        self.assertEqual((self.room.objects, self.puts), (before, []))
+
+        self.stefan({"remove": "his"})
+        # What Stefan puts into the frame during the upload does not go unseen either.
+        with self.stefan_draws(his):
+            self.assertIn("Stefan added it", self.refused("change", "-", stdin=patches))
+        self.assertEqual({o["id"] for o in self.room.objects}, {o["id"] for o in before})
+
+        self.stefan({"remove": "his"})
+        answer = self.ok("change", "-", stdin=patches)
+        self.assertEqual((answer["removed_together"], answer["images"]), (together, {"shot": {"w": 800, "h": 600}}))
+        self.assertEqual([o["id"] for o in self.room.objects], ["note-1", "ink-1", answer["added"]["shot"]])
+        self.assertEqual(len(self.puts), 1)
+        self.ok("undo")
+        self.assertEqual({o["id"] for o in self.room.objects}, {"note-1", "ink-1", *ids.values()})
+
 
 if __name__ == "__main__":
     unittest.main()
