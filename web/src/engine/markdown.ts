@@ -466,13 +466,19 @@ function refusedWeb(text: string, i: number, from: number, to: number, known: Ad
   return end < to && !allowedLink(`${text.slice(i, end)}/`);
 }
 
-/** The first `www.` from `i` on that starts an allowed address up to `to`. What makes one refused also does so for each that
- * starts before it and ends at the same place, so halving finds it in a few tries. */
+/** The first `www.` from `i` on that starts an allowed address up to `to`. Halving finds it in a few tries, as every later
+ * one is allowed too when an earlier one is, up to the same end. What stands before the later one only adds to the host:
+ * - The labels after the first are the same in both, and so are the number a host may end in, the port, and text from
+ *   right to left, which makes rules for all labels. The first label of the later one is `www`, which no rule refuses.
+ * - A percent sign, a joiner or an accent before a `w` takes nothing from it, and a host only gets shorter, whatever the
+ *   length a browser allows.
+ * - Before an @, all of them have the host after it; a `www.` in that host starts a shorter one, as above. */
 function firstWww(text: string, i: number, to: number, tail: Tail, known: Addresses): number {
   let end = Math.min(known.hostEnds[i], to);
   const after = end < to ? "/" : "";
   if (to > tail.from && end > tail.bracket) {
-    // Nested parentheses give each address an end of its own. After the first that closes, only a colon counts for the host.
+    // Nested parentheses give each address an end of its own. After the first that closes, only a colon counts for the host:
+    // one refused up to there is refused as a whole. The others are tried in full by writtenAt.
     if (tail.colon < end) return to;
     end = tail.bracket;
   }

@@ -241,6 +241,43 @@ describe("links (formatted-text spec, \"Links in formatted text\" and \"Allowed 
     for (const [text, found] of cases) expect(links(text), text).toEqual(found);
   });
 
+  it("finds the same written-out addresses as trying each one by itself", () => {
+    // The end of the address as the spec says it, and the browser asked about every single one.
+    const oneByOne = (text: string) => {
+      const found: string[] = [];
+      for (let i = 0; i < text.length; i++) {
+        const [word, start] = /^(https?:\/\/|www\.)[^\s<>]+/i.exec(text.slice(i)) ?? [];
+        if (!word || !start || (i > 0 && !/[\s([{<"'*_~]/.test(text[i - 1]))) continue;
+        let address = word;
+        for (;;) {
+          const unopened = address.split(")").length > address.split("(").length;
+          if (!/[.,:;!?'"*_~]$/.test(address) && !(unopened && address.endsWith(")"))) break;
+          address = address.slice(0, -1);
+        }
+        if (address.length <= start.length || !allowedLink(/^www/i.test(address) ? `https://${address}` : address)) continue;
+        found.push(address);
+        i += address.length - 1;
+      }
+      return found;
+    };
+    const pieces = ["(www.", "(www.", "\"www.", "WWW.", "(http://", "'https://", "(", ")", ")", ".", ":", ":80", ":99999", "?", "/", "#", "@", ",", "a", "b", "1", "256", "0x1", "%", "%41", "%zz", "%C3%A9", "%C3", "%2E", "é", "ß", "א", "ا1", "\u200d", "\u00ad", "\u0301", "。", "\ufffd", "xn--", "xn--a", "-", "^", "|", "\u0001", " ", "a".repeat(64), "b.".repeat(130)];
+    let state = 560;
+    const random = (below: number) => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      return Math.floor((state / 2 ** 32) * below);
+    };
+    let links = 0;
+    for (let round = 0; round < 6000; round++) {
+      // Few different pieces in a text, so that the same ones meet often.
+      const some = ["(www.", ...Array.from({ length: 2 + random(6) }, () => pieces[random(pieces.length)])];
+      const text = Array.from({ length: 1 + random(16) }, () => some[random(some.length)]).join("");
+      const found = oneByOne(text);
+      links += found.length;
+      expect(parseInline(text).filter((s) => s.link).map((s) => s.text), JSON.stringify(text)).toEqual(found);
+    }
+    expect(links).toBeGreaterThan(1500);
+  });
+
   it("gives the browser about as much to read as the line is long, however many addresses it refuses", () => {
     let read = 0;
     const Browser = URL;
@@ -262,7 +299,7 @@ describe("links (formatted-text spec, \"Links in formatted text\" and \"Allowed 
       "www.a^/(": again("www.a^/("),
       "(http://a^": again("(http://a^"),
       "(www.a … ^)))": (n: number) => `${"(www.a".repeat(n)}^${")".repeat(n)}`,
-      "(www.a … :):)": (n: number) => "(www.a".repeat(n) + ":)".repeat(n),
+      "(www.a … ):):)": (n: number) => `${"(www.a".repeat(n)})${":)".repeat(n)}`,
       "(www.a … .1": (n: number) => `${"(www.a".repeat(n)}.1`,
       "[a](http://x^": nested("[a](http://x^"),
       "[a](http:x^": nested("[a](http:x^"),
