@@ -56,9 +56,13 @@ const files = readdirSync(new URL("changes/", CASES))
   .filter((f) => f.endsWith(".json"))
   .sort();
 const cases: [string, string][] = files.flatMap((file) => (read(`changes/${file}`) as Case[]).map((c): [string, string] => [file, c.name]));
-const texts = new Map(files.map((file) => [file, JSON.stringify(expand(read(`changes/${file}`)))]));
+// One text for each case: all of limits.json together are 32 MB.
+const texts = new Map(files.flatMap((file) => (expand(read(`changes/${file}`)) as Case[]).map((c): [string, string] => [`${file}: ${c.name}`, JSON.stringify(c)])));
 /** A new copy of the case, expanded. */
-const caseOf = (file: string, name: string): Case => (JSON.parse(texts.get(file)!) as Case[]).find((c) => c.name === name)!;
+const caseOf = (file: string, name: string): Case => JSON.parse(texts.get(`${file}: ${name}`)!) as Case;
+/** The limit of a case, in ms: limits.json fills boards with 20,000 objects and replaces them all, which is real
+ * work of the app and takes a busy machine seconds (issue #561). */
+const TIMEOUT = 30_000;
 const accepted = (c: Case): Change[] => c.changes.filter((change) => change.refused === undefined);
 
 describe("the changes in testdata/rooms/changes/", () => {
@@ -73,7 +77,7 @@ describe("the changes in testdata/rooms/changes/", () => {
     const objects = c.board;
     for (const change of accepted(c)) applyPatches(objects, change.patches);
     expect(objects).toEqual(c.board_after);
-  });
+  }, TIMEOUT);
 
   it.each(cases)("%s: %s, as a browser in the room shows it", (file, name) => {
     const c = caseOf(file, name);
@@ -83,7 +87,7 @@ describe("the changes in testdata/rooms/changes/", () => {
     for (const change of accepted(c)) applyPatches(objects, drawablePatches(objects, change.patches));
     placeBoundEnds(objects, (line, size) => line.length * size * 0.5);
     expect(inOrder(objects)).toEqual(c.drawn_after ?? c.board_after);
-  });
+  }, TIMEOUT);
 
   // The browser checks its own change against the room's limits before sending it, and must
   // refuse exactly what the server refuses with 413.
@@ -95,7 +99,7 @@ describe("the changes in testdata/rooms/changes/", () => {
       expect(exceedsLimits(objects, change.patches, limits) !== null).toBe(change.refused === 413);
       if (change.refused === undefined) applyPatches(objects, drawablePatches(objects, change.patches));
     }
-  });
+  }, TIMEOUT);
 });
 
 describe("the messages in testdata/rooms/messages.json", () => {

@@ -197,7 +197,8 @@ describe("code blocks", () => {
     const json = "[" + '"a":1,'.repeat(100_000) + "]";
     const l = layoutRich(parseMarkdown("```json\n" + json + "\n```"), 100, Infinity, 10, "grow", measure, "left", true);
     expect(texts(l)).toEqual([json]);
-  });
+    // The size is the point: 600,000 characters take a busy machine seconds (issue #561).
+  }, 30_000);
 
   it("lay out 2000 lines in a note in a moment", () => {
     const text = parseMarkdown("```ts\n" + 'export const a = `x ${b}` + "c"; // d\n'.repeat(2000) + "```");
