@@ -359,6 +359,15 @@ class KeyTest(RoomCase):
         self.assertNotIn("warnings", self.ok("change", "-", "--no-warnings", stdin=[{"set": "a", "props": {"x": 160}}]))
         self.assertEqual(self.ok("change", "-", stdin=[{"set": "a", "props": {"x": 300}}])["warnings"], [])
 
+    def test_an_outline_that_does_not_count_in_a_try_and_a_change(self):
+        self.join()
+        add = {"add": {"id": "off", "type": "shape", "shape": "rect", "x": 900, "y": 900, "w": 80, "h": 40, "outline": "none"}}
+        tried, made = self.ok("change", "-", "--try", stdin=[add]), self.ok("change", "-", stdin=[add])
+        self.assertIn('"off" is drawn with a solid outline', tried["warnings"][0])
+        self.assertEqual(made["warnings"], tried["warnings"])
+        self.assertEqual(self.ok("change", "-", stdin=[{"set": "off", "props": {"fill": "#a5d8ff"}}])["warnings"], [])
+        self.assertEqual(self.ok("change", "-", "--try", stdin=[{"set": "off", "props": {"fill": None}}])["warnings"], tried["warnings"])
+
     def test_a_moved_frame_in_a_try_and_places_beside_sizes(self):
         self.join()
         words = {"type": "text", "x": 40, "y": 30, "text": "Quarterly plan", "frame": "lane"}
