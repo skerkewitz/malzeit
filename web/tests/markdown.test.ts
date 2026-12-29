@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { allowedLink, formattedText, parseInline, parseMarkdown } from "../src/engine/markdown";
 
 describe("parseInline", () => {
@@ -217,6 +217,71 @@ describe("links (formatted-text spec, \"Links in formatted text\" and \"Allowed 
     expect(parseInline("`https://example.com`")).toEqual([{ text: "https://example.com", code: true }]);
     expect(parseInline(`[www.example.com](${link})`)).toEqual([{ text: "www.example.com", link }]);
     expect(parseInline("www. and https:// alone")).toEqual([{ text: "www. and https:// alone" }]);
+  });
+
+  it("finds the first allowed address after refused ones in the same word", () => {
+    const links = (text: string) => parseInline(text).filter((s) => s.link).map((s) => s.text);
+    const cases: [string, string[]][] = [
+      ["(www.a^(www.b^(www.c(www.d", ["www.c(www.d"]],
+      ["(www.a:b(www.c:80", ["www.c:80"]],
+      ["(www.a(www.1", []],
+      ["(www.a(www.1)", ["www.a(www.1)"]],
+      ["(www.a(www.b:)", ["www.b"]],
+      ["(www.a^/(www.b", ["www.b"]],
+      ["(www.a^@www.b", ["www.a^@www.b"]],
+      ["(www.1(www.b.א", ["www.b.א"]],
+      ["(http://a^(http://b/^", ["http://b/^"]],
+      ["[a](http:x^[b](http:y))", ["b"]],
+      ["[a](http:x[b](http:y@z))", ["a"]],
+      ["[a](http:u@\\[::1]/^)", ["a"]],
+      ["[a](\\ ht\\\ttp:\\\t//x)", ["a"]],
+      ["[a](http:x\\\u2028^)", ["a"]],
+      ["[a](mailto://x^[b](mailto:y))", ["b"]],
+    ];
+    for (const [text, found] of cases) expect(links(text), text).toEqual(found);
+  });
+
+  it("gives the browser about as much to read as the line is long, however many addresses it refuses", () => {
+    let read = 0;
+    const Browser = URL;
+    vi.stubGlobal(
+      "URL",
+      class extends Browser {
+        constructor(address: string) {
+          read += address.length;
+          super(address);
+        }
+      },
+    );
+    const nested = (link: string) => (n: number) => link.repeat(n) + ")".repeat(n);
+    const again = (piece: string) => (n: number) => piece.repeat(n);
+    const lines = {
+      "(www.a^": again("(www.a^"),
+      "(www.a:b": again("(www.a:b"),
+      "(www.a%zz": again("(www.a%zz"),
+      "www.a^/(": again("www.a^/("),
+      "(http://a^": again("(http://a^"),
+      "(www.a … ^)))": (n: number) => `${"(www.a".repeat(n)}^${")".repeat(n)}`,
+      "(www.a … :):)": (n: number) => "(www.a".repeat(n) + ":)".repeat(n),
+      "(www.a … .1": (n: number) => `${"(www.a".repeat(n)}.1`,
+      "[a](http://x^": nested("[a](http://x^"),
+      "[a](http:x^": nested("[a](http:x^"),
+      "[a](x": nested("[a](x"),
+      "[a](mailto:\\/\\/x^": nested("[a](mailto:\\/\\/x^"),
+    };
+    try {
+      for (const [name, line] of Object.entries(lines)) {
+        const [short, long] = [250, 2000].map((n) => {
+          read = 0;
+          parseInline(line(n));
+          return read;
+        });
+        // Eight times the length: 64 times as much when each address is read up to the end of the line.
+        expect(long, name).toBeLessThanOrEqual(16 * short);
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("lets through only web addresses with a host and mail addresses", () => {
