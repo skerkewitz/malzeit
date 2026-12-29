@@ -4,6 +4,8 @@
     python3 room.py join <room link> --name Claude     stays in the room; run it in the background
     python3 room.py read [--type note] [--full] [--relative]
                                                        the people and the board as JSON
+    python3 room.py read --changes [--full] [--relative]
+                                                       only what others changed since the last read, and who
     python3 room.py change <file or -> [--free]        add, set and remove objects, as one step; images from files too
     python3 room.py change <file or -> --try           only say how large texts would be and what would look wrong
     python3 room.py look [file] [--frame ...]          a picture of the board, as a PNG file
@@ -53,6 +55,7 @@ from board import Prepared, Refused, apply_patches, frame_around, holders, in_or
 from objects import TYPES, VERSION
 from pictures import Picture
 from pointing import LONGEST, SECONDS, SEND_EVERY, SHORTEST, TOGETHER, Leg, Target, seconds_for, target_at, target_of
+from since import Since, told
 
 LINK = re.compile(r"(https?://[^/?#\s]+)/r/([0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})/?(?:[?#].*)?")
 MARK = " (AI)"
@@ -122,6 +125,10 @@ class Session:
         self.history: list[tuple[list[Any], dict[str, str], dict[str, dict[str, Any]]]] = []
         """The agent's changes: what each did to the objects, and the ids that its names had and what
         `own` was before."""
+        self.since: Since | None = None
+        """What others changed since the agent last read the whole board; None before it has."""
+        self.sent: dict[str, list[dict[str, Any]]] = {}
+        """The agent's changes that have not come back from the room, by their ids."""
         self.uploaded: set[str] = set()
         """The names of the pictures the agent put into the room, which keeps them."""
         self.connected = False
@@ -199,7 +206,7 @@ class Session:
             return self.end(self.too_old())
         with self.changed:
             if kind == "welcome":
-                self.board = event["objects"]
+                self.catch_up(event["objects"], event["applied"])
                 self.people = {p["client"]: p["name"] for p in event["people"]}
                 self.views = {c: v for c, v in self.views.items() if c in self.people}
                 self.applied.update(event["applied"])
@@ -207,9 +214,11 @@ class Session:
                 others = ", ".join(self.others()) or "nobody else"
                 say("in the room as %s, with %s; %d objects on the board" % (self.name, others, len(in_order(self.board))))
             elif kind == "change":
-                self.board = apply_patches(self.board, event["patches"])
-                if event["from"] == self.client:
+                mine = event["from"] == self.client
+                self.follow(event["patches"], mine, self.people.get(event["from"]))
+                if mine:
                     self.applied.add(event["id"])
+                    self.sent.pop(event["id"], None)
             elif kind == "joined":
                 self.people[event["client"]] = event["name"]
             elif kind == "left":
@@ -221,6 +230,26 @@ class Session:
             elif kind in ("picture", "selected") and event["id"] == self.awaited:
                 self.arrived = event
             self.changed.notify_all()
+
+    def follow(self, patches: list[dict[str, Any]], mine: bool, who: str | None = None) -> None:
+        """Applies one change to the board, the agent's own or one by `who`."""
+        before, self.board = self.board, apply_patches(self.board, patches)
+        if self.since is not None:
+            ids = [p["add"]["id"] if "add" in p else p.get("set", p.get("remove")) for p in patches]
+            if mine:
+                self.since.mine(before, self.board, ids)
+            else:
+                self.since.theirs(before, self.board, who, ids)
+
+    def catch_up(self, board: list[dict[str, Any]], applied: list[str]) -> None:
+        """Takes the whole board, as the room gives it after a drop: what is different and was not sent by the agent, somebody
+        else changed, and nobody can say who."""
+        for change in applied:
+            if change in self.sent:
+                self.follow(self.sent.pop(change), True)
+        if self.since is not None:
+            self.since.theirs(self.board, board, None)
+        self.board = board
 
     def others(self) -> list[str]:
         return [name for client, name in self.people.items() if client != self.client]
@@ -239,6 +268,8 @@ class Session:
     def send(self, patches: list[dict[str, Any]]) -> None:
         """Sends `patches` as one change and waits until the room has put it into its order."""
         change = str(uuid.uuid4())
+        with self.changed:
+            self.sent[change] = patches
         self.post({"type": "change", "id": change, "patches": patches})
         with self.changed:
             if not self.changed.wait_for(lambda: change in self.applied or self.over is not None, WAIT) or change not in self.applied:
@@ -275,7 +306,7 @@ class Session:
             return asking(request)
         if request.get("do") == "point":
             return self.point(request, stopped)  # beside the others too: it takes seconds
-        commands = {"read": self.read, "change": self.change, "try": self.change, "undo": self.undo, "leave": self.leave}
+        commands = {"read": self.read, "changes": self.changes, "change": self.change, "try": self.change, "undo": self.undo, "leave": self.leave}
         with self.command:
             command = commands.get(request.get("do", ""))
             if command is None:
@@ -287,10 +318,29 @@ class Session:
             return command(request)
 
     def read(self, request: dict[str, Any]) -> dict[str, Any]:
+        wanted = request.get("type")
         with self.changed:
             board, people = self.board, self.others()
-        wanted = request.get("type")
+            if wanted is None:
+                self.since = Since(board)
         return {"people": people, "about": about.shown(board), "objects": self.described(board, [o for o in in_order(board) if wanted in (None, o["type"])], request)}
+
+    def changes(self, request: dict[str, Any]) -> dict[str, Any]:
+        """What others changed since the last read, which this is from now on (room-agent spec, "Read what others changed")."""
+        with self.changed:
+            if self.since is None:
+                raise Refused("there is no earlier read to compare with; read the whole board first, with `read`")
+            board = self.board
+            answer = told(self.since, board, lambda on, objects: self.described(on, objects, request), bool(request.get("relative")))
+            self.since = Since(board)
+            return {"people": self.others(), **answer}
+
+    def changed_by_others(self) -> dict[str, int]:
+        """How many objects others changed since the last read, for the answer of `change`; the description with the tags
+        counts as one. Nothing when there are none."""
+        with self.changed:
+            found = self.since.all({o["id"]: o for o in self.board}) if self.since is not None else {}
+        return {"others_changed": len(found)} if found else {}
 
     def described(self, board: list[dict[str, Any]], objects: list[dict[str, Any]], request: dict[str, Any]) -> list[dict[str, Any]]:
         """What the agent gets to see of `objects`, which are on `board`."""
@@ -348,6 +398,7 @@ class Session:
         }
         if moved:
             answer["names_moved_from"] = moved
+        answer.update(self.changed_by_others())
         if not request.get("no_warnings"):
             try:
                 answer.update(warnings(after, steps, {i: name for name, i in self.names.items()}))
@@ -774,6 +825,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--type", choices=sorted(TYPES), help="only the objects of this type")
     p.add_argument("--full", action="store_true", help="with every point of the handwriting")
     p.add_argument("--relative", action="store_true", help="places count from the top left corner of the frame an object is in")
+    p.add_argument("--changes", action="store_true", help="only what others changed since the last read of the whole board, and who")
     p = commands.add_parser("change", help="add, set and remove objects in one step")
     p.add_argument("file", help="a file with the JSON list of patches, or - for standard input")
     p.add_argument("--free", action="store_true", help="move the new objects together to a free place")
@@ -802,6 +854,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args["do"] == "join":
             return join(args["link"], args["name"])
+        if args["do"] == "read" and args.pop("changes"):
+            if args["type"] is not None:
+                raise Refused("--changes tells about objects of every type, so it does not go with --type")
+            args["do"] = "changes"  # a command of its own: a `join` from before it would answer with the whole board
         if args["do"] == "look":
             if args["file"] is not None:
                 args["file"] = str(Path(args["file"]).absolute())

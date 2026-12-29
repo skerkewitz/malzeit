@@ -43,6 +43,28 @@ test("Two boxes and an arrow: they appear together, and the arrow follows a box 
   expect(line!.y1).toBeCloseTo(area.y + 340);
 });
 
+test("A box with an arrow: the agent is told that Stefan moved the box, and nothing about the arrow", async ({ people, agent }) => {
+  const stefan = await people.open("Stefan");
+  await agent.join(await stefan.share());
+  const area = await stefan.area();
+  const { added } = await agent.run<Changed>(["change", "-"], [
+    { add: { type: "connector", start: "a", end: "b", endHead: "arrow" } },
+    box("a", area.x + 200, area.y + 300),
+    box("b", area.x + 600, area.y + 300),
+  ]);
+  await expect.poll(async () => (await stefan.objects()).length).toBe(3);
+  await agent.run(["read"]);
+  await stefan.page.keyboard.press("v");
+  await stefan.drag([[660, 325], [660, 525]]);
+  type Told = { added: unknown[]; removed: unknown[]; changed: { id: string; by: string; props: object }[] };
+  let told: Told | undefined;
+  await expect.poll(async () => (told = await agent.run<Told>(["read", "--changes"])).changed.length).toBeGreaterThan(0);
+  const moved = await find(stefan, added.b);
+  expect(told).toMatchObject({ added: [], removed: [], changed: [{ id: added.b, by: "Stefan", props: { y: moved!.y } }] });
+  expect(told!.changed).toHaveLength(1);
+  expect(await agent.run(["read", "--changes"])).toMatchObject({ added: [], changed: [], removed: [] });
+});
+
 test("A note becomes Markdown: it is formatted, in its place, size and colour", async ({ people, agent }) => {
   const stefan = await people.open("Stefan");
   await agent.join(await stefan.share());

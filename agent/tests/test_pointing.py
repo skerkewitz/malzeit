@@ -249,6 +249,23 @@ class PointTest(RoomCase):
         self.until(lambda: len(self.pointers()) > sent)
         self.assertIsNone(command.poll())
 
+    def test_what_others_change_while_the_agent_points(self):
+        self.enter()
+        self.ok("read")
+        command = self.pointing("note-1", "--seconds", "3")
+        self.stefan({"set": "note-1", "props": {"x": 40}})
+        during = self.ok("read", "--changes")
+        self.assertEqual([(c["id"], c["by"], c["props"]) for c in during["changed"]], [("note-1", "Stefan", {"x": 40})])
+        self.stefan({"set": "note-1", "props": {"text": "Dinner"}})
+        self.assertIsNone(command.poll())
+        out, _ = command.communicate(timeout=20)
+        self.assertEqual([shown["object"] for shown in json.loads(out)["pointed_at"]], ["note-1"])
+        # Pointing is no read, and changes nothing itself.
+        after = self.ok("read", "--changes")
+        self.assertEqual([(c["by"], c["props"]) for c in after["changed"]], [("Stefan", {"text": "Dinner"})])
+        self.ok("point", "note-1", "--seconds", "1")
+        self.assertEqual(self.ok("read", "--changes"), {"people": after["people"], "added": [], "changed": [], "removed": []})
+
     def test_who_does_not_see_it(self):
         self.stefan({"add": {**NOTE, "id": "note-2", "x": 9000}})
         self.enter()
