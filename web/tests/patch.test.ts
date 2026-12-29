@@ -99,57 +99,106 @@ describe("applyPatches", () => {
   });
 });
 
-/** The rules of applying patches as plainly as they read: a search of the board for each
- * patch. The server's tests check its Board against the same rules. */
-function applyBySearch(objects: BoardEntry[], patches: readonly Patch[]): void {
-  for (const p of patches) {
+/** The rules of applying patches as plainly as they read, on an array: a search of the board for
+ * each patch. Gives the patches that take them back, null for one that does not apply. The
+ * server's tests check its Board against the same rules. */
+function applyBySearch(objects: BoardEntry[], patches: readonly Patch[]): (Patch | null)[] {
+  return patches.map((p) => {
+    const id = "add" in p ? p.add.id : "remove" in p ? p.remove : p.set;
+    const at = objects.findIndex((o) => o.id === id);
     if ("add" in p) {
-      if (objects.some((o) => o.id === p.add.id)) continue;
-      if (p.index === undefined || p.index >= objects.length) objects.push(p.add);
-      else objects.splice(p.index, 0, p.add);
-    } else {
-      const at = objects.findIndex((o) => o.id === ("remove" in p ? p.remove : p.set));
-      if (at < 0) continue;
-      if ("remove" in p) objects.splice(at, 1);
-      else objects[at] = { ...objects[at], ...p.props } as BoardObject;
+      if (at >= 0) return null;
+      objects.splice(p.index ?? objects.length, 0, p.add);
+      return { remove: id };
     }
-  }
+    if (at < 0) return null;
+    const before = objects[at];
+    if ("remove" in p) {
+      objects.splice(at, 1);
+      return { add: before, index: at };
+    }
+    objects[at] = { ...before, ...p.props } as BoardObject;
+    return { set: id, props: Object.fromEntries(Object.keys(p.props).map((key) => [key, (before as unknown as Record<string, unknown>)[key]])) };
+  });
 }
 
 describe("IndexedObjects", () => {
-  it("applies random patches as a search of the board does, and takes them back", () => {
+  // Boards of one, some and many of the runs that hold the order.
+  it.each([0, 300, 3000])("applies random patches to %i objects as an array does, and takes them back", (size) => {
     // A small random generator, so that a failure comes back the same.
     let seed = 36;
-    const random = (n: number) => ((seed = (seed * 1103515245 + 12345) % 2 ** 31), seed % n);
-    const board = new IndexedObjects(Array.from({ length: 300 }, (_, i) => note(`o${i}`)));
-    const expected = board.list();
-    for (let change = 0; change < 60; change++) {
-      const before = board.list();
-      const patches: Patch[] = [];
-      const inverse: Patch[] = [];
-      for (let n = random(40) + 1; n > 0; n--) {
-        const id = `o${random(400)}`;
-        const kind = random(10);
-        const patch: Patch =
-          kind < 3 ? { remove: id } : kind < 6 ? (random(10) < 7 ? { add: note(id, random(9)), index: random(400) } : { add: note(id, random(9)) }) : { set: id, props: { x: random(9) } };
-        patches.push(patch);
-        const back = board.apply(patch);
-        if (back) inverse.unshift(back);
+    const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    const some = () => `o${random(size + 200)}`;
+    const add = (id: string): Patch => (random(10) < 7 ? { add: note(id, random(9)), index: random(size + 100) } : { add: note(id, random(9)) });
+    let made = 0;
+    /** A few patches that belong together, on the board as it is in `now`. */
+    const step = (now: readonly BoardEntry[]): Patch[] => {
+      const [id, from] = [some(), random(now.length + 1)];
+      switch (random(12)) {
+        case 0: // a stretch goes, from the front or from the back
+          return ((gone) => (random(2) ? gone : gone.reverse()))(now.slice(from, from + random(700)).map((o) => ({ remove: o.id })));
+        case 1: // many come to one place
+          return Array.from({ length: random(700) }, () => ({ add: note(`new${made++}`), index: from }));
+        case 2: // the same id goes and comes again, twice
+          return [{ remove: id }, add(id), { set: id, props: { x: random(9) } }, { remove: id }, add(id)];
+        case 3:
+        case 4:
+        case 5:
+          return [{ remove: id }];
+        case 6:
+        case 7:
+        case 8:
+          return [add(id)];
+        default:
+          return [{ set: id, props: { x: random(9) } }];
       }
-      applyBySearch(expected, patches);
+    };
+
+    const board = new IndexedObjects(Array.from({ length: size }, (_, i) => note(`o${i}`)));
+    const expected = board.list();
+    for (let change = 0; change < 40; change++) {
+      const before = [...expected];
+      const patches: Patch[] = [];
+      for (let n = random(20) + 1; n > 0; n--) patches.push(...step(before));
+      const back = applyBySearch(expected, patches);
+      expect(patches.map((p) => board.apply(p))).toEqual(back);
       expect(board.list()).toEqual(expected);
+      expect(board.length).toBe(expected.length);
       const undone = board.list();
-      applyPatches(undone, inverse);
+      const { inverse } = applyPatches(undone, back.filter((p) => p !== null).reverse());
       expect(undone).toEqual(before);
+      applyPatches(undone, inverse);
+      expect(undone).toEqual(expected);
     }
   });
 
-  it("removes 8,000 objects of 8,000 quickly, the last one first", () => {
-    const objects = Array.from({ length: 8000 }, (_, i) => note(`o${i}`));
-    const patches: Patch[] = objects.map((o) => ({ remove: o.id })).reverse();
-    const started = performance.now();
-    applyPatches(objects, patches);
-    expect(objects).toEqual([]);
-    expect(performance.now() - started).toBeLessThan(500);
+  // Measured against as many changes that move nothing, on the same machine at the same time: how
+  // fast the machine is, or how busy, does not matter. The shortest of several runs counts. It takes 0.5 to 1.4
+  // times as long; with one list for the whole order it took 16 to 40 times.
+  it("replaces a full board in about the time of changing every object, in any order (issue #564)", () => {
+    const old = Array.from({ length: 20_000 }, (_, i) => note(`o${i}`));
+    const added: Patch[] = old.map((_, i) => ({ add: note(`n${i}`) }));
+    const removed: Patch[] = old.map((o) => ({ remove: o.id }));
+    const inPlace: Patch[] = old.flatMap((_, i) => [removed[i], { ...added[i], index: i }]);
+    const time = (objects: BoardEntry[], patches: readonly Patch[]) => {
+      const started = performance.now();
+      const { inverse } = applyPatches(objects, patches);
+      return { took: performance.now() - started, inverse };
+    };
+    const shortest = { change: Infinity, firstToLast: Infinity, lastToFirst: Infinity, inPlace: Infinity, back: Infinity };
+    const keep = (which: keyof typeof shortest, took: number) => (shortest[which] = Math.min(shortest[which], took));
+    const changed: Patch[] = [1, 2].flatMap((x) => old.map((o) => ({ set: o.id, props: { x } })));
+    for (let run = 0; run < 5; run++) {
+      keep("change", time([...old], changed).took);
+      keep("firstToLast", time([...old], [...removed, ...added]).took);
+      keep("lastToFirst", time([...old], [...removed].reverse().concat(added)).took);
+      const objects = [...old];
+      const { took, inverse } = time(objects, inPlace);
+      keep("inPlace", took);
+      keep("back", time(objects, inverse).took);
+      expect(objects).toHaveLength(old.length);
+    }
+    const { change, ...replacing } = shortest;
+    for (const [which, took] of Object.entries(replacing)) expect(took / change, which).toBeLessThan(5);
   });
 });
