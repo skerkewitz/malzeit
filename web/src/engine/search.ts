@@ -4,7 +4,7 @@
 import { boxOf, corners, type Box } from "./box";
 import { holders } from "./frameTree";
 import { definitionOf } from "./objects";
-import type { TextBlock } from "./painter";
+import { lineLeft, type TextBlock } from "./painter";
 import type { PlacedText } from "./richText";
 import { inFace, LINE_HEIGHT, type FontStyle, type Measure } from "./text";
 import { bounds } from "./transform";
@@ -136,12 +136,12 @@ const richPieces = (placed: PlacedText): Piece[] =>
   placed.layout.lines.flatMap(({ runs, size, height, top: below }, line) => runs.map((run) => ({ text: run.text, x: placed.x + run.x, y: placed.top + below, w: run.width, h: height, size, font: inFace(run.font, placed), line })));
 
 function typedPieces(typed: TypedLines, measure: Measure): Piece[] {
-  const { lines, x, top, size, centred } = typed;
+  const { lines, top, size } = typed;
   const h = LINE_HEIGHT * size;
   const font = inFace({}, typed);
   return lines.map((text, line) => {
     const w = measure(text, size, font);
-    return { text, x: centred ? x - w / 2 : x, y: top + line * h, w, h, size, font, line };
+    return { text, x: lineLeft(typed, w), y: top + line * h, w, h, size, font, line };
   });
 }
 

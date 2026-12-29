@@ -240,6 +240,7 @@ export const TEXT_FITS = [
 export const TEXT_ALIGNS = [
   { value: "left", name: "Left" },
   { value: "center", name: "Centre" },
+  { value: "right", name: "Right" },
 ] as const;
 
 /** The space between a shape's edge and its text, in board units, where both sides are at least FULL_MARGIN_FROM. */
@@ -731,7 +732,7 @@ export interface ShapeTextLayout extends TextLayout {
 /** How `text` sits in a shape like `o`. */
 export function layoutShapeText(o: ShapeObject, text: string, measure: Measure): ShapeTextLayout {
   const area = textArea(o);
-  const layout = layoutText(text, area.w, area.h, textSizeOf(o), fitOf(o), measureIn(measure, faceOf(o, text)));
+  const layout = layoutText(text, area.w, area.h, textSizeOf(o), fitOf(o), measureIn(measure, faceOf(o, text)), alignOf(o) === "right");
   return { ...layout, area, top: area.y + (area.h - blockHeight(layout.lines.length, layout.size)) / 2 };
 }
 

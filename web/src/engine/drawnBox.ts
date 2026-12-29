@@ -5,7 +5,7 @@
 import { around, corners, type Box } from "./box";
 import { definitionOf } from "./objects";
 import { LINE_HEIGHT, measureIn, type Measure } from "./text";
-import { SHADOW, type Paint, type Painter, type TextBlock, type TextRun } from "./painter";
+import { lineLeft, SHADOW, type Paint, type Painter, type TextBlock, type TextRun } from "./painter";
 import { sample, type Seg } from "./path";
 import { shadowBoxes, type Caster } from "./shadow";
 import { bounds } from "./transform";
@@ -93,12 +93,12 @@ class MeasuringPainter implements Painter {
   }
 
   text(block: TextBlock): void {
-    const { lines, x, top, size, family, weight, spacing, centred, within } = block;
+    const { lines, top, size, family, weight, spacing, within } = block;
     const measure = measureIn(this.measure, { family, ...(weight && { weight }), ...(spacing && { spacing }) });
     lines.forEach((line, i) => {
       if (line.trim() === "") return;
       const w = measure(line, size);
-      this.add({ x: centred ? x - w / 2 : x, y: top + i * LINE_HEIGHT * size, w, h: LINE_HEIGHT * size }, within);
+      this.add({ x: lineLeft(block, w), y: top + i * LINE_HEIGHT * size, w, h: LINE_HEIGHT * size }, within);
     });
   }
 

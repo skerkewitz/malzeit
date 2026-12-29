@@ -514,6 +514,21 @@ test("make the fixtures of this version", async ({ page }) => {
     await page.keyboard.press("Escape");
     await page.keyboard.press("v");
   }
+  // From format 22: a rectangle with a number aligned right. A version whose inspector does not offer that in the row Layout leaves none.
+  await page.keyboard.press("r");
+  await page.getByRole("button", { name: "Rectangle", exact: true }).first().click();
+  await drag(page, [[80, 360], [160, 400]]);
+  await page.keyboard.press("v");
+  await page.mouse.dblclick(120, 380);
+  await page.keyboard.type("12");
+  await page.keyboard.press("Escape");
+  await page.mouse.click(80, 380);
+  await frame(page);
+  const layout = inspector.getByRole("button", { name: /^Layout: / });
+  if (await layout.isVisible()) await layout.click();
+  if (await press(page, "Text right")) await page.keyboard.press("Escape");
+  else await page.keyboard.press("Delete");
+  await page.keyboard.press("Escape");
   await frame(page);
 
   // What the board is about, where the version asks for it on saving.

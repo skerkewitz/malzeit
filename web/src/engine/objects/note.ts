@@ -15,7 +15,7 @@ import type { ObjectDefinition } from "./definition";
 function typedLines(o: NoteObject, measure: Measure): TypedLines {
   const { x, y, w, h } = o;
   const { size, lines } = noteLayout(o, measure);
-  return { lines, x: x + w / 2, top: noteTextTop(o, size, lines.length), size, family: o.font, centred: true, within: { x, y, w, h } };
+  return { lines, x: x + w / 2, top: noteTextTop(o, size, lines.length), size, family: o.font, align: "center", within: { x, y, w, h } };
 }
 
 export const note: ObjectDefinition<NoteObject> = {

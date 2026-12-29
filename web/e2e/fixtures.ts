@@ -55,7 +55,7 @@ const ROWS: readonly [RegExp, readonly string[]][] = [
   [/^(Straight|Elbow|Curved)$/, ["Route"]],
   [/^Start( head|:| at)/, ["Start"]],
   [/^(End( head|:| at)|Swap heads)/, ["End"]],
-  [/^(Text (left|centre|width|fit|alignment)|Shrink|Grow|Overflow|No width)$/, ["Layout"]],
+  [/^(Text (left|centre|right|width|fit|alignment)|Shrink|Grow|Overflow|No width)$/, ["Layout"]],
   [/^(Text size.*|Exact text size|Letter spacing|Weight|Font)$| (font|weight)$/, ["Font"]],
   [/^(Markdown|Plain|Wrap|Cut off)$/, ["Format"]],
   [/shadow/i, ["Shadow"]],

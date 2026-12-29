@@ -47,6 +47,7 @@ export const ICONS = {
   shapes: "M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1ZM4 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1zM14 17.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0", // shapes
   textLeft: "M21 5H3M15 12H3M17 19H3", // text-align-start
   textCenter: "M21 5H3M17 12H7M19 19H5", // text-align-center
+  textRight: "M21 5H3M21 12H9M21 19H7", // text-align-end
   solid: "M3 12h18",
   dashed: "M3 12h4M10 12h4M17 12h4",
   dotted: "M4 12h.01M9.33 12h.01M14.67 12h.01M20 12h.01",

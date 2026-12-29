@@ -132,8 +132,13 @@
    {"id":"grow","type":"shape","shape":"rect","x":0,"y":0,"w":200,"h":40,"color":"#1e1e1e","width":2,"font":"sans","text":"The server orders the changes, and the last value of a property wins.","fit":"grow"},
    {"id":"overflow","type":"shape","shape":"rect","x":0,"y":0,"w":200,"h":40,"color":"#1e1e1e","width":2,"font":"sans","text":"The server orders the changes, and the last value of a property wins.","fit":"overflow","textSize":36},
    {"id":"left","type":"shape","shape":"rect","x":0,"y":0,"w":200,"h":100,"color":"#1e1e1e","width":2,"font":"sans","text":"The server orders the changes, and the last value of a property wins.","textAlign":"left"},
+   {"id":"right","type":"shape","shape":"rect","x":0,"y":0,"w":200,"h":100,"color":"#1e1e1e","width":2,"font":"sans","text":"The server orders the changes, and the last value of a property wins.","textAlign":"right"},
+   {"id":"right, blanks","type":"shape","shape":"rect","x":0,"y":0,"w":200,"h":100,"color":"#1e1e1e","width":2,"font":"sans","text":"12.50  \n  7   \n\n1  000 and the    server orders","textAlign":"right"},
+   {"id":"mdright, blanks","type":"shape","shape":"rect","x":0,"y":0,"w":200,"h":100,"color":"#1e1e1e","width":2,"font":"sans","text":"**12.50**  \n7  *a*   ","markdown":true,"letterSpacing":0.1,"textAlign":"right"},
    {"id":"md","type":"shape","shape":"rect","x":0,"y":0,"w":300,"h":200,"color":"#1e1e1e","width":2,"font":"sans","text":"# Release\n\nSee **bold**, *italic*, ~~gone~~, `code()` and [the plan](https://example.com/a) or www.example.com.\n\n- [x] arrows and their heads on every kind of shape\n- [ ] ask *Tom*\n  1. first\n  10. tenth\n\nEnd","markdown":true},
    {"id":"mdleft","type":"shape","shape":"rect","x":0,"y":0,"w":300,"h":200,"color":"#1e1e1e","width":2,"font":"sans","text":"# Release\n\nSee **bold**, *italic*, ~~gone~~, `code()` and [the plan](https://example.com/a) or www.example.com.\n\n- [x] arrows and their heads on every kind of shape\n- [ ] ask *Tom*\n  1. first\n  10. tenth\n\nEnd","markdown":true,"textAlign":"left"},
+   {"id":"mdright","type":"shape","shape":"rect","x":0,"y":0,"w":300,"h":200,"color":"#1e1e1e","width":2,"font":"sans","text":"# Release\n\nSee **bold**, *italic*, ~~gone~~, `code()` and [the plan](https://example.com/a) or www.example.com.\n\n- [x] arrows and their heads on every kind of shape\n- [ ] ask *Tom*\n  1. first\n  10. tenth\n\nEnd","markdown":true,"textAlign":"right"},
+   {"id":"mdright, table and code","type":"shape","shape":"rect","x":0,"y":0,"w":300,"h":200,"color":"#1e1e1e","width":2,"font":"sans","text":"| Who | Days |\n|---|--:|\n| Tom | 3 |\n\n```\nnpm ci\n```\n\n# Release\n\nSee **bold**, *italic*, ~~gone~~, `code()` and [the plan](https://example.com/a) or www.example.com.\n\n- [x] arrows and their heads on every kind of shape\n- [ ] ask *Tom*\n  1. first\n  10. tenth\n\nEnd","markdown":true,"textAlign":"right"},
    {"id":"tall","type":"shape","shape":"cloud","x":0,"y":0,"w":120,"h":300,"color":"#1e1e1e","width":2,"font":"sans","text":"The server orders the changes, and the last value of a property wins."},
    {"id":"wide","type":"shape","shape":"cloud","x":0,"y":0,"w":500,"h":100,"color":"#1e1e1e","width":2,"font":"sans","text":"The server orders the changes, and the last value of a property wins."}
   ], "expected": {
@@ -143,9 +148,14 @@
    "small": {"size":11.534,"h":14.418},
    "grow": {"size":24,"h":150},
    "overflow": {"size":36,"h":360},
-   "left": {"size":16.79,"h":83.95},
+   "left": {"size":16.79,"h":83.95,"starts":[8,8,8,8]},
+   "right": {"size":16.79,"h":83.95,"starts":[19.952,22.505,41.511,150.579]},
+   "right, blanks": {"size":13.421,"h":83.881,"starts":[150.516,165.547,46.759,150.731]},
+   "mdright, blanks": {"size":24,"h":60,"starts":[99.552,115.56]},
    "md": {"size":12.253,"h":177.667},
-   "mdleft": {"size":12.253,"h":177.667},
+   "mdleft": {"size":12.253,"h":177.667,"starts":[8,8,8,22.704,22.704,37.407,43.852,8]},
+   "mdright": {"size":12.253,"h":177.667,"starts":[216.385,28.047,177.202,22.784,22.784,37.487,43.933,269.896]},
+   "mdright, table and code": {"size":8.592,"h":183.542,"starts":[126.205,126.205,11.437,238.978,24.005,60.796,60.796,71.106,75.625,276.5]},
    "tall": {"size":11.826,"h":177.393},
    "wide": {"size":10.726,"h":13.407}
   }},
@@ -537,7 +547,8 @@
    {"id":"shrinks","type":"shape","shape":"rect","x":0,"y":0,"w":200,"h":120,"color":"#1e1e1e","width":2,"text":"The server orders the changes, and the last value of a property wins.","font":"sans","letterSpacing":0.3},
    {"id":"grows","type":"shape","shape":"rect","x":0,"y":0,"w":200,"h":120,"color":"#1e1e1e","width":2,"text":"The server orders the changes, and the last value of a property wins.","font":"sans","fit":"overflow","weight":"semibold","letterSpacing":0.05},
    {"id":"formatted shape","type":"shape","shape":"rect","x":0,"y":0,"w":200,"h":120,"color":"#1e1e1e","width":2,"text":"**Bold** and The server orders the changes, and the last value of a property wins.","font":"sans","markdown":true,"letterSpacing":0.2},
-   {"id":"left","type":"shape","shape":"rect","x":0,"y":0,"w":200,"h":120,"color":"#1e1e1e","width":2,"text":"a **b** `c` d","font":"sans","markdown":true,"textAlign":"left","letterSpacing":-0.05,"fit":"overflow"}
+   {"id":"left","type":"shape","shape":"rect","x":0,"y":0,"w":200,"h":120,"color":"#1e1e1e","width":2,"text":"a **b** `c` d","font":"sans","markdown":true,"textAlign":"left","letterSpacing":-0.05,"fit":"overflow"},
+   {"id":"right","type":"shape","shape":"rect","x":0,"y":0,"w":200,"h":120,"color":"#1e1e1e","width":2,"text":"a **b** `c` d","font":"sans","markdown":true,"textAlign":"right","letterSpacing":0.2,"fit":"overflow"}
   ], "expected": {
    "sans medium": {"w":300,"h":90},
    "sans semibold": {"w":798.277,"h":30},
@@ -564,7 +575,8 @@
    "shrinks": {"size":14.926,"h":93.286},
    "grows": {"size":24,"h":180},
    "formatted shape": {"size":16.476,"h":102.972},
-   "left": {"size":24,"h":30}
+   "left": {"size":24,"h":30,"starts":[8]},
+   "right": {"size":24,"h":30,"starts":[90.072]}
   }},
  {"name": "low and narrow shapes", "objects": [
    {"id":"44 high","type":"shape","shape":"rect","x":0,"y":0,"w":100,"h":44,"color":"#1e1e1e","width":2,"font":"sans","text":"Gain"},

@@ -361,15 +361,15 @@ def text_in(obj: Object, narrow: float = 0) -> Placed | None:
     markdown = bool(obj.get("markdown"))
     if obj["type"] == "note":
         area = (obj["x"] + NOTE_PADDING, obj["y"] + NOTE_PADDING, max(1, obj["w"] - 2 * NOTE_PADDING), max(1, obj["h"] - 2 * NOTE_PADDING))
-        size, shrink, centred = NOTE_SIZE, True, not markdown
+        size, shrink, align = NOTE_SIZE, True, "left" if markdown else "center"
     else:
         found = text_area(obj)
         if found is None:
             return None
         area = found
-        size, shrink, centred = obj.get("textSize", TEXT_SIZE), obj.get("fit", "shrink") == "shrink", obj.get("textAlign") != "left"
+        size, shrink, align = obj.get("textSize", TEXT_SIZE), obj.get("fit", "shrink") == "shrink", obj.get("textAlign", "center")
     x, y, w, h = area
-    laid = lay_out(text, obj.get("font"), size, w * (1 + narrow), h, markdown=markdown, always=obj["type"] == "note", shrink=shrink, centred=centred, cut=bool(obj.get("cutCode")), **lettered(obj))
+    laid = lay_out(text, obj.get("font"), size, w * (1 + narrow), h, markdown=markdown, always=obj["type"] == "note", shrink=shrink, align=align, cut=bool(obj.get("cutCode")), **lettered(obj))
     return Placed(laid, x, y + (h - laid.h) / 2)
 
 
@@ -994,7 +994,7 @@ def labels_of(line: Object, way: Way) -> dict[str, Placed]:
         look = {"markdown": markdown, "cut": bool(line.get("cutCode"))}
         natural = lay_out(text, line.get("font"), size, WRAP * size, **look)
         # As wide as its widest line, and a little more, so that it does not wrap again.
-        laid[key] = lay_out(text, line.get("font"), size, natural.w + 0.01, centred=True, **look)._replace(w=natural.w)
+        laid[key] = lay_out(text, line.get("font"), size, natural.w + 0.01, align="center", **look)._replace(w=natural.w)
     if not laid:
         return {}
     room = _Labels(line, way)

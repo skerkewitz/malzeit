@@ -105,6 +105,7 @@ describe("the other values", () => {
     expect(value("Arc", shape({ shape: "arc", fill: BLUE, hole: 0.4 }))).toBe("225° to 135°, hole 40%");
     expect(value("Layout", shape())).toBe("Centred, shrinks");
     expect(value("Layout", shape({ textAlign: "left", fit: "grow" }))).toBe("Left, grows");
+    expect(value("Layout", shape({ textAlign: "right" }))).toBe("Right, shrinks");
     expect([value("Layout", text), value("Layout", { ...text, w: 200 })]).toEqual(["Auto width", "200 wide"]);
   });
 
