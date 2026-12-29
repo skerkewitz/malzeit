@@ -473,7 +473,7 @@ class _Request:
             self.added.add(name)
             new = {**with_defaults(obj), "id": self.names[name]}
             if new.get("type") == "image" and "file" in new:
-                new = self.with_picture(new)
+                new = self.with_picture(at, new)
             if relative:
                 new = self.on_board(new["id"], {}, new)
             self.give_place(new["id"], new, relative)
@@ -513,7 +513,7 @@ class _Request:
         else:
             raise Refused('a patch is {"add": object}, {"set": id, "props": {...}}, {"remove": id} or {"about": {...}}; "relative": true may stand beside add and set')
 
-    def with_picture(self, image: Object) -> Object:
+    def with_picture(self, at: int, image: Object) -> Object:
         """The new `image` with the picture of its `file`, and the size it leaves out. It keeps its proportions, as an
         image that a person pastes (images spec, "New images keep their proportions")."""
         image = {"keepRatio": True, **image}
@@ -525,7 +525,8 @@ class _Request:
         try:
             picture = self.read_file(file)
         except NoPicture as error:
-            raise Refused(str(error)) from None
+            self.wrong.append((at, str(error)))
+            picture = Picture(file, "", b"", 1, 1)  # stands in, so that what refers to the image is no mistake too
         self.files[image["id"]] = picture
         self.pictures.add(picture.name)
         return {**picture.sized(image), "picture": picture.name}

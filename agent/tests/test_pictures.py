@@ -171,6 +171,12 @@ class SizeTest(Files):
             self.assertIn(told, str(caught.exception))
             self.assertEqual(str(caught.exception).count("\n"), 1)
 
+    def test_an_arrow_to_an_image_without_its_file_is_no_second_mistake(self):
+        with self.assertRaises(Refused) as caught:
+            prepare([], [{"add": {"id": "a", "type": "image", "file": "gone.png", "x": 0, "y": 0}}, {"add": {"type": "connector", "x1": 0, "y1": 0, "end": "a"}}, {"set": "a", "props": {"x": 5}}])
+        self.assertEqual(str(caught.exception).count("\n"), 1)
+        self.assertIn("  0: gone.png cannot be read", str(caught.exception))
+
     def test_another_file_for_an_image_on_the_board(self):
         image = self.image(png())
         with self.assertRaises(Refused) as caught:
