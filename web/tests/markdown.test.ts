@@ -135,6 +135,38 @@ describe("parseMarkdown", () => {
     ]);
   });
 
+  it.each([
+    ["#", ""],
+    ["# \t ", ""],
+    ["#  a \t b  ", "a \t b"],
+    ["#\t\ta\t##\t ", "a"],
+    ["# a  # #", "a  #"],
+    ["# a #b", "a #b"],
+    ["# a#", "a#"],
+    ["#  ##", "##"],
+    ["# # ##", "#"],
+    ["# a\u00a0 #", "a\u00a0"],
+  ])("reads the heading %j without the blanks and hashes that close it", (line, text) => {
+    expect(parseMarkdown(line).blocks).toEqual([{ kind: "heading", line: 0, level: 1, spans: text ? [{ text }] : [] }]);
+  });
+
+  // Eight times the blanks take at most about 8 times as long; by the square it would be up to 64 times (issue #565). The
+  // best of many runs counts, as for the marks above. U+2028 is a line's end to a pattern, but not to splitLines.
+  it.each(["# a%x", "# a #%x", "a|b\n-|-\n# a%x", "#%\u2028", "# a%\u2028", "-%\u2028"])("reads %j with many blanks for the % in a time that grows as the line does", (line) => {
+    for (const blank of [" ", "\t"]) {
+      const best = [Infinity, Infinity];
+      for (let run = 0; run < 40; run++) {
+        for (const [i, times] of [100, 800].entries()) {
+          const text = line.replace("%", blank.repeat(times));
+          const started = performance.now();
+          parseMarkdown(text);
+          best[i] = Math.min(best[i], performance.now() - started);
+        }
+      }
+      expect(best[1] / best[0]).toBeLessThan(24);
+    }
+  }, 60_000);
+
   it("reads bullets, numbers and checkboxes", () => {
     expect(parseMarkdown("- a\n* b\n3. c\n4) d\n- [ ] e\n- [x] f\n+ [X] g").blocks).toEqual([
       { kind: "item", line: 0, depth: 0, marker: { kind: "bullet" }, spans: [{ text: "a" }] },

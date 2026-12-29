@@ -632,5 +632,24 @@
    "double-circle": {"size":5.402,"h":6.753},
    "arc": {"size":8.232,"h":10.291},
    "polygon": {"size":15.263,"h":19.078}
+  }},
+ {"name": "blanks and hashes that close a heading, and a heading that ends a table", "objects": [
+   {"id":"blanks","type":"text","x":0,"y":0,"text":"#  a \t b  ","size":24,"color":"#1e1e1e","font":"sans","markdown":true},
+   {"id":"tabs","type":"text","x":0,"y":0,"text":"#\t\tc\t##\t ","size":24,"color":"#1e1e1e","font":"sans","markdown":true},
+   {"id":"twice","type":"text","x":0,"y":0,"text":"# d  # #","size":24,"color":"#1e1e1e","font":"sans","markdown":true},
+   {"id":"inside","type":"text","x":0,"y":0,"text":"# e #f","size":24,"color":"#1e1e1e","font":"sans","markdown":true},
+   {"id":"only","type":"text","x":0,"y":0,"text":"#  ##","size":24,"color":"#1e1e1e","font":"sans","markdown":true},
+   {"id":"both","type":"text","x":0,"y":0,"text":"# # ##","size":24,"color":"#1e1e1e","font":"sans","markdown":true},
+   {"id":"empty","type":"text","x":0,"y":0,"text":"### \t ","size":24,"color":"#1e1e1e","font":"sans","markdown":true},
+   {"id":"table","type":"text","x":0,"y":0,"text":"a|b\n-|-\nc|d\n#  g|h  #","size":24,"color":"#1e1e1e","font":"sans","markdown":true}
+  ], "expected": {
+   "blanks": {"w":87.744,"h":48},
+   "tabs": {"w":22.579,"h":48},
+   "twice": {"w":67.315,"h":48},
+   "inside": {"w":72.192,"h":48},
+   "only": {"w":49.843,"h":48},
+   "both": {"w":24.922,"h":48},
+   "empty": {"w":0,"h":34.5},
+   "table": {"w":67.464,"h":128.4}
   }}
 ]
