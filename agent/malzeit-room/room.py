@@ -6,7 +6,7 @@
                                                        the people and the board as JSON
     python3 room.py read --changes [--full] [--relative]
                                                        only what others changed since the last read, and who
-    python3 room.py change <file or -> [--free]        add, set and remove objects, as one step
+    python3 room.py change <file or -> [--free]        add, set and remove objects, as one step; images from files too
     python3 room.py change <file or -> --try           only say how large texts would be and what would look wrong
     python3 room.py look [file] [--frame ...]          a picture of the board, as a PNG file
     python3 room.py selection <name> [--full] [--relative]
@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import base64
 import contextlib
+import functools
 import hmac
 import json
 import math
@@ -48,9 +49,11 @@ from pathlib import Path
 from typing import Any, Callable
 
 import about
+import pictures
 from advice import estimate, only_moved, warnings
-from board import Refused, apply_patches, frame_around, holders, in_order, left_after_undo, left_by_agent, named, prepare, relative_to, shown, steps_of, taking_back
+from board import Prepared, Refused, apply_patches, frame_around, holders, in_order, left_after_undo, left_by_agent, named, prepare, relative_to, shown, steps_of, taking_back
 from objects import TYPES, VERSION
+from pictures import Picture
 from pointing import LONGEST, SECONDS, SEND_EVERY, SHORTEST, TOGETHER, Leg, Target, seconds_for, target_at, target_of
 from since import Since, told
 
@@ -63,6 +66,8 @@ SILENCE = 40.0
 every 15."""
 WAIT = 10.0
 """Seconds a command waits for the room: to be connected, and to see its own change come back."""
+UPLOAD_WAIT = 60.0
+"""Seconds one picture may take to the room, over a slow line."""
 RETRY = (0.5, 1.0, 2.0, 5.0, 10.0)
 """Seconds between the tries to connect again; the last one repeats."""
 LOOK_WAIT = 30.0
@@ -124,6 +129,8 @@ class Session:
         """What others changed since the agent last read the whole board; None before it has."""
         self.sent: dict[str, list[dict[str, Any]]] = {}
         """The agent's changes that have not come back from the room, by their ids."""
+        self.uploaded: set[str] = set()
+        """The names of the pictures the agent put into the room, which keeps them."""
         self.connected = False
         self.drops = 0
         """How often the connection was lost."""
@@ -268,6 +275,22 @@ class Session:
             if not self.changed.wait_for(lambda: change in self.applied or self.over is not None, WAIT) or change not in self.applied:
                 raise Refused("the change was sent, but the room did not confirm it; read the board before trying again")
 
+    def upload(self, picture: Picture) -> None:
+        """Puts `picture` into the room, as a browser does before the change that shows it (room-server spec, "Room pictures")."""
+        if picture.name in self.uploaded:
+            return
+        request = urllib.request.Request("%s/pictures/%s" % (self.api, picture.hash), picture.data, {"Content-Type": picture.type}, method="PUT")
+        try:
+            OPENER.open(request, timeout=UPLOAD_WAIT).close()
+        except urllib.error.HTTPError as error:
+            error.close()
+            # Whether the picture itself is too large was checked before.
+            why = "the room has no space left for it; all its pictures together may have 100 MB" if error.code == 413 else "%s (%d)" % (error.reason, error.code)
+            raise Refused("nothing was changed; %s was refused: %s" % (picture.file, why)) from None
+        except OSError as error:
+            raise Refused("nothing was changed; %s did not get to the room: %s" % (picture.file, getattr(error, "reason", error))) from None
+        self.uploaded.add(picture.name)
+
     # --- the commands --------------------------------------------------------------------
 
     def answer(self, request: dict[str, Any], stopped: Callable[[], bool] = lambda: False) -> Any:
@@ -336,20 +359,31 @@ class Session:
 
         return [seen(o) for o in objects]
 
-    def change(self, request: dict[str, Any]) -> dict[str, Any]:
+    def prepared(self, request: dict[str, Any], read_file: Callable[[str], Picture]) -> tuple[list[dict[str, Any]], Prepared]:
+        """The board as it is now, and what the list of `request` does to it."""
         with self.changed:
             board = self.board
             view = list(self.views.values())[-1] if self.views else None
-        prepared = prepare(board, request.get("patches"), view, bool(request.get("free")), self.names)
+        return board, prepare(board, request.get("patches"), view, bool(request.get("free")), self.names, read_file)
+
+    def change(self, request: dict[str, Any]) -> dict[str, Any]:
+        read_file = functools.lru_cache(maxsize=None)(pictures.read)  # each file once, so that what goes up is what was checked
+        board, prepared = self.prepared(request, read_file)
+        if prepared.pictures and request["do"] == "change":
+            for picture in prepared.pictures.values():
+                self.upload(picture)
+            board, prepared = self.prepared(request, read_file)  # it can take a while, and others went on drawing
         after = apply_patches(board, prepared.patches)
         steps = steps_of(board, after)
         made = {s.id for s in steps if s.before is None}
         added = {name: i for name, i in prepared.names.items() if i in made}
+        images = {s.id: {"w": s.after["w"], "h": s.after["h"]} for s in steps if s.after is not None and s.id in prepared.pictures}
+        sizes = {"images": {name: images[i] for name, i in added.items() if i in images}} if images else {}
         # Without those the tool made up for objects without a name, such as "#2".
         given = {p["add"].get("id") for p in request["patches"] if "add" in p}
         moved = {name: self.names[name] for name in added if name in self.names and name in given}
         if request["do"] == "try":
-            tried = self.tried(steps, {**self.names, **added})
+            tried = {**self.tried(steps, {**self.names, **added}), **sizes}
             return tried if request.get("no_warnings") else {**tried, **warnings(after, steps, {i: name for name, i in {**self.names, **added}.items()})}
         if steps:
             self.send(prepared.patches)
@@ -360,6 +394,7 @@ class Session:
             "added": added,
             "changed": [s.id for s in steps if s.before is not None and s.after is not None],
             "removed": [s.id for s in steps if s.after is None],
+            **sizes,
         }
         if moved:
             answer["names_moved_from"] = moved
@@ -636,6 +671,18 @@ def person_named(people: dict[str, str], wanted: str) -> str:
     return found[0]
 
 
+def from_here(patches: Any) -> int:
+    """Makes the paths of the picture files in the agent's list whole, as `join` may run in another folder. Gives how
+    many there are."""
+    found = 0
+    for patch in patches if isinstance(patches, list) else []:
+        obj = patch.get("add") if isinstance(patch, dict) else None
+        if isinstance(obj, dict) and isinstance(obj.get("file"), str) and obj["file"]:
+            obj["file"] = str(Path(obj["file"]).absolute())
+            found += 1
+    return found
+
+
 # --- how the commands reach the one that joined ------------------------------------------------
 
 
@@ -837,6 +884,7 @@ def main(argv: list[str] | None = None) -> int:
                 raise Refused("%s cannot be read: %s" % (file, error.strerror)) from None
             except ValueError as error:
                 raise Refused("the list is not JSON: %s" % error) from None
+            args["takes"] = from_here(args["patches"]) * UPLOAD_WAIT
         print(json.dumps(ask(args), ensure_ascii=False, indent=1))
         return 0
     except Refused as refused:

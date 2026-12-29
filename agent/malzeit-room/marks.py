@@ -6,7 +6,10 @@ holds cases that both are tested with.
 from __future__ import annotations
 
 import re
+from itertools import accumulate
 from typing import Any, NamedTuple
+
+from addresses import CONTROL_OR_SPACE, LAST_NUMBER, WEB_HOST_END, WEB_SLASHES, allowed, port_fits, web_authority, web_host
 
 HEADING = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$")
 ITEM = re.compile(r"^([ \t]*)([-*+]|\d{1,9}[.)])(?:[ \t]+(.*))?$")
@@ -14,9 +17,21 @@ CHECK = re.compile(r"^\[([ xX])\](?:[ \t]+(.*))?$")
 FENCE = re.compile(r"^([ \t]*)(`{3,})([^`]*)$")
 TAB = 4
 ESCAPABLE = set("!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~")
-WRITTEN_ADDRESS = re.compile(r"(?:https?://|www\.)[^\s<>]+", re.IGNORECASE)
-ALLOWED = re.compile(r"https?:/*[^\s/?#]+.*|mailto:[^?#]+.*|#[0-9a-f]{8}(?:(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})?", re.IGNORECASE)
-"""The addresses of links: of the web, of a mailbox, and of an object on the board."""
+SPACES = "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
+"""What ends an address: the white space of JavaScript, which is not quite Python's."""
+WRITTEN_START = re.compile(r"https?://|www\.", re.IGNORECASE | re.ASCII)
+WRITTEN_END = re.compile(f"[{SPACES}<>]")
+ADDRESS_HEAD = re.compile(r"[\x00-\x20\\A-Za-z]*:[/\\]*(?:\\.|[^/?#\\])*[/?#\\]?")
+"""An address in parentheses as far as it decides whether it is allowed: up to what comes after its host."""
+WEB_OPENING = re.compile(r"https?:[/\\]*", re.IGNORECASE | re.ASCII)
+TYPED_HOST_END = re.compile(r"[/?#]|\\[/?#\\\u2028\u2029]")
+NEVER_IN_HOST = re.compile(r"[\[^|<>]")
+"""Signs that no host has, but for the bracket that an IPv6 address starts with."""
+LONGEST_ON_BOARD = 74
+"""The longest address of an object on the board as typed, with a backslash before each character."""
+COLON = re.compile(":")
+TRAILING = ".,:;!?'\"*_~"
+"""Punctuation that ends a sentence rather than an address written out."""
 HYPHENS = re.compile(r"^:?-+:?$")
 OTHER_BLOCK = re.compile(r"^ {0,3}(?:>|([-_*])(?:[ \t]*\1){2,}[ \t]*$)")
 MAX_DEPTH = 4
@@ -187,6 +202,14 @@ class _Line:
         """The closers found, by the marks, the end and the depth, then by the place where the search went on after a mark."""
         self.partners: dict[int, tuple[int, list[int | None], list[int | None]]] = {}
         """By the end: the first place looked at, and from there on the closing brackets and parentheses."""
+        self.ahead: dict[re.Pattern[str], tuple[int, int]] = {}
+        """Of each pattern of `next`, the place last asked from and the first match after it."""
+        self.unopened: list[int] = []
+        """For each place, how many more parentheses close than open before it."""
+        self.tails: dict[int, tuple[int, list[int]]] = {}
+        """By the end of what has no spaces: where the punctuation that ends it starts, and the closing parentheses in it."""
+        self.www: dict[tuple[int, bool], tuple[int, bool, int]] = {}
+        """What `www_hosts` gives, by where the host ends and whether the address ends there too."""
         nearest: dict[int, int] = {}
         for i in range(len(text) - 1, -1, -1):
             self.runs[i] = self.runs[i + 1] if text[i] == text[i + 1 : i + 2] else i + 1
@@ -230,7 +253,7 @@ class _Line:
                 out += self.spans(link[0], link[1], style._replace(link=True))
                 i = link[2]
                 continue
-            if c in "hHwW" and not style.link and (i == start or text[i - 1].isspace() or text[i - 1] in "([{<\"'*_~"):
+            if c in "hHwW" and not style.link and (i == start or text[i - 1] in SPACES or text[i - 1] in "([{<\"'*_~"):
                 to = self.written(i, end)
                 if to:
                     flush()
@@ -277,9 +300,23 @@ class _Line:
         if j is None or j == i + 1 or self.text[j + 1 : j + 2] != "(" or j + 2 >= end:
             return None
         k = parens[j + 2 - first]
-        if k is None or not ALLOWED.fullmatch(re.sub(r"\\(.)", r"\1", self.text[j + 2 : k])):
+        if k is None or self.names_no_host(j + 2, k):
+            return None
+        head = ADDRESS_HEAD.match(self.text, j + 2, k)
+        address = head[0] if head else self.text[j + 2 : min(k, j + 3 + LONGEST_ON_BOARD)]
+        if not allowed(re.sub("\\\\([^\n\r\u2028\u2029])", r"\1", address)):
             return None
         return i + 1, j, k + 1
+
+    def names_no_host(self, i: int, end: int) -> bool:
+        """Whether a sign that no host has shows at once that the address from `i` to `end` is refused. Without it, links
+        opened inside the addresses of others would each be read up to the end."""
+        opening = WEB_OPENING.match(self.text, i, end)
+        if not opening:
+            return False
+        host_end = min(self.next(TYPED_HOST_END, opening.end()), end)
+        host = max(opening.end(), self.text.rfind("@", opening.end(), host_end) + 1)
+        return self.next(NEVER_IN_HOST, host + (self.text[host] == "[")) < host_end
 
     def partners_in(self, opening: str, first: int, end: int) -> list[int | None]:
         """For each place from `first` to `end`, where the first bracket is that closes an `opening` right before that
@@ -301,21 +338,93 @@ class _Line:
                 after = k + 2
             elif c == "`" and opening == "[":
                 after = self.after_backticks(k, end)
-            elif opening == "(" and c.isspace():
+            elif opening == "(" and c in SPACES:
                 continue
             at[k - first] = at[after - first]
         return at
 
     def written(self, i: int, end: int) -> int | None:
         """The end of the web address written out from `i`."""
-        match = WRITTEN_ADDRESS.match(self.text, i, end)
-        if not match:
+        opening = WRITTEN_START.match(self.text, i, end)
+        if not opening:
             return None
-        address = match[0]
-        while address[-1:] in tuple(".,:;!?'\"*_~") or (address.endswith(")") and address.count("(") < address.count(")")):
-            address = address[:-1]
-        least = 4 if address.lower().startswith("www.") else address.find("//") + 2
-        return i + len(address) if len(address) > least else None
+        start, (to, bracket) = opening.end(), self.written_end(i, end)
+        if to <= start:
+            return None
+        web = opening[0][-1] == "/"
+        if web:
+            start = WEB_SLASHES.match(self.text, start, to).end()  # type: ignore[union-attr]
+        host_end = min(self.next(WEB_HOST_END, start), to)
+        last = host_end == to
+        if last and bracket < to:
+            # Nested parentheses give each address an end of its own. What follows the first one that closes is only
+            # punctuation, of which nothing but a colon counts for the host.
+            if self.next(COLON, bracket) < to:
+                return None
+            host_end = bracket
+        if web:
+            authority = self.text[start:host_end]
+            return to if web_authority(authority.rstrip(CONTROL_OR_SPACE) if last else authority) else None
+        if (host_end, last) not in self.www:
+            self.www[host_end, last] = self.www_hosts(start, host_end, last)
+        at, named, least = self.www[host_end, last]
+        return to if (named if start <= at else start >= least) else None
+
+    def next(self, pattern: re.Pattern[str], i: int) -> int:
+        """Where `pattern` first matches from `i` on, or the end of the line."""
+        since, found = self.ahead.get(pattern, (0, -1))
+        if not since <= i <= found:
+            match = pattern.search(self.text, i)
+            found = match.start() if match else len(self.text)
+            self.ahead[pattern] = i, found
+        return found
+
+    def written_end(self, i: int, end: int) -> tuple[int, int]:
+        """Where the address written out from `i` ends: before the next space, without the punctuation that ends a
+        sentence after it and without a closing parenthesis it does not open. Also gives the place after the first
+        parenthesis that closes in the punctuation before that end, or the end when there is none."""
+        text, stop = self.text, min(self.next(WRITTEN_END, i), end)
+        if stop not in self.tails:
+            first, closing = stop, []
+            while first > i and text[first - 1] in TRAILING + ")":
+                first -= 1
+                if text[first] == ")":
+                    closing.append(first)
+            self.tails[stop] = first, closing
+        first, closing = self.tails[stop]
+        if not closing:
+            return first, first
+        if not self.unopened:
+            self.unopened = list(accumulate(((c == ")") - (c == "(") for c in text), initial=0))
+        dropped = max(0, self.unopened[stop] - self.unopened[i])
+        return (closing[dropped] + 1, closing[-1] + 1) if dropped < len(closing) else (first, first)
+
+    def www_hosts(self, start: int, end: int, last: bool) -> tuple[int, bool, int]:
+        """Which addresses with `www.` before a place from `start` on name a host that ends at `end`; `last` when the
+        address ends there too. All of them end in the same labels, so these are read once. Gives the last @, whether
+        what follows it is a host, which decides for the places before it, and the first place after it that is good."""
+        text = self.text
+        if last:
+            end = start + len(text[start:end].rstrip(CONTROL_OR_SPACE))
+        at = text.rfind("@", start, end)
+        named = at >= 0 and web_authority(text[at + 1 : end])
+        least = max(start, at + 1)
+        colon = text.rfind(":", least, end)
+        if colon >= 0:
+            if port_fits(text[colon + 1 : end]):
+                end = colon
+            else:
+                least = colon + 1
+        # A host that ends in a number is an IPv4 address or none, and none of those starts with `www.`.
+        dot = text.rfind(".", least, end - 1)
+        if LAST_NUMBER.search(web_host(text[max(dot + 1, least) : end]) or ""):
+            return at, named, end + 1
+        while end > least:
+            dot = max(text.rfind(".", least, end), least - 1)
+            if web_host(text[dot + 1 : end]) is None:
+                return at, named, end + 1
+            end = dot
+        return at, named, least
 
     def emphasis(self, i: int, end: int, depth: int) -> tuple[str, int, int, int] | None:
         """The marks that open at `i`, where the text between them starts and ends, and what comes after."""

@@ -142,6 +142,12 @@ async function drawn(board: Board, objects: BoardObject[]): Promise<void> {
           if (fill.length === 9) expect(Math.abs((await board.ink(x, y, 0)) - parseInt(fill.slice(7), 16)), `fill of ${o.id}`).toBeLessThan(8);
           else expect(await board.colorAt(x, y, 0), `fill of ${o.id}`).toBe(fill);
         }
+        // From format 22 its text can be aligned right: here a short one, which leaves the middle empty.
+        if (o.textAlign === "right") {
+          expect(await board.ink(...(await at(n.x + n.w - 18, n.y + n.h / 2)), 8), `text of ${o.id}`).toBeGreaterThan(100);
+          expect(await board.ink(...(await at(n.x + n.w / 2 - 10, n.y + n.h / 2)), 8), `middle of ${o.id}`).toBe(0);
+          break;
+        }
         if (o.text) expect(await board.ink(...(await at(n.x + n.w / 2, n.y + n.h / 2)), 12), `text of ${o.id}`).toBeGreaterThan(100);
         break;
       case "text":

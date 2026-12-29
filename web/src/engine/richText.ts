@@ -5,11 +5,11 @@ import { CODE_COLORS, CODE_PAPER, type CodeInk } from "./codeColors";
 import { colouredCode } from "./codeTokens";
 import { opacityOf, withOpacity } from "./color";
 import { layoutTable, type CellAlign } from "./markdownTable";
-import type { Painter, TextRun } from "./painter";
+import { LEFT_OF_X, type Painter, type TextRun } from "./painter";
 import { polySegs } from "./path";
 import { inFace, LINE_HEIGHT, type Face, type FontStyle, type Measure } from "./text";
 import { breakable } from "./textLayout";
-import type { TextFit, TextPlace } from "./types";
+import type { TextAlign, TextFit, TextPlace } from "./types";
 
 /** How a span looks; each flag is left out when off. */
 export interface SpanStyle {
@@ -97,8 +97,8 @@ export interface LaidLine {
   marker?: LineMarker;
   /** Whether it is code too long for its panel, and cut off at the panel's right edge. */
   cut?: true;
-  /** Whether the line is centred on its own, as a paragraph of centred text is. */
-  centred?: true;
+  /** How the line lies on its own, as a paragraph of text that is centred or aligned right does. */
+  align?: "center" | "right";
 }
 
 /** What lies behind several lines, as the background of a code block: `x` from the area's left edge,
@@ -137,10 +137,9 @@ export interface PlacedText extends Face {
   place?: TextPlace;
 }
 
-/** How lines lie in the area: "center" centres paragraphs and headings line by line, and each run
- * of list items as one block whose lines stay aligned left. A table is centred as a block too. Code is always aligned left, in a block as
+/** How lines lie in the area: "center" and "right" place paragraphs and headings line by line. Each run
+ * of list items is one block whose lines stay aligned left, centred with both (ADR-6JDYV798), as is a table. Code is always aligned left, in a block as
  * wide as the area. */
-export type RichAlign = "left" | "center";
 
 /** A piece of a word or a space, in one style. */
 interface Piece {
@@ -285,18 +284,18 @@ function shift(lines: readonly LaidLine[], by: number): void {
 }
 
 /** The lines of `text` at body size `size` in an area `width` wide. */
-function layoutAt(text: RichText, width: number, size: number, align: RichAlign, measure: Measure, cutCode: boolean, inWords: boolean): RichLayout {
+function layoutAt(text: RichText, width: number, size: number, align: TextAlign, measure: Measure, cutCode: boolean, inWords: boolean): RichLayout {
   const lines: LaidLine[] = [];
   const panels: Panel[] = [];
   const rules: Box[] = [];
   let tight = false;
   let top = 0;
   let widest = 0;
-  // The list items since the last other block, and the width they share when centred.
+  // The list items since the last other block, and the width they share as a block.
   let list: LaidLine[] = [];
   let listWidth = 0;
   const closeList = () => {
-    const by = align === "center" ? (width - listWidth) / 2 : 0;
+    const by = align === "left" ? 0 : (width - listWidth) / 2;
     shift(list, by);
     if (list.length) widest = Math.max(widest, by + listWidth);
     list = [];
@@ -319,7 +318,7 @@ function layoutAt(text: RichText, width: number, size: number, align: RichAlign,
       const table = layoutTable(block.rows, block.aligns, width, size, (spans, room, bold) =>
         wrapPieces(spans, room, bold ? { bold: true } : {}, size, measure).map((pieces) => ({ runs: runsOf(pieces, 0), width: lineWidth(pieces) })),
       );
-      const left = align === "center" ? (width - table.width) / 2 : 0;
+      const left = align === "left" ? 0 : (width - table.width) / 2;
       const laid = table.lines.map((line): LaidLine => ({ top: top + line.top, height: LINE_HEIGHT * size, size, runs: line.runs }));
       shift(laid, left);
       lines.push(...laid);
@@ -354,11 +353,16 @@ function layoutAt(text: RichText, width: number, size: number, align: RichAlign,
       if (block.kind === "item") {
         list.push(line);
         listWidth = Math.max(listWidth, right);
-      } else if (align === "center") {
-        shift([line], (width - right) / 2);
-        line.centred = true;
-        widest = Math.max(widest, (width + right) / 2);
-      } else widest = Math.max(widest, right);
+      } else {
+        let by = 0;
+        // Without a width, as in a text, the area is endless and all lines are at the left.
+        if (align !== "left") {
+          by = LEFT_OF_X[align] * (width - right);
+          shift([line], by);
+          line.align = align;
+        }
+        widest = Math.max(widest, by + right);
+      }
       lines.push(line);
       top += height;
     });
@@ -416,7 +420,7 @@ function codeAt(block: CodeBlock, top: number, width: number, size: number, meas
  * the area wrap, or are cut off with `cutCode` (ADR-6J5CE1D6). With `inWords` lines of words break after
  * hyphens as well (ADR-6J0Y5C5V).
  */
-export function layoutRich(text: RichText, w: number, h: number, size: number, fit: TextFit, measure: Measure, align: RichAlign = "left", cutCode = false, inWords = false): RichLayout {
+export function layoutRich(text: RichText, w: number, h: number, size: number, fit: TextFit, measure: Measure, align: TextAlign = "left", cutCode = false, inWords = false): RichLayout {
   const width = Math.max(1, w);
   const at = (bodySize: number) => layoutAt(text, width, bodySize, align, measure, cutCode, inWords);
   const largest = at(size);
@@ -470,7 +474,7 @@ export function drawRich(painter: Painter, placed: PlacedText, color: string): v
       const dead = run.link !== undefined && painter.isDead?.(run.link);
       const ink = dead ? withOpacity(color, DEAD_OPACITY * opacityOf(color)) : run.ink && CODE_COLORS[run.ink];
       if (run.code && shown) painter.path(polySegs(boxCorners(x + run.x - 0.15 * size, y + 0.1 * line.height, run.width + 0.3 * size, 0.8 * line.height), true), { fill: codeBackground(color) });
-      if (run.text.trim() !== "") (line.cut ? cut : runs).push({ text: run.text, x: x + run.x, top: y, size, font: run.font, ...(run.link ? { link: run.link } : {}), ...(ink ? { color: ink } : {}), ...(line.centred && line.runs.length === 1 ? { middle: x + run.x + run.width / 2 } : {}) });
+      if (run.text.trim() !== "") (line.cut ? cut : runs).push({ text: run.text, x: x + run.x, top: y, size, font: run.font, ...(run.link ? { link: run.link } : {}), ...(ink ? { color: ink } : {}), ...(line.align && line.runs.length === 1 ? { anchor: { x: x + run.x + LEFT_OF_X[line.align] * run.width, align: line.align } } : {}) });
       if (run.strike && shown) underline(painter, x + run.x, y, run.width, size, STRIKE_AT, color);
       if (run.link && shown) underline(painter, x + run.x, y, run.width, size, UNDERLINE_AT, ink ?? color, dead ? DEAD_DASH : undefined);
     }

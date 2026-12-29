@@ -69,6 +69,15 @@ class Cases(unittest.TestCase):
             laid = text_in(obj).laid
             self.assertAlmostEqual(laid.size, expected["size"], delta=0.05, msg=name)
             self.assertAlmostEqual(laid.h, expected["h"], delta=0.2, msg=name)
+            if "starts" in expected:
+                # The cells of a table are lines of their own here, and one line for each row in the app.
+                rows = {}
+                for x, y, _, _ in text_in(obj).lines():
+                    rows.setdefault(round(y, 3), []).append(x - obj["x"])
+                starts = [min(xs) for xs in rows.values()]
+                self.assertEqual(len(starts), len(expected["starts"]), name)
+                for got, wanted in zip(starts, expected["starts"]):
+                    self.assertAlmostEqual(got, wanted, delta=0.2, msg=name)
 
     def test_connectors(self):
         for name, obj, held, expected in self.objects(("connector",)):

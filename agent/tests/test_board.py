@@ -12,6 +12,7 @@ from tests.server_cases import expand
 
 from board import Refused, apply_patches, in_order, left_after_undo, left_by_agent, locked_ids, prepare, steps_of, taking_back
 from objects import box_of, encode_points
+from pictures import Picture
 
 ROOMS = ROOT / "testdata" / "rooms" / "changes"
 
@@ -478,7 +479,7 @@ class SkillTest(unittest.TestCase):
         board = [note("3f2a77"), box("91bc02"), {"id": "f00d", "type": "frame", "x": 0, "y": 0, "w": 400, "h": 300, "name": "Lane"}, {"id": "ca5e", "type": "frame", "x": 0, "y": 500, "w": 400, "h": 300, "name": "Below"}]
         for example in examples:
             with self.subTest(example=example[:60]):
-                changed(board, json.loads(example))
+                changed(board, json.loads(example), read_file=lambda file: Picture(file, "image/png", b"", 800, 600))
 
 
 if __name__ == "__main__":
