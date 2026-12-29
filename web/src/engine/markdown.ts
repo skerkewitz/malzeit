@@ -21,8 +21,13 @@ const TAB = 4;
 const ESCAPABLE = /[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/;
 const SPACE = /\s/;
 const WORD = /[\p{L}\p{N}]/u;
-/** A web address written out, from its start up to the next space. */
-const WRITTEN_ADDRESS = /(?:https?:\/\/|www\.)[^\s<>]+/iy;
+/** How a web address written out starts; it goes up to the next space. */
+const WRITTEN_START = /(?:https?:\/\/|www\.)/iy;
+const SLASHES = /[/\\]*/y;
+/** How the address of a link starts as typed, with the backslashes in it: the scheme and the slashes. */
+const LINK_START = /[\0- \\a-z]*:[/\\\t]*/iy;
+/** The longest address of an object on the board as typed, with a backslash before each character. */
+const LONGEST_ON_BOARD = 74;
 /** What may stand right before a written-out address. */
 const BEFORE_ADDRESS = /[\s([{<"'*_~]/;
 /** Punctuation that ends a sentence rather than an address written out. */
@@ -215,6 +220,8 @@ interface Seen {
   closers: Map<number, Map<number, number | null>>;
   /** The closing brackets and parentheses, by the end. */
   partners: Map<number, Partners>;
+  /** What the line's addresses are read with, once there is one. */
+  addresses?: Addresses;
 }
 
 /** For each place from `from` on, where the first bracket or parenthesis is that closes one opened before
@@ -223,6 +230,34 @@ interface Partners {
   from: number;
   brackets: Int32Array;
   parens: Int32Array;
+}
+
+/** What is known of a line to tell which of its addresses are refused. An address that is refused is read again from
+ * each address inside it, so none of them may be read up to its end each time (issue #560). */
+interface Addresses {
+  /** For each place, the next one that ends a written-out address, a host in it, and a host in a link as typed. */
+  spaces: Int32Array;
+  hostEnds: Int32Array;
+  typedHostEnds: Int32Array;
+  /** For each place, the next parenthesis that opens. */
+  opening: Int32Array;
+  /** For each place, the last @ and the last colon before it, or NONE, and how many more parentheses close than open before it. */
+  ats: Int32Array;
+  colons: Int32Array;
+  unopened: Int32Array;
+  /** The punctuation at the end of written-out addresses, by where it ends. */
+  tails: Map<number, Tail>;
+  /** What firstWww gives, by the end of the host. */
+  www: Map<string, number>;
+}
+
+/** The punctuation that ends a word: where it starts, its closing parentheses from the right, where the leftmost of them
+ * ends, and the first colon after that. */
+interface Tail {
+  from: number;
+  closing: number[];
+  bracket: number;
+  colon: number;
 }
 
 const NONE = -1;
@@ -317,8 +352,8 @@ function linkAt(text: string, i: number, end: number): { from: number; to: numbe
   const j = known.brackets[i + 1 - known.from];
   if (j === NONE || j === i + 1 || text[j + 1] !== "(" || j + 2 >= end) return null;
   const k = known.parens[j + 2 - known.from];
-  if (k === NONE) return null;
-  const address = text.slice(j + 2, k).replace(/\\(.)/g, "$1");
+  if (k === NONE || refusedLink(text, j + 2, k)) return null;
+  const address = unescaped(text.slice(j + 2, k));
   const href = boardAddress(address) ?? allowedLink(address);
   return href ? { from: i + 1, to: j, href, end: k + 1 } : null;
 }
@@ -348,29 +383,119 @@ function partnersIn(text: string, open: "[" | "(", from: number, end: number): I
   return at;
 }
 
+const unescaped = (typed: string): string => typed.replace(/\\(.)/g, "$1");
+
+function addressesIn(text: string): Addresses {
+  const next = (sign: RegExp) => {
+    const at = new Int32Array(text.length + 1).fill(text.length);
+    let from = 0;
+    for (const { index } of text.matchAll(sign)) {
+      at.fill(index, from, index + 1);
+      from = index + 1;
+    }
+    return at;
+  };
+  const ats = new Int32Array(text.length + 1).fill(NONE);
+  const colons = new Int32Array(text.length + 1).fill(NONE);
+  const unopened = new Int32Array(text.length + 1);
+  for (let i = 0; i < text.length; i++) {
+    ats[i + 1] = text[i] === "@" ? i : ats[i];
+    colons[i + 1] = text[i] === ":" ? i : colons[i];
+    unopened[i + 1] = unopened[i] + (text[i] === ")" ? 1 : text[i] === "(" ? -1 : 0);
+  }
+  const typedHostEnds = next(/[/?#]|\\[\\\u2028\u2029]/g);
+  const ends = { spaces: next(/[\s<>]/g), hostEnds: next(/[/?#\\]/g), typedHostEnds };
+  return { ...ends, opening: next(/\(/g), ats, colons, unopened, tails: new Map(), www: new Map() };
+}
+
+/** Whether the address typed from `from` to `to` is refused, told from its start up to the end of its host. One that goes
+ * on to other links is refused without reading them all, for the colons in their addresses, unless an @ comes after those. */
+function refusedLink(text: string, from: number, to: number): boolean {
+  LINK_START.lastIndex = from;
+  const start = LINK_START.exec(text)?.[0];
+  if (start === undefined) return to - from > LONGEST_ON_BOARD;
+  const known = (seen.addresses ??= addressesIn(text));
+  const end = Math.min(known.typedHostEnds[from + start.length], to);
+  // With what ends the host, two characters at most: a space before it counts, one at the end of an address does not.
+  const headEnd = Math.min(end + 2, to);
+  const scheme = unescaped(start);
+  if (!/^[\0- ]*https?:/i.test(scheme.replace(/\t/g, ""))) return !allowedLink(unescaped(text.slice(from, headEnd)));
+  const host = Math.max(from + start.length, known.ats[end] + 1);
+  // Two colons are in the host of an IPv6 address only, which has no parenthesis.
+  if (known.opening[host] < end && known.colons[known.colons[end]] >= host) return true;
+  return !allowedLink(`${scheme}@${unescaped(text.slice(host, headEnd))}`);
+}
+
 /** The web address written out from `i`, without the punctuation that ends a sentence after it
  * and without a closing parenthesis it does not open; `www.` addresses open with https. */
 function writtenAt(text: string, i: number, end: number): { href: string; end: number } | null {
-  WRITTEN_ADDRESS.lastIndex = i;
-  const match = WRITTEN_ADDRESS.exec(text.slice(0, end));
-  if (!match) return null;
-  let to = match[0].length;
-  let unopened = count(match[0], ")") - count(match[0], "(");
-  for (;;) {
-    const last = match[0][to - 1];
-    if (last === ")" && unopened > 0) unopened--;
-    else if (!TRAILING.test(last)) break;
-    to--;
-  }
-  const address = match[0].slice(0, to);
-  const www = /^www\./i.test(address);
-  if (address.length <= (www ? 4 : address.indexOf("//") + 2)) return null;
+  WRITTEN_START.lastIndex = i;
+  const start = WRITTEN_START.exec(text)?.[0];
+  if (!start) return null;
+  const known = (seen.addresses ??= addressesIn(text));
+  const stop = Math.min(known.spaces[i], end);
+  const tail = tailBefore(text, stop, known);
+  const to = (tail.closing[Math.max(0, known.unopened[stop] - known.unopened[i])] ?? tail.from - 1) + 1;
+  if (to <= i + start.length) return null;
+  const www = !start.endsWith("/");
+  if (www ? i < firstWww(text, i, to, tail, known) : refusedWeb(text, i, i + start.length, to, known)) return null;
+  const address = text.slice(i, to);
   const href = allowedLink(www ? `https://${address}` : address);
-  return href ? { href, end: i + address.length } : null;
+  return href ? { href, end: to } : null;
 }
 
-function count(text: string, c: string): number {
-  return text.split(c).length - 1;
+function tailBefore(text: string, stop: number, known: Addresses): Tail {
+  let tail = known.tails.get(stop);
+  if (!tail) {
+    const closing: number[] = [];
+    let from = stop;
+    for (; from > 0 && (text[from - 1] === ")" || TRAILING.test(text[from - 1])); from--) if (text[from - 1] === ")") closing.push(from - 1);
+    const bracket = closing.length ? closing[closing.length - 1] + 1 : stop;
+    const colon = text.slice(bracket, stop).indexOf(":");
+    known.tails.set(stop, (tail = { from, closing, bracket, colon: colon < 0 ? stop : bracket + colon }));
+  }
+  return tail;
+}
+
+/** Whether the host after the `http://` before `from` refuses the address up to `to`. The next such address has slashes, so
+ * no two hosts share a character. */
+function refusedWeb(text: string, i: number, from: number, to: number, known: Addresses): boolean {
+  SLASHES.lastIndex = from;
+  SLASHES.test(text);
+  const end = known.hostEnds[SLASHES.lastIndex];
+  return end < to && !allowedLink(`${text.slice(i, end)}/`);
+}
+
+/** The first `www.` from `i` on that starts an allowed address up to `to`. Halving finds it in a few tries, as every later
+ * one is allowed too when an earlier one is, up to the same end. What stands before the later one only adds to the host:
+ * - The labels after the first are the same in both, and so are the number a host may end in, the port, and text from
+ *   right to left, which makes rules for all labels. The first label of the later one is `www`, which no rule refuses.
+ * - A percent sign, a joiner or an accent before a `w` takes nothing from it, and a host only gets shorter, whatever the
+ *   length a browser allows.
+ * - Before an @, all of them have the host after it; a `www.` in that host starts a shorter one, as above. */
+function firstWww(text: string, i: number, to: number, tail: Tail, known: Addresses): number {
+  let end = Math.min(known.hostEnds[i], to);
+  const after = end < to ? "/" : "";
+  if (to > tail.from && end > tail.bracket) {
+    // Nested parentheses give each address an end of its own. After the first that closes, only a colon counts for the host:
+    // one refused up to there is refused as a whole. The others are tried in full by writtenAt.
+    if (tail.colon < end) return to;
+    end = tail.bracket;
+  }
+  const key = `${end}${after}`;
+  let first = known.www.get(key);
+  if (first === undefined) {
+    const starts = Array.from(text.slice(i, end).matchAll(/www\./gi), (m) => i + m.index);
+    let low = 0;
+    // A single one that ends with its host is tried by writtenAt itself.
+    for (let high = starts.length > 1 || after ? starts.length : 0; low < high; ) {
+      const middle = (low + high) >> 1;
+      if (allowedLink(`https://${text.slice(starts[middle], end)}${after}`)) high = middle;
+      else low = middle + 1;
+    }
+    known.www.set(key, (first = starts[low] ?? to));
+  }
+  return first;
 }
 
 /** How many times the character at `i` repeats from there. */
