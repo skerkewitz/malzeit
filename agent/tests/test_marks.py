@@ -117,6 +117,22 @@ class WhiteSpaceTest(unittest.TestCase):
         self.assertEqual([b.kind for b in table], ["table", "paragraph"])
 
 
+class BlocksTest(unittest.TestCase):
+    def test_reads_no_heading_and_no_item_with_a_line_separator_in_it(self):
+        for text in ("# a%sb", "# %s", "# a%s #", "- a%sb", "1. a%sb", "- [x] a%sb"):
+            for separator in "\u2028\u2029":
+                with self.subTest(text=text, separator=separator):
+                    typed = text % separator
+                    self.assertEqual(marks.parse(typed), [marks.Block("paragraph", [marks.Span(typed)])])
+        self.assertEqual([b.kind for b in marks.parse("a|b\n-|-\n- c\u2028d")], ["table"])
+
+    def test_numbers_an_item_with_the_digits_0_to_9_only(self):
+        self.assertEqual(marks.parse("09) a"), [marks.Block("item", [marks.Span("a")], label="09)")])
+        for number in ("\u0663", "1\u0663", "\uff11"):
+            with self.subTest(number=number):
+                self.assertEqual(marks.parse(f"{number}. a"), [marks.Block("paragraph", [marks.Span(f"{number}. a")])])
+
+
 class LongLinesTest(unittest.TestCase):
     def test_reads_marks_that_never_close_in_steps_that_grow_as_the_line_does(self):
         # Eight times the length takes about 8 times the steps; by the square it would be 64 times (issue #517).
@@ -140,7 +156,7 @@ class LongLinesTest(unittest.TestCase):
     def test_reads_many_blanks_in_a_time_that_grows_as_the_line_does(self):
         # Eight times the blanks take at most about 8 times as long; by the square it would be up to 64 times (issue #565).
         # The steps inside a pattern cannot be counted, so the best of many runs of each length counts.
-        for line in ("# a%sx", "# a #%sx", "a|b\n-|-\n# a%sx"):
+        for line in ("# a%sx", "# a #%sx", "a|b\n-|-\n# a%sx", "# a%s\u2028", "- %s\u2028"):
             for blank in " \t":
                 with self.subTest(line=line, blank=blank):
                     best = [float("inf")] * 2
