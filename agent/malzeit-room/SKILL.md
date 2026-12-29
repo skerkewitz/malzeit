@@ -23,6 +23,7 @@ nothing else. Below, `room.py` stands for `python3 <this folder>/room.py`, on Wi
 | `room.py change <file or -> --try` | Changes nothing. Says how large the texts of the list would be, and what it would warn of |
 | `room.py look [file] [--frame <name>] [--area X Y W H]` | Saves a picture of the board, of one frame or of an area, as a PNG and says where. Then open the file |
 | `room.py selection <name> [--full] [--relative]` | What the person with that screen name has selected, each object as `read` prints it |
+| `room.py point <object> ... [--seconds 5]` or `room.py point --at X Y` | Shows the people an object with your pointer, several one after the other, or a place, see "Pointing" |
 | `room.py undo` | Takes back your last change; again for the one before. What others changed since stays, see "Taking back" |
 | `room.py leave` | Leaves the room; what you drew stays |
 
@@ -69,6 +70,20 @@ says so: ask your user to open the link.
 - `not_on_the_board` has the ids of selected objects that you cannot see: deleted a moment ago, or not there yet.
 - The person sees that you asked, and nobody else does. The 30 pictures a minute that a room gives are counted together with these
   questions.
+
+## Pointing
+
+`room.py point server` shows the people which object you mean: your pointer comes in, draws a trail round it and rests there for 5 seconds. Then both
+go by themselves. It changes nothing on the board and nobody's view.
+
+- Point while you explain something to people who are there. For what should stay on the board, change the board.
+- Say it in words first and then point: your user reads you in another window, and the command returns only when the pointing is over. Name the
+  object in words as well, as in "the box Server, on the right", for whoever looks over too late.
+- Several objects are shown one after the other, in your order: `room.py point web asks server`. Keep to a few, and say the order first.
+- An object goes by the name you gave it, its id or the start of its id. `--at X Y` takes a place on the board.
+- `--seconds` is the time at each object, 1 to 30. One command points for at most 100 seconds.
+- `outside_the_view_of` in the answer names who had another part of the board in view. You cannot move their view: tell your user where to look.
+- `view_not_known_of` names who has not moved since you joined, so they may or may not have seen it.
 
 ## Sizes and warnings
 
