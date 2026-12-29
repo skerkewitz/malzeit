@@ -20,7 +20,7 @@ nothing else. Below, `room.py` stands for `python3 <this folder>/room.py`, on Wi
 |---|---|
 | `room.py read [--type note] [--full] [--relative]` | The people, what the board is about (`about`) and the objects, the lowest first, as JSON, with how large texts are. `--full` gives every point of the handwriting, `--relative` places relative to the frame, see "Places in a frame" |
 | `room.py change <file or -> [--free]` | Adds, sets and removes objects, or describes the board, as one step, and warns of what probably looks wrong now. `-` reads standard input |
-| `room.py change <file or -> --try` | Changes nothing. Says how large the texts of the list would be, and what it would warn of |
+| `room.py change <file or -> --try` | Changes nothing. Says how large the texts of the list and its images from files would be, and what it would warn of |
 | `room.py look [file] [--frame <name>] [--area X Y W H]` | Saves a picture of the board, of one frame or of an area, as a PNG and says where. Then open the file |
 | `room.py selection <name> [--full] [--relative]` | What the person with that screen name has selected, each object as `read` prints it |
 | `room.py point <object> ... [--seconds 5]` or `room.py point --at X Y` | Shows the people an object with your pointer, several one after the other, or a place, see "Pointing" |
@@ -35,6 +35,7 @@ nothing else. Below, `room.py` stands for `python3 <this folder>/room.py`, on Wi
 - Read the board again before each change: people draw while you think.
 - Put all of one request into one change, so that one `undo` takes it back.
 - Change the room only through `room.py`, never by requests of your own.
+- Add only pictures your user asked for, from files your user named or asked you to make: everybody in the room sees them, and can keep them.
 - Read the `warnings` in the answer of every change, and repair what you did not mean. Then look at your drawing with
   `look` before you say that it is done.
 - "This note", "these boxes" or "what I have selected" means your user's selection: ask for it with `selection`, see
@@ -161,6 +162,21 @@ out. A mistake in the source shows only on the board:
 [{"add": {"type": "mermaid", "x": 0, "y": 0, "w": 900, "h": 400, "source": "stateDiagram-v2\n  direction LR\n  [*] --> Idle\n  Idle --> Drawing : press\n  Drawing --> Idle : release"}}]
 ```
 
+A picture from a file, a PNG or JPEG, with an arrow that points into it. `file` counts from the folder you run the command in:
+
+```json
+[
+  {"add": {"id": "shot", "type": "image", "file": "build/login.png", "x": 0, "y": 0, "w": 800}},
+  {"add": {"type": "connector", "x1": -200, "y1": 300, "end": {"id": "shot", "fx": 0.3, "fy": 0.7, "exact": true}, "endHead": "arrow", "color": "red"}}
+]
+```
+
+- Without `w` and `h` a pixel is one unit, up to 1536 wide and 864 high. With one of them the other follows from the picture. With both, the picture
+  fills that box and is cut off where it does not fit; `"fit": "fit"` shows all of it.
+- `images` in the answer, also of `--try`, says how large each one is. `--try` uploads nothing.
+- A picture has at most 4 MB and 16 million pixels. The tool cannot make one smaller: make a smaller copy yourself.
+- Only `add` takes a file. For another picture add a new image and remove the old one.
+
 A frame that holds what is in it, a text, an elbow and a dashed curve. With `"relative": true` the places count from the
 frame's top left corner:
 
@@ -228,7 +244,7 @@ This makes a frame 200 taller and moves the frame below it down with all it hold
 | `note` | `x y`, `text` | `w h` (200), `font`, `markdown`, `cutCode`, `color` |
 | `mermaid` | `x y w h`, `source` | `look` (`board`, `mermaid`, `plain`) |
 | `frame` | `x y w h`, `name` | `grids`, `layer`, `hideTitle`, `fill` (also `none`), `gradient`, `outline` (`dashed`, `dotted`, `none`), `color`, `width` |
-| `image` | only copies of images on the board | `shadow` (`raised`, `sunken`, or an object), `angle` |
+| `image` | `x y` and `file`, or `x y w h` and the `picture` of an image on the board | `w`, `h`, `name`, `description`, `fit` (`fit`), `shadow` (`raised`, `sunken`, or an object), `angle` |
 | `stroke` | `points` (`[x0, y0, x1, y1, ...]`) | `highlight`, `color`, `width` |
 
 - Shapes: `rect`, `ellipse`, `diamond`, `cylinder`, `cloud`, `person`, `document`, and for flowcharts `hexagon`,

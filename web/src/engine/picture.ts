@@ -82,7 +82,27 @@ export function sniffType(bytes: Uint8Array): PictureType | null {
   return null;
 }
 
-/** The size in pixels a PNG or JPEG declares in its header, or null when it declares none. */
+/** Whether the Exif data in the segment `body` of a JPEG says that the camera was held on its side, so that a
+ * browser shows the picture turned by 90 degrees. */
+function onItsSide(body: DataView): boolean {
+  const EXIF = 0x45786966;
+  if (body.byteLength < 14 || body.getUint32(0) !== EXIF) return false;
+  const tiff = new DataView(body.buffer, body.byteOffset + 6, body.byteLength - 6);
+  const little = tiff.getUint16(0) === 0x4949;
+  const entries = tiff.getUint32(4, little);
+  if (entries + 2 > tiff.byteLength) return false;
+  const count = tiff.getUint16(entries, little);
+  for (let at = entries + 2, i = 0; i < count && at + 12 <= tiff.byteLength; at += 12, i++) {
+    // The entry Orientation, a short from 1 to 8; from 5 on, width and height are swapped.
+    if (tiff.getUint16(at, little) !== 0x0112 || tiff.getUint16(at + 2, little) !== 3) continue;
+    const turn = tiff.getUint16(at + 8, little);
+    return turn >= 5 && turn <= 8;
+  }
+  return false;
+}
+
+/** The size in pixels a PNG or JPEG declares in its header, as a browser shows it, or null when it
+ * declares none. */
 export function declaredSize(bytes: Uint8Array, type: PictureType): { width: number; height: number } | null {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (type === "image/png") {
@@ -93,6 +113,7 @@ export function declaredSize(bytes: Uint8Array, type: PictureType): { width: num
   }
   // JPEG: walk the segments to the first start-of-frame marker.
   let at = 2;
+  let turned = false;
   while (at + 4 <= bytes.length) {
     if (bytes[at] !== 0xff) return null;
     const marker = bytes[at + 1];
@@ -110,8 +131,10 @@ export function declaredSize(bytes: Uint8Array, type: PictureType): { width: num
       if (at + 9 > bytes.length) return null;
       const height = view.getUint16(at + 5);
       const width = view.getUint16(at + 7);
-      return width > 0 && height > 0 ? { width, height } : null;
+      if (!(width > 0 && height > 0)) return null;
+      return turned ? { width: height, height: width } : { width, height };
     }
+    if (marker === 0xe1 && length >= 2 && at + 2 + length <= bytes.length) turned ||= onItsSide(new DataView(bytes.buffer, bytes.byteOffset + at + 4, length - 2));
     at += 2 + length;
   }
   return null;

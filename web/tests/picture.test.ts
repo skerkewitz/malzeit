@@ -48,6 +48,11 @@ describe("picture bytes", () => {
     expect(declaredSize(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), "image/jpeg")).toBeNull();
   });
 
+  it("declare the size a browser shows when the camera was held on its side", () => {
+    for (const turn of [1, 2, 3, 4]) expect(declaredSize(jpegHeader(400, 300, turn), "image/jpeg")).toEqual({ width: 400, height: 300 });
+    for (const turn of [5, 6, 7, 8]) expect(declaredSize(jpegHeader(400, 300, turn), "image/jpeg")).toEqual({ width: 300, height: 400 });
+  });
+
   it("make a picture with name, type and size", () => {
     const bytes = pngHeader(800, 600);
     expect(pictureFrom(bytes)).toEqual({ name: pictureName(bytes), type: "image/png", bytes, width: 800, height: 600 });
