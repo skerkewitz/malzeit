@@ -6,6 +6,7 @@ from __future__ import annotations
 import sys
 import unittest
 from typing import Any
+from unittest import mock
 
 import marks
 
@@ -55,11 +56,13 @@ class AddressesTest(unittest.TestCase):
         "http://", "http:///", "http://u@", "http://:80", "http://x^y", "http://x|y", "http://x%zz", "http://x%2fy", "http://x[", "http://[1", "http://[1]", "http://[::1]x",
         "http://[::1%1]", "http://x:1a", "http://x:65536", "http://x.1", "http://256.1.1.1", "http://1.2.3.4.5", "http://09", "http://0x1g.0x", "http://x\u2100y", "http://\u0301x",
         "http://\u00ad", "http\u017f://x", "mailto:", "mailto:?x", "mailto://x", "mailto://x^y/z", "mailto://u@/z", "ftp://x", "javascript:x", "x", "#1234567",
+        "mailto:\\\t//x^y/z", "http:\\\t//x^y", "http:u@\\[::1", "h\\\\ttp:x",
     )
     TAKEN = (
         "http:x", "http:/x", "http:\\\\\\\\x", "HTTP://X", "http://x.y\\)\\(z", "http://u^p@x", "http://u@v@x", "http://x:", "http://x:00080", "http://x:65535/", "http://x..y",
         "http://x%41", "http://1.2.3", "http://0x7f.1", "http://4294967295", "http://1.2.3.4.", "http://[::1]:80/", "http://[1:2:3:4:5:6:1.2.3.4]", "http://\u00e9.x", "http://%C3%A9",
         "http://x/^|", "http://x?^", "http://x#^", "\\ http://x", "mailto:/", "mailto:a^b", "mailto:///x", "mailto://x/y", "#12345678",
+        "http:u@\\[::1]/^", "http:\\[::1]", "http:u@\\\t[::1]", "http:\\\t//x", "\\ ht\\\ttp:\\\t//x", "h\\ttp:u^@x",
     )
 
     def test_takes_the_addresses_in_parentheses_that_a_browser_takes(self):
@@ -98,6 +101,17 @@ class LongLinesTest(unittest.TestCase):
         for name, (short, long) in lines.items():
             with self.subTest(repeated=name):
                 self.assertLess(steps(long) / steps(short), 16)
+
+    def test_asks_of_links_inside_the_addresses_of_others_only_what_names_the_host(self):
+        def asked(text: str) -> int:
+            with mock.patch.object(marks, "allowed", side_effect=marks.allowed) as allowed:
+                marks.inline(text)
+            return sum(len(call[0][0]) for call in allowed.call_args_list)
+
+        for each in ("[a](http:^", "[a](h\\ttp:^", "[a](http:u@\\[", "[a](http:\\\t"):
+            with self.subTest(repeated=each):
+                self.assertLess(asked(each * 200 + "@[::1/" + ")" * 200) / asked(each * 25 + "@[::1/" + ")" * 25), 16)
+        self.assertEqual(asked("[a](http:u@\\[" * 200 + ")" * 200), asked("[a](http:u@\\[" * 25 + ")" * 25))
 
     def test_leaves_a_long_line_of_marks_that_never_close_as_typed(self):
         text = "*a _b ~~c [d " * 200 + "`e"

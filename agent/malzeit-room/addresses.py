@@ -4,6 +4,9 @@ follows the rules of the URL standard (https://url.spec.whatwg.org/) as far as t
 Python's urllib.parse takes nearly everything for an address, so it does not answer that. Not followed for hosts with
 letters outside ASCII: the rules for text from right to left, for joiners and for labels in Punycode (`xn--`) next to
 such letters, and characters that a browser's version of Unicode knows and Python's does not.
+
+Here a browser is followed and the app is not: the app refuses a `mailto://` address with two backslashes, or one and a
+line separator (U+2028 or U+2029), typed before an @ in front of the host, as in `[a](mailto://u\\\\@x/)`.
 """
 
 from __future__ import annotations

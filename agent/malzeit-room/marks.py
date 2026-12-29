@@ -21,12 +21,17 @@ SPACES = "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u200
 """What ends an address: the white space of JavaScript, which is not quite Python's."""
 WRITTEN_START = re.compile(r"https?://|www\.", re.IGNORECASE | re.ASCII)
 WRITTEN_END = re.compile(f"[{SPACES}<>]")
-ADDRESS_HEAD = re.compile(r"[\x00-\x20\\A-Za-z]*:[/\\]*(?:\\.|[^/?#\\])*[/?#\\]?")
+ADDRESS_HEAD = re.compile(r"[\x00-\x20\\A-Za-z]*:[/\\\t]*(?:\\.|[^/?#\\])*[/?#\\]?")
 """An address in parentheses as far as it decides whether it is allowed: up to what comes after its host."""
-WEB_OPENING = re.compile(r"https?:[/\\]*", re.IGNORECASE | re.ASCII)
+WEB_OPENING = re.compile(r"[\x00-\x20\\hpst]*:[/\\\t]*", re.IGNORECASE | re.ASCII)
+"""How an address of the web may start as typed: the letters of its scheme, with backslashes and tabs between them."""
 TYPED_HOST_END = re.compile(r"[/?#]|\\[/?#\\\u2028\u2029]")
+BRACKET_OPENING = re.compile(r"[\\\t]*\[?")
+"""How a host may start as typed: with the bracket of an IPv6 address, escaped or behind escaped tabs, which a browser drops."""
 NEVER_IN_HOST = re.compile(r"[\[^|<>]")
 """Signs that no host has, but for the bracket that an IPv6 address starts with."""
+NEVER_IN_IP6 = re.compile(r"[\[^|<>()]")
+"""The same for what follows that bracket."""
 LONGEST_ON_BOARD = 74
 """The longest address of an object on the board as typed, with a backslash before each character."""
 COLON = re.compile(":")
@@ -300,23 +305,27 @@ class _Line:
         if j is None or j == i + 1 or self.text[j + 1 : j + 2] != "(" or j + 2 >= end:
             return None
         k = parens[j + 2 - first]
-        if k is None or self.names_no_host(j + 2, k):
+        if k is None:
             return None
-        head = ADDRESS_HEAD.match(self.text, j + 2, k)
-        address = head[0] if head else self.text[j + 2 : min(k, j + 3 + LONGEST_ON_BOARD)]
-        if not allowed(re.sub("\\\\([^\n\r\u2028\u2029])", r"\1", address)):
+        address = self.address_head(j + 2, k)
+        if address is None or not allowed(re.sub("\\\\([^\n\r\u2028\u2029])", r"\1", address)):
             return None
         return i + 1, j, k + 1
 
-    def names_no_host(self, i: int, end: int) -> bool:
-        """Whether a sign that no host has shows at once that the address from `i` to `end` is refused. Without it, links
-        opened inside the addresses of others would each be read up to the end."""
+    def address_head(self, i: int, end: int) -> str | None:
+        """As much of the address from `i` to `end` as decides whether it is allowed, or None when a sign that no host has
+        shows at once that it is refused. Of one of the web that is the scheme and what follows the last @ before the end
+        of the host: links opened inside the addresses of others would otherwise each be read up to the end."""
         opening = WEB_OPENING.match(self.text, i, end)
         if not opening:
-            return False
+            head = ADDRESS_HEAD.match(self.text, i, end)
+            return head[0] if head else self.text[i : min(end, i + 1 + LONGEST_ON_BOARD)]
         host_end = min(self.next(TYPED_HOST_END, opening.end()), end)
         host = max(opening.end(), self.text.rfind("@", opening.end(), host_end) + 1)
-        return self.next(NEVER_IN_HOST, host + (self.text[host] == "[")) < host_end
+        start = BRACKET_OPENING.match(self.text, host).end()  # type: ignore[union-attr]
+        if self.next(NEVER_IN_IP6 if self.text[start - 1] == "[" else NEVER_IN_HOST, start) < host_end:
+            return None
+        return f"{opening[0]}@{self.text[host : min(host_end + 2, end)]}"
 
     def partners_in(self, opening: str, first: int, end: int) -> list[int | None]:
         """For each place from `first` to `end`, where the first bracket is that closes an `opening` right before that
