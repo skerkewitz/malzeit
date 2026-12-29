@@ -62,12 +62,14 @@ describe("the board as a tree", () => {
     expect(after.find((o) => o.id === "n")).toMatchObject({ groups: ["in", "out"], groupOpacity: { out: 0.5 }, x: 600, y: 900 });
   });
 
-  it("lands exactly where it was dropped, on any board", () => {
-    let seed = 7;
+  // 150 boards in a row from the seed 7, in five tests of 30: each has a limit of its own, which a busy machine
+  // does not reach (issue #561). The other seeds are where the row stands after every 30 boards.
+  it.each([7, 122731465, 617566258, 2037642626, 741760898])("lands exactly where it was dropped, on any board: 30 from the seed %i", (start) => {
+    let seed = start;
     const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
     let moves = 0;
     const refused: Record<string, number> = {};
-    for (let round = 0; round < 150; round++) {
+    for (let round = 0; round < 30; round++) {
       let objects: BoardObject[] = [frame("F", 0, 0, 1600, 1600), inside(frame("G", 50, 50, 700, 700), "F"), inside(frame("H", 60, 60, 300, 300), "G"), frame("I", 2000, 0, 900, 900), frame("J", 3200, 0, 600, 600)];
       for (let i = 0; i < 9; i++) objects.push(box(`o${i}`, random(3800), random(1000)));
       for (const { after } of joins(objects, { kind: "add", items: objects.map((object, index) => ({ object, index })) }, measure)) objects = objects.map((o) => (o.id === after.id ? after : o));
@@ -77,8 +79,8 @@ describe("the board as a tree", () => {
         if (random(3) === 0) {
           const op = arrange((["group", "front", "back", "forward", "backward"] as ArrangeCommand[])[random(5)], objects, new Set([any(), any()]), measure);
           if (op) {
-            objects = structuredClone(objects);
-            applyOp(objects, structuredClone(op));
+            objects = [...objects];
+            applyOp(objects, op);
             const more = joins(objects, op, measure);
             if (more.length) applyOp(objects, { kind: "update", items: more });
             objects = inOrder(objects);
@@ -107,14 +109,15 @@ describe("the board as a tree", () => {
         const at = front < 0 ? 0 : rest.indexOf(children[front].id) + 1;
         const expected = [...rest.slice(0, at), node.id, ...rest.slice(at)];
         const before = said(tree);
-        objects = structuredClone(objects);
-        applyOp(objects, structuredClone(result.op));
+        objects = [...objects];
+        applyOp(objects, result.op);
         objects = inOrder(objects);
         const next: TreeNode[] = [];
         const again = (list: TreeNode[]) => list.forEach((n) => (next.push(n), again(n.children)));
-        again(treeOf(objects));
-        const now = parent ? next.find((n) => n.id === parent.id)?.children : treeOf(objects);
-        const what = `${round}/${step}: ${node.id} into ${parent?.id} behind ${behind}\n${before}\n${said(treeOf(objects))}`;
+        const after = treeOf(objects);
+        again(after);
+        const now = parent ? next.find((n) => n.id === parent.id)?.children : after;
+        const what = `${round}/${step}: ${node.id} into ${parent?.id} behind ${behind}\n${before}\n${said(after)}`;
         // A group of one that is left over shows as none.
         const shown = new Set(next.map((n) => n.id));
         expect(now?.map((n) => n.id).filter((id) => expected.includes(id)), what).toEqual(expected.filter((id) => shown.has(id)));
@@ -126,7 +129,7 @@ describe("the board as a tree", () => {
         expect(joins(objects, touch, measure).filter((c) => node.ids.includes(c.before.id) && c.before.frame !== c.after.frame), what).toEqual([]);
       }
     }
-    
-    expect(moves).toBeGreaterThan(500);
+    expect(moves).toBeGreaterThan(150);
+    expect(Object.keys(refused)).toEqual(expect.arrayContaining(["It cannot go into itself", "This frame is not larger"]));
   });
 });
