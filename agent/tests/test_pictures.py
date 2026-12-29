@@ -228,6 +228,19 @@ class RoomTest(RoomCase):
         finally:
             os.chdir(before)
 
+    def stefan_draws(self, *patches: dict[str, Any]) -> Any:
+        """While Stefan does `patches` during the upload of a picture. The upload ends when the tool has heard of them, which it can tell
+        by an object that comes with them: `point` finds it, beside the `change` that waits."""
+        put = self.room.put_picture
+
+        def meanwhile(name: str, data: bytes) -> None:
+            put(name, data)
+            self.stefan(*patches, {"add": {**NOTE, "id": "heard", "x": 9000}})
+            self.until(lambda: self.run_tool("point", "heard", "--seconds", "1").returncode == 0)
+            self.stefan({"remove": "heard"})
+
+        return mock.patch.object(self.room, "put_picture", meanwhile)
+
     @staticmethod
     def shot(**more: Any) -> dict[str, Any]:
         return {"add": {"id": "shot", "type": "image", "file": "shot.png", "x": 0, "y": 300, **more}}
@@ -276,13 +289,7 @@ class RoomTest(RoomCase):
 
     def test_others_draw_during_the_upload(self):
         self.join()
-        put = self.room.put_picture
-
-        def meanwhile(name: str, data: bytes) -> None:
-            put(name, data)
-            self.stefan({"set": "note-1", "props": {"x": 5000, "y": 5000}})
-
-        with mock.patch.object(self.room, "put_picture", meanwhile):
+        with self.stefan_draws({"set": "note-1", "props": {"x": 5000, "y": 5000}}):
             self.ok("change", "-", stdin=[self.shot(), {"add": {"id": "line", "type": "connector", "x1": 0, "y1": 0, "end": "note-1"}}])
         line = next(o for o in self.room.objects if o["type"] == "connector")
         self.assertEqual((line["x2"], line["y2"]), (5000, 5100))
