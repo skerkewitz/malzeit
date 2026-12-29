@@ -18,7 +18,7 @@ FENCE = re.compile(r"^([ \t]*)(`{3,})([^`]*)$")
 TAB = 4
 ESCAPABLE = set("!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~")
 SPACES = "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
-"""What ends an address: the white space of JavaScript, which is not quite Python's."""
+"""The white space of JavaScript, which is not quite Python's: it ends an address, and marks beside it stay as typed."""
 WRITTEN_START = re.compile(r"https?://|www\.", re.IGNORECASE | re.ASCII)
 WRITTEN_END = re.compile(f"[{SPACES}<>]")
 ADDRESS_HEAD = re.compile(r"[\x00-\x20\\A-Za-z]*:[/\\\t]*(?:\\.|[^/?#\\])*[/?#\\]?")
@@ -94,7 +94,7 @@ def _code_line(source: str, indent: int) -> str:
 def _fence_end(lines: list[str], start: int, opening: Any) -> int:
     for at in range(start + 1, len(lines)):
         close = FENCE.match(lines[at])
-        if close and not close[3].strip() and len(close[2]) >= len(opening[2]) and _wide(close[1]) <= _wide(opening[1]) + 3:
+        if close and not close[3].strip(SPACES) and len(close[2]) >= len(opening[2]) and _wide(close[1]) <= _wide(opening[1]) + 3:
             return at
     return len(lines)
 
@@ -142,13 +142,13 @@ def parse(text: str) -> list[Block]:
 
 
 def _cells(line: str) -> list[str]:
-    line = line.strip()
+    line = line.strip(SPACES)
     if line.startswith("|"):
         line = line[1:]
     cells = re.split(r"(?<!\\)\|", line)
     if len(cells) > 1 and cells[-1] == "":
         cells.pop()
-    return [c.strip().replace("\\|", "|") for c in cells]
+    return [c.strip(SPACES).replace("\\|", "|") for c in cells]
 
 
 def _table(lines: list[str], at: int) -> tuple[Block, int] | None:
@@ -158,7 +158,7 @@ def _table(lines: list[str], at: int) -> tuple[Block, int] | None:
         return bool(HEADING.match(line) or ITEM.match(line))
 
     def goes_on(line: str) -> bool:
-        return bool(line.strip()) and not OTHER_BLOCK.match(line) and not starts(line) and not FENCE.match(line)
+        return bool(line.strip(SPACES)) and not OTHER_BLOCK.match(line) and not starts(line) and not FENCE.match(line)
 
     if at + 1 >= len(lines) or not goes_on(lines[at]) or starts(lines[at + 1]) or not re.search(r"[|:]", lines[at + 1]):
         return None
@@ -286,7 +286,7 @@ class _Line:
         if close >= end:
             return None
         inner = self.text[self.runs[i] : close]
-        if len(inner) > 2 and inner[0] == inner[-1] == " " and inner.strip():
+        if len(inner) > 2 and inner[0] == inner[-1] == " " and inner.strip(SPACES):
             inner = inner[1:-1]
         return inner, self.runs[close]
 
@@ -450,7 +450,7 @@ class _Line:
             tries = [3, 1, 2] if run >= 3 else [run]
         for length in tries:
             first = i + length
-            if first >= end or self.text[first].isspace() or (c == "_" and i > 0 and self.text[i - 1].isalnum()):
+            if first >= end or self.text[first] in SPACES or (c == "_" and i > 0 and self.text[i - 1].isalnum()):
                 continue
             last = self.closer(first, c * length, end, depth)
             if last is not None and last != first:
@@ -476,7 +476,7 @@ class _Line:
                 continue
             run = self.run(k, end)
             after = k + run
-            closes = k > start and not text[k - 1].isspace() and (here != "_" or after >= end or not text[after].isalnum())
+            closes = k > start and text[k - 1] not in SPACES and (here != "_" or after >= end or not text[after].isalnum())
             if here == marks[0] and run >= len(marks) and closes:
                 found = k
                 break
