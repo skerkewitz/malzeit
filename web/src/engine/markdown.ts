@@ -236,10 +236,12 @@ interface Partners {
 /** What is known of a line to tell which of its addresses are refused. An address that is refused is read again from
  * each address inside it, so none of them may be read up to its end each time (issue #560). */
 interface Addresses {
-  /** For each place, the next one that ends a written-out address, a host in it, and a host in a link as typed. */
+  /** For each place, the next one that ends a written-out address, a host in it, and a host in a link as typed, of the web
+   * or of a mailbox: there a backslash does not end it. */
   spaces: Int32Array;
   hostEnds: Int32Array;
   typedHostEnds: Int32Array;
+  typedMailHostEnds: Int32Array;
   /** For each place, the next parenthesis that opens. */
   opening: Int32Array;
   /** For each place, the last @ and the last colon before it, or NONE, and how many more parentheses close than open before it. */
@@ -405,7 +407,7 @@ function addressesIn(text: string): Addresses {
     unopened[i + 1] = unopened[i] + (text[i] === ")" ? 1 : text[i] === "(" ? -1 : 0);
   }
   const typedHostEnds = next(/[/?#]|\\[\\\u2028\u2029]/g);
-  const ends = { spaces: next(/[\s<>]/g), hostEnds: next(/[/?#\\]/g), typedHostEnds };
+  const ends = { spaces: next(/[\s<>]/g), hostEnds: next(/[/?#\\]/g), typedHostEnds, typedMailHostEnds: next(/[/?#]/g) };
   return { ...ends, opening: next(/\(/g), ats, colons, unopened, tails: new Map(), www: new Map() };
 }
 
@@ -416,11 +418,13 @@ function refusedLink(text: string, from: number, to: number): boolean {
   const start = LINK_START.exec(text)?.[0];
   if (start === undefined) return to - from > LONGEST_ON_BOARD;
   const known = (seen.addresses ??= addressesIn(text));
-  const end = Math.min(known.typedHostEnds[from + start.length], to);
+  const scheme = unescaped(start);
+  const kind = /^[\0- ]*(?:(https?)|mailto):/i.exec(scheme.replace(/\t/g, ""));
+  if (!kind) return true;
+  const end = Math.min((kind[1] ? known.typedHostEnds : known.typedMailHostEnds)[from + start.length], to);
   // With what ends the host, two characters at most: a space before it counts, one at the end of an address does not.
   const headEnd = Math.min(end + 2, to);
-  const scheme = unescaped(start);
-  if (!/^[\0- ]*https?:/i.test(scheme.replace(/\t/g, ""))) return !allowedLink(unescaped(text.slice(from, headEnd)));
+  if (!kind[1]) return !allowedLink(unescaped(text.slice(from, headEnd)));
   const host = Math.max(from + start.length, known.ats[end] + 1);
   // Two colons are in the host of an IPv6 address only, which has no parenthesis.
   if (known.opening[host] < end && known.colons[known.colons[end]] >= host) return true;

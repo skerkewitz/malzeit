@@ -11,24 +11,29 @@ from typing import Any, NamedTuple
 
 from addresses import CONTROL_OR_SPACE, LAST_NUMBER, WEB_HOST_END, WEB_SLASHES, allowed, port_fits, web_authority, web_host
 
-HEADING = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(?![ \t])(.*?))?(?:(?<![ \t])[ \t]+#+)?(?:(?<![ \t])[ \t]+)?$")
-ITEM = re.compile(r"^([ \t]*)([-*+]|\d{1,9}[.)])(?:[ \t]+(?![ \t])(.*))?$")
+HEADING = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(?![ \t])([^\r\n\u2028\u2029]*?))?(?:(?<![ \t])[ \t]+#+)?(?:(?<![ \t])[ \t]+)?$")
+ITEM = re.compile(r"^([ \t]*)([-*+]|[0-9]{1,9}[.)])(?:[ \t]+(?![ \t])([^\r\n\u2028\u2029]*))?$")
 """A run of blanks is only matched from its first one, here and in HEADING, or a long run would be tried again from each of its
-blanks (issue #565)."""
+blanks (issue #565). The app's `.` stops at the two line separators too, and its `\\d` takes no digits but 0 to 9."""
 CHECK = re.compile(r"^\[([ xX])\](?:[ \t]+(.*))?$")
 FENCE = re.compile(r"^([ \t]*)(`{3,})([^`]*)$")
 TAB = 4
 ESCAPABLE = set("!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~")
 SPACES = "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
-"""What ends an address: the white space of JavaScript, which is not quite Python's."""
+"""The white space of JavaScript, which is not quite Python's: it ends an address, and marks beside it stay as typed."""
 WRITTEN_START = re.compile(r"https?://|www\.", re.IGNORECASE | re.ASCII)
 WRITTEN_END = re.compile(f"[{SPACES}<>]")
-ADDRESS_HEAD = re.compile(r"[\x00-\x20\\A-Za-z]*:[/\\]*(?:\\.|[^/?#\\])*[/?#\\]?")
+ADDRESS_HEAD = re.compile(r"[\x00-\x20\\A-Za-z]*:[/\\\t]*(?:\\.|[^/?#\\])*[/?#\\]?")
 """An address in parentheses as far as it decides whether it is allowed: up to what comes after its host."""
-WEB_OPENING = re.compile(r"https?:[/\\]*", re.IGNORECASE | re.ASCII)
+WEB_OPENING = re.compile(r"[\x00-\x20\\hpst]*:[/\\\t]*", re.IGNORECASE | re.ASCII)
+"""How an address of the web may start as typed: the letters of its scheme, with backslashes and tabs between them."""
 TYPED_HOST_END = re.compile(r"[/?#]|\\[/?#\\\u2028\u2029]")
+BRACKET_OPENING = re.compile(r"[\\\t]*\[?")
+"""How a host may start as typed: with the bracket of an IPv6 address, escaped or behind escaped tabs, which a browser drops."""
 NEVER_IN_HOST = re.compile(r"[\[^|<>]")
 """Signs that no host has, but for the bracket that an IPv6 address starts with."""
+NEVER_IN_IP6 = re.compile(r"[\[^|<>()]")
+"""The same for what follows that bracket."""
 LONGEST_ON_BOARD = 74
 """The longest address of an object on the board as typed, with a backslash before each character."""
 COLON = re.compile(":")
@@ -91,7 +96,7 @@ def _code_line(source: str, indent: int) -> str:
 def _fence_end(lines: list[str], start: int, opening: Any) -> int:
     for at in range(start + 1, len(lines)):
         close = FENCE.match(lines[at])
-        if close and not close[3].strip() and len(close[2]) >= len(opening[2]) and _wide(close[1]) <= _wide(opening[1]) + 3:
+        if close and not close[3].strip(SPACES) and len(close[2]) >= len(opening[2]) and _wide(close[1]) <= _wide(opening[1]) + 3:
             return at
     return len(lines)
 
@@ -139,13 +144,13 @@ def parse(text: str) -> list[Block]:
 
 
 def _cells(line: str) -> list[str]:
-    line = line.strip()
+    line = line.strip(SPACES)
     if line.startswith("|"):
         line = line[1:]
     cells = re.split(r"(?<!\\)\|", line)
     if len(cells) > 1 and cells[-1] == "":
         cells.pop()
-    return [c.strip().replace("\\|", "|") for c in cells]
+    return [c.strip(SPACES).replace("\\|", "|") for c in cells]
 
 
 def _table(lines: list[str], at: int) -> tuple[Block, int] | None:
@@ -155,7 +160,7 @@ def _table(lines: list[str], at: int) -> tuple[Block, int] | None:
         return bool(HEADING.match(line) or ITEM.match(line))
 
     def goes_on(line: str) -> bool:
-        return bool(line.strip()) and not OTHER_BLOCK.match(line) and not starts(line) and not FENCE.match(line)
+        return bool(line.strip(SPACES)) and not OTHER_BLOCK.match(line) and not starts(line) and not FENCE.match(line)
 
     if at + 1 >= len(lines) or not goes_on(lines[at]) or starts(lines[at + 1]) or not re.search(r"[|:]", lines[at + 1]):
         return None
@@ -283,7 +288,7 @@ class _Line:
         if close >= end:
             return None
         inner = self.text[self.runs[i] : close]
-        if len(inner) > 2 and inner[0] == inner[-1] == " " and inner.strip():
+        if len(inner) > 2 and inner[0] == inner[-1] == " " and inner.strip(SPACES):
             inner = inner[1:-1]
         return inner, self.runs[close]
 
@@ -302,23 +307,27 @@ class _Line:
         if j is None or j == i + 1 or self.text[j + 1 : j + 2] != "(" or j + 2 >= end:
             return None
         k = parens[j + 2 - first]
-        if k is None or self.names_no_host(j + 2, k):
+        if k is None:
             return None
-        head = ADDRESS_HEAD.match(self.text, j + 2, k)
-        address = head[0] if head else self.text[j + 2 : min(k, j + 3 + LONGEST_ON_BOARD)]
-        if not allowed(re.sub("\\\\([^\n\r\u2028\u2029])", r"\1", address)):
+        address = self.address_head(j + 2, k)
+        if address is None or not allowed(re.sub("\\\\([^\n\r\u2028\u2029])", r"\1", address)):
             return None
         return i + 1, j, k + 1
 
-    def names_no_host(self, i: int, end: int) -> bool:
-        """Whether a sign that no host has shows at once that the address from `i` to `end` is refused. Without it, links
-        opened inside the addresses of others would each be read up to the end."""
+    def address_head(self, i: int, end: int) -> str | None:
+        """As much of the address from `i` to `end` as decides whether it is allowed, or None when a sign that no host has
+        shows at once that it is refused. Of one of the web that is the scheme and what follows the last @ before the end
+        of the host: links opened inside the addresses of others would otherwise each be read up to the end."""
         opening = WEB_OPENING.match(self.text, i, end)
         if not opening:
-            return False
+            head = ADDRESS_HEAD.match(self.text, i, end)
+            return head[0] if head else self.text[i : min(end, i + 1 + LONGEST_ON_BOARD)]
         host_end = min(self.next(TYPED_HOST_END, opening.end()), end)
         host = max(opening.end(), self.text.rfind("@", opening.end(), host_end) + 1)
-        return self.next(NEVER_IN_HOST, host + (self.text[host] == "[")) < host_end
+        start = BRACKET_OPENING.match(self.text, host).end()  # type: ignore[union-attr]
+        if self.next(NEVER_IN_IP6 if self.text[start - 1] == "[" else NEVER_IN_HOST, start) < host_end:
+            return None
+        return f"{opening[0]}@{self.text[host : min(host_end + 2, end)]}"
 
     def partners_in(self, opening: str, first: int, end: int) -> list[int | None]:
         """For each place from `first` to `end`, where the first bracket is that closes an `opening` right before that
@@ -443,7 +452,7 @@ class _Line:
             tries = [3, 1, 2] if run >= 3 else [run]
         for length in tries:
             first = i + length
-            if first >= end or self.text[first].isspace() or (c == "_" and i > 0 and self.text[i - 1].isalnum()):
+            if first >= end or self.text[first] in SPACES or (c == "_" and i > 0 and self.text[i - 1].isalnum()):
                 continue
             last = self.closer(first, c * length, end, depth)
             if last is not None and last != first:
@@ -469,7 +478,7 @@ class _Line:
                 continue
             run = self.run(k, end)
             after = k + run
-            closes = k > start and not text[k - 1].isspace() and (here != "_" or after >= end or not text[after].isalnum())
+            closes = k > start and text[k - 1] not in SPACES and (here != "_" or after >= end or not text[after].isalnum())
             if here == marks[0] and run >= len(marks) and closes:
                 found = k
                 break

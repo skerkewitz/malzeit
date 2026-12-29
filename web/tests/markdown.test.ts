@@ -1,6 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { allowedLink, formattedText, parseInline, parseMarkdown } from "../src/engine/markdown";
 
+/** Random whole numbers below the one given, the same ones on every run. */
+function randomFrom(state: number): (below: number) => number {
+  return (below) => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return Math.floor((state / 2 ** 32) * below);
+  };
+}
+
 describe("parseInline", () => {
   it("reads bold, italic, strikethrough and code", () => {
     expect(parseInline("a **b** *c* ~~d~~ `e`")).toEqual([
@@ -268,8 +276,25 @@ describe("links (formatted-text spec, \"Links in formatted text\" and \"Allowed 
       ["[a](\\ ht\\\ttp:\\\t//x)", ["a"]],
       ["[a](http:x\\\u2028^)", ["a"]],
       ["[a](mailto://x^[b](mailto:y))", ["b"]],
+      ["[a](mailto://x\\\\y@z/)", ["a"]],
+      ["[a](mailto://x\\\u2028@z/)", ["a"]],
+      ["[a](mailto://x\\\\y/)", []],
     ];
     for (const [text, found] of cases) expect(links(text), text).toEqual(found);
+  });
+
+  it("takes an address in parentheses exactly when the browser takes the whole of it", () => {
+    const starts = ["mailto://", "mailto://", "mailto:\\/\\/", "mailto:", "http://", "https:", "http:u@", "ftp://"];
+    const pieces = ["\\\\", "\\\\", "\\\u2028", "\\\u2029", "\\\t", "\\/", "\\@", "\\[", "@", "@", "/", "/", "?", "#", ":", ":80", "[::1]", "x", "y.z", "1", "%41", "^", "é"];
+    const random = randomFrom(566);
+    let links = 0;
+    for (let round = 0; round < 6000; round++) {
+      const address = starts[random(starts.length)] + Array.from({ length: 1 + random(7) }, () => pieces[random(pieces.length)]).join("");
+      const taken = allowedLink(address.replace(/\\(.)/g, "$1")) !== null;
+      links += Number(taken);
+      expect(parseInline(`[a](${address})`)[0].link !== undefined, JSON.stringify(address)).toBe(taken);
+    }
+    expect(links).toBeGreaterThan(1500);
   });
 
   it("finds the same written-out addresses as trying each one by itself", () => {
@@ -292,11 +317,7 @@ describe("links (formatted-text spec, \"Links in formatted text\" and \"Allowed 
       return found;
     };
     const pieces = ["(www.", "(www.", "\"www.", "WWW.", "(http://", "'https://", "(", ")", ")", ".", ":", ":80", ":99999", "?", "/", "#", "@", ",", "a", "b", "1", "256", "0x1", "%", "%41", "%zz", "%C3%A9", "%C3", "%2E", "é", "ß", "א", "ا1", "\u200d", "\u00ad", "\u0301", "。", "\ufffd", "xn--", "xn--a", "-", "^", "|", "\u0001", " ", "a".repeat(64), "b.".repeat(130)];
-    let state = 560;
-    const random = (below: number) => {
-      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-      return Math.floor((state / 2 ** 32) * below);
-    };
+    const random = randomFrom(560);
     let links = 0;
     for (let round = 0; round < 6000; round++) {
       // Few different pieces in a text, so that the same ones meet often.
@@ -336,6 +357,8 @@ describe("links (formatted-text spec, \"Links in formatted text\" and \"Allowed 
       "[a](http:x^": nested("[a](http:x^"),
       "[a](x": nested("[a](x"),
       "[a](mailto:\\/\\/x^": nested("[a](mailto:\\/\\/x^"),
+      "[a](mailto://x\\\\^": nested("[a](mailto://x\\\\^"),
+      "[a](ftp:x": nested("[a](ftp:x"),
     };
     try {
       for (const [name, line] of Object.entries(lines)) {
