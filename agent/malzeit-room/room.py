@@ -52,7 +52,7 @@ from advice import estimate, only_moved, warnings
 from board import Refused, apply_patches, frame_around, holders, in_order, left_after_undo, left_by_agent, named, prepare, relative_to, shown, steps_of, taking_back
 from objects import TYPES, VERSION
 from pointing import LONGEST, SECONDS, SEND_EVERY, SHORTEST, TOGETHER, Leg, Target, seconds_for, target_at, target_of
-from since import Since, told
+from since import Since, not_the_agents, told
 
 LINK = re.compile(r"(https?://[^/?#\s]+)/r/([0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})/?(?:[?#].*)?")
 MARK = " (AI)"
@@ -122,6 +122,8 @@ class Session:
         `own` was before."""
         self.since: Since | None = None
         """What others changed since the agent last read the whole board; None before it has."""
+        self.makers: dict[str, str | None] = {}
+        """Who added the objects that others added while the agent was in the room."""
         self.sent: dict[str, list[dict[str, Any]]] = {}
         """The agent's changes that have not come back from the room, by their ids."""
         self.connected = False
@@ -227,6 +229,10 @@ class Session:
     def follow(self, patches: list[dict[str, Any]], mine: bool, who: str | None = None) -> None:
         """Applies one change to the board, the agent's own or one by `who`."""
         before, self.board = self.board, apply_patches(self.board, patches)
+        if not mine:
+            for patch in patches:
+                if "add" in patch:
+                    self.makers.setdefault(patch["add"]["id"], who)
         if self.since is not None:
             ids = [p["add"]["id"] if "add" in p else p.get("set", p.get("remove")) for p in patches]
             if mine:
@@ -340,7 +346,9 @@ class Session:
         with self.changed:
             board = self.board
             view = list(self.views.values())[-1] if self.views else None
-        prepared = prepare(board, request.get("patches"), view, bool(request.get("free")), self.names)
+            held = {o["id"]: o for o in board}
+            # Within the lock, as what others did since the last read goes on changing.
+            prepared = prepare(board, request.get("patches"), view, bool(request.get("free")), self.names, lambda obj: not_the_agents(obj, held, self.own, self.since, self.makers))
         after = apply_patches(board, prepared.patches)
         steps = steps_of(board, after)
         made = {s.id for s in steps if s.before is None}
@@ -348,8 +356,9 @@ class Session:
         # Without those the tool made up for objects without a name, such as "#2".
         given = {p["add"].get("id") for p in request["patches"] if "add" in p}
         moved = {name: self.names[name] for name in added if name in self.names and name in given}
+        together = {"removed_together": prepared.together} if prepared.together else {}
         if request["do"] == "try":
-            tried = self.tried(steps, {**self.names, **added})
+            tried = {**self.tried(steps, {**self.names, **added}), **together}
             return tried if request.get("no_warnings") else {**tried, **warnings(after, steps, {i: name for name, i in {**self.names, **added}.items()})}
         if steps:
             self.send(prepared.patches)
@@ -359,7 +368,8 @@ class Session:
         answer = {
             "added": added,
             "changed": [s.id for s in steps if s.before is not None and s.after is not None],
-            "removed": [s.id for s in steps if s.after is None],
+            "removed": [s.id for s in steps if s.after is None and s.id not in prepared.counted],
+            **together,
         }
         if moved:
             answer["names_moved_from"] = moved

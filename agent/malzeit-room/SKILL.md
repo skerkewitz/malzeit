@@ -158,6 +158,28 @@ A list of patches. All are made, or none when something is wrong; then every mis
 - What you add last lies on top; a new frame lies below everything beside it. What a frame holds lies in front of it.
   With `"layer": true`, a frame stands in the drawing order at its own `order`, with all it holds as one thing.
 
+### Removing many objects at once
+
+Give the parts of a drawing that you may replace, such as a popup of a mockup, a group of their own. Then one patch removes them all, and the
+same list can add the new ones:
+
+```json
+[
+  {"remove_group": "popup", "frame": "f00d"},
+  {"remove": "ca5e", "contents": true}
+]
+```
+
+- `remove_group` removes every object with that name in its `groups`. `frame` limits it to what is in that frame, through all levels; without it the whole board counts.
+- `"contents": true` beside `remove` removes a frame with everything in it. A plain `remove` takes the frame alone, and what it holds stays. So does a frame in a group,
+  unless `"contents": true` stands beside `remove_group` too.
+- A locked object among them stops the patch. The answer has the number of objects in `removed_together`, not their ids.
+- Objects that are not yours alone stop it as well, and the answer names them. Yours is what you added since you joined, unless somebody changed it and you have not read that. Look at
+  them with `read --changes`, and ask your user. Only when they say that these may go too, add `"others": true` to the patch. Never add it on your own.
+- One `undo` brings everything back.
+
+### More examples
+
 A plain note into Markdown. It keeps its place and size, so keep the words and add nothing:
 
 ```json
