@@ -108,8 +108,9 @@ export class IndexedObjects {
     if ("add" in patch) {
       const { id } = patch.add;
       if (this.byId.has(id)) return null;
-      if (patch.index === undefined || patch.index >= this.length) this.append(id);
-      else this.insert(id, Math.max(0, patch.index));
+      const index = Math.max(0, patch.index ?? this.length);
+      if (index >= this.length) this.append(id);
+      else this.insert(id, index);
       this.byId.set(id, patch.add);
       return { remove: id };
     }

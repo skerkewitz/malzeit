@@ -108,7 +108,8 @@ function applyBySearch(objects: BoardEntry[], patches: readonly Patch[]): (Patch
     const at = objects.findIndex((o) => o.id === id);
     if ("add" in p) {
       if (at >= 0) return null;
-      objects.splice(p.index ?? objects.length, 0, p.add);
+      // Not the bare index: splice reads one below 0 from the end.
+      objects.splice(Math.max(0, p.index ?? objects.length), 0, p.add);
       return { remove: id };
     }
     if (at < 0) return null;
@@ -129,7 +130,7 @@ describe("IndexedObjects", () => {
     let seed = 36;
     const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
     const some = () => `o${random(size + 200)}`;
-    const add = (id: string): Patch => (random(10) < 7 ? { add: note(id, random(9)), index: random(size + 100) } : { add: note(id, random(9)) });
+    const add = (id: string): Patch => (random(10) < 7 ? { add: note(id, random(9)), index: random(size + 100) - 20 } : { add: note(id, random(9)) });
     let made = 0;
     /** A few patches that belong together, on the board as it is in `now`. */
     const step = (now: readonly BoardEntry[]): Patch[] => {
@@ -158,7 +159,8 @@ describe("IndexedObjects", () => {
     const expected = board.list();
     for (let change = 0; change < 40; change++) {
       const before = [...expected];
-      const patches: Patch[] = [];
+      // The first of all goes below the bottom, which on an empty board is its end too.
+      const patches: Patch[] = change ? [] : [{ add: note("first"), index: -1 }];
       for (let n = random(20) + 1; n > 0; n--) patches.push(...step(before));
       const back = applyBySearch(expected, patches);
       expect(patches.map((p) => board.apply(p))).toEqual(back);
@@ -170,6 +172,13 @@ describe("IndexedObjects", () => {
       applyPatches(undone, inverse);
       expect(undone).toEqual(expected);
     }
+  });
+
+  it("takes an index below 0 as the bottom, on an empty board too", () => {
+    const board = new IndexedObjects([]);
+    expect(board.apply({ add: note("a"), index: -1 })).toEqual({ remove: "a" });
+    expect(board.apply({ add: note("b"), index: -1 })).toEqual({ remove: "b" });
+    expect(board.list()).toEqual([note("b"), note("a")]);
   });
 
   // Measured against as many changes that move nothing, on the same machine at the same time: how
