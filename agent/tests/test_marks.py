@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import sys
 import unittest
+from time import perf_counter
 from typing import Any
 
 import marks
@@ -98,6 +99,21 @@ class LongLinesTest(unittest.TestCase):
         for name, (short, long) in lines.items():
             with self.subTest(repeated=name):
                 self.assertLess(steps(long) / steps(short), 16)
+
+    def test_reads_many_blanks_in_a_time_that_grows_as_the_line_does(self):
+        # Eight times the blanks take at most about 8 times as long; by the square it would be up to 64 times (issue #565).
+        # The steps inside a pattern cannot be counted, so the best of many runs of each length counts.
+        for line in ("# a%sx", "# a #%sx", "a|b\n-|-\n# a%sx"):
+            for blank in " \t":
+                with self.subTest(line=line, blank=blank):
+                    best = [float("inf")] * 2
+                    for _ in range(40):
+                        for i, times in enumerate((100, 800)):
+                            text = line % (blank * times)
+                            started = perf_counter()
+                            marks.parse(text)
+                            best[i] = min(best[i], perf_counter() - started)
+                    self.assertLess(best[1] / best[0], 24)
 
     def test_leaves_a_long_line_of_marks_that_never_close_as_typed(self):
         text = "*a _b ~~c [d " * 200 + "`e"

@@ -9,8 +9,9 @@ import { cellTexts, tableAt, type TypedTable } from "./markdownTable";
 import { splitLines } from "./text";
 import type { Block, Marker, RichText, Span, SpanStyle } from "./richText";
 
-const HEADING = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/;
-const ITEM = /^([ \t]*)([-*+]|\d{1,9}[.)])(?:[ \t]+(.*))?$/;
+/** A run of blanks is only matched from its first one, or a long run would be tried again from each of its blanks (issue #565). */
+const HEADING = /^ {0,3}(#{1,6})(?:[ \t]+(?![ \t])(.*?))?(?:(?<![ \t])[ \t]+#+)?(?:(?<![ \t])[ \t]+)?$/;
+const ITEM = /^([ \t]*)([-*+]|\d{1,9}[.)])(?:[ \t]+(?![ \t])(.*))?$/;
 const CHECK = /^\[([ xX])\](?:[ \t]+(.*))?$/;
 /** The line that opens a code block: three backticks or more, then the language, without a backtick
  * after them, which would be inline code. */

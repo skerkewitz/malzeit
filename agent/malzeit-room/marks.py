@@ -11,8 +11,10 @@ from typing import Any, NamedTuple
 
 from addresses import CONTROL_OR_SPACE, LAST_NUMBER, WEB_HOST_END, WEB_SLASHES, allowed, port_fits, web_authority, web_host
 
-HEADING = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$")
-ITEM = re.compile(r"^([ \t]*)([-*+]|\d{1,9}[.)])(?:[ \t]+(.*))?$")
+HEADING = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(?![ \t])(.*?))?(?:(?<![ \t])[ \t]+#+)?(?:(?<![ \t])[ \t]+)?$")
+ITEM = re.compile(r"^([ \t]*)([-*+]|\d{1,9}[.)])(?:[ \t]+(?![ \t])(.*))?$")
+"""A run of blanks is only matched from its first one, here and in HEADING, or a long run would be tried again from each of its
+blanks (issue #565)."""
 CHECK = re.compile(r"^\[([ xX])\](?:[ \t]+(.*))?$")
 FENCE = re.compile(r"^([ \t]*)(`{3,})([^`]*)$")
 TAB = 4
