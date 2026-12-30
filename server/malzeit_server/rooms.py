@@ -500,7 +500,8 @@ class Board:
 
     def _add(self, object_id: str, index: Optional[int]) -> None:
         runs = self._runs
-        if index is not None:
+        # `_run_of` holds the ids in the order now; `_by_id` follows at the end of `commit`.
+        if index is not None and index < len(self._run_of):
             for n, run in enumerate(runs):
                 if index <= len(run):
                     run.insert(index, object_id)
@@ -512,7 +513,7 @@ class Board:
                         self._run_of.update(dict.fromkeys(rest, rest))
                     return
                 index -= len(run)
-        # On top: without an index, or with one past the end.
+        # On top: without an index, or with one that is not before the end.
         if not runs or len(runs[-1]) >= RUN:
             runs.append([])
         runs[-1].append(object_id)
