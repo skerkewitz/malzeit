@@ -67,7 +67,7 @@ const RUN = 256;
  * #36). The order is kept in short runs of ids, one after the other, and `runOf` says which run
  * an id is in. So an insert or removal moves the ids of one run and not all those behind it,
  * and replacing a full board takes no longer for each object than a small change (issue #564).
- * The server's `Board` in server/malzeit_server/rooms.py follows the same rules with one list.
+ * The server's `Board` in server/malzeit_server/rooms.py follows the same rules and keeps the order the same way.
  */
 export class IndexedObjects {
   private readonly runs: string[][] = [];
