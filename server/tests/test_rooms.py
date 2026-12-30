@@ -304,6 +304,7 @@ class BoardTest(unittest.TestCase):
         adds = [{"add": note("n%d" % i)} for i in range(MAX_OBJECTS)]
         in_place = [p for i in range(MAX_OBJECTS) for p in (removes[i], dict(adds[i], index=i))]
         at_bottom = [dict(a, index=0) for a in adds]
+        at_end = [dict(a, index=i) for i, a in enumerate(adds)]
         out_again = rng.sample([{"remove": a["add"]["id"]} for a in adds], MAX_OBJECTS)
         for order, patches, limit in (
             ("first to last", removes + adds, 3),
@@ -311,6 +312,8 @@ class BoardTest(unittest.TestCase):
             ("each in its place", in_place, 10),
             ("last to first", removes[::-1] + adds, 6),
             ("in at the bottom and out again", at_bottom + out_again, 6),
+            # As undo puts back a board cleared from the top down.
+            ("last to first, each in at the end", removes[::-1] + at_end, 3),
         ):
             with self.subTest(order=order):
                 planned = committed = float("inf")
