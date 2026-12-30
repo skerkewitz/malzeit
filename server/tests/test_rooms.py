@@ -35,7 +35,7 @@ from malzeit_server.rooms import (
     FRESH,
     MAX_UNJOINED,
     MAX_WAITING,
-    RENUMBER,
+    RUN,
     Board,
     MessageError,
     Room,
@@ -238,30 +238,51 @@ def apply_by_search(objects, patches):
 
 class BoardTest(unittest.TestCase):
     def test_a_board_applies_patches_as_searching_does(self):
-        # Random changes of every kind, many more inserts and removals than RENUMBER, applied
-        # one change after another to the same Board, so that positions drift and are found.
-        rng = random.Random(36)
-        objects = [note("o%d" % i) for i in range(300)]
-        board = Board(objects)
-        expected = list(objects)
-        for _ in range(60):
-            patches = []
-            for _ in range(rng.randrange(1, 40)):
-                i = "o%d" % rng.randrange(400)
-                kind = rng.random()
-                if kind < 0.3:
-                    patches.append({"remove": i})
-                elif kind < 0.6:
-                    patch = {"add": note(i, rng.randrange(9))}
-                    if rng.random() < 0.7:
-                        patch["index"] = rng.randrange(400)
-                    patches.append(patch)
-                else:
-                    patches.append({"set": i, "props": {"x": rng.randrange(9), "text": None if rng.random() < 0.2 else "t"}})
-            board.commit(board.plan(patches))
-            apply_by_search(expected, patches)
-            self.assertEqual(board.objects(), expected)
-        self.assertGreater(60 * 20, RENUMBER)
+        # Random changes of every kind, one after another to the same Board. In turns they mostly
+        # add, many at one place, and mostly remove, so that runs of ids are cut in two and get empty.
+        for size, changes, most in ((0, 60, 40), (300, 60, 40), (4 * RUN, 24, 6 * RUN)):
+            rng = random.Random(size)
+            objects = [note("o%d" % i) for i in range(size)]
+            board = Board(objects)
+            expected = list(objects)
+            ids = 2 * size + 100
+            for change in range(changes):
+                removes = 0.1 if change % 8 < 4 else 0.8
+                place = rng.randrange(ids)
+                patches = []
+                for _ in range(rng.randrange(1, most)):
+                    i = "o%d" % rng.randrange(ids)
+                    kind = rng.random()
+                    if kind < removes:
+                        patches.append({"remove": i})
+                        if rng.random() < 0.2:
+                            patches.append({"add": note(i, 10), "index": rng.randrange(ids)})
+                    elif kind < 0.9:
+                        patch = {"add": note(i, rng.randrange(9))}
+                        if rng.random() < 0.7:
+                            patch["index"] = rng.choice((0, place, place, place, rng.randrange(ids)))
+                        patches.append(patch)
+                    else:
+                        patches.append({"set": i, "props": {"x": rng.randrange(9), "text": None if rng.random() < 0.2 else "t"}})
+                board.commit(board.plan(patches))
+                apply_by_search(expected, patches)
+                self.assertEqual(board.objects(), expected)
+                self.assertEqual(len(board), len(expected))
+
+    def test_an_index_counts_from_the_bottom_at_every_edge(self):
+        # Every index around the ends of the runs and of the board, and none, on boards of about one
+        # and two runs.
+        for size in (0, 1, RUN - 1, RUN, RUN + 1, 2 * RUN, 2 * RUN + 1):
+            objects = [note("o%d" % i) for i in range(size)]
+            for index in (None, 0, 1, RUN - 1, RUN, RUN + 1, size - 1, size, size + 1, size + 1000):
+                if index is not None and index < 0:
+                    continue  # the server refuses it
+                with self.subTest(size=size, index=index):
+                    patches = [{"add": note("n%d" % i), "index": index} for i in range(3)]
+                    board, expected = Board(objects), list(objects)
+                    board.commit(board.plan(patches))
+                    apply_by_search(expected, patches)
+                    self.assertEqual(board.objects(), expected)
 
     def test_a_plan_changes_nothing_until_it_is_committed(self):
         board = Board([note("a"), note("b")])
@@ -271,6 +292,37 @@ class BoardTest(unittest.TestCase):
         self.assertEqual(plan.changed, {"a": None, "c": note("c"), "b": note("b", 5)})
         board.commit(plan)
         self.assertEqual(board.objects(), [note("c"), note("b", 5)])
+
+    def test_replacing_a_full_board_takes_as_long_for_each_object_as_a_small_one(self):
+        # Issue #571. `commit` is measured against `plan` of the same patches, which never moves an
+        # id: how fast the machine is, or how busy, does not matter. The shortest of several runs
+        # counts. With one list for the whole order the first three took about 7, 6 and 20 times as
+        # long as `plan`, now 0.7, 1.6 and 5. Last to first was never slow and must not become so.
+        old = [note("o%d" % i) for i in range(MAX_OBJECTS)]
+        rng = random.Random(571)
+        removes = [{"remove": o["id"]} for o in old]
+        adds = [{"add": note("n%d" % i)} for i in range(MAX_OBJECTS)]
+        in_place = [p for i in range(MAX_OBJECTS) for p in (removes[i], dict(adds[i], index=i))]
+        at_bottom = [dict(a, index=0) for a in adds]
+        out_again = rng.sample([{"remove": a["add"]["id"]} for a in adds], MAX_OBJECTS)
+        for order, patches, limit in (
+            ("first to last", removes + adds, 3),
+            ("random", rng.sample(removes, MAX_OBJECTS) + adds, 3),
+            ("each in its place", in_place, 10),
+            ("last to first", removes[::-1] + adds, 6),
+            ("in at the bottom and out again", at_bottom + out_again, 6),
+        ):
+            with self.subTest(order=order):
+                planned = committed = float("inf")
+                for _ in range(5):
+                    board = Board(old)
+                    started = time.perf_counter()
+                    plan = board.plan(patches)
+                    between = time.perf_counter()
+                    board.commit(plan)
+                    committed = min(committed, time.perf_counter() - between)
+                    planned = min(planned, between - started)
+                self.assertLess(committed / planned, limit)
 
     def test_removing_8000_objects_takes_little_time(self):
         # Issue #36: searching the board for each patch took seconds for this change, as each
