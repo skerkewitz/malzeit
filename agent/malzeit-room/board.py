@@ -7,7 +7,8 @@ Boards are lists of objects in the order the room holds them, as in the welcome 
 from __future__ import annotations
 
 import uuid
-from typing import Any, Callable, Iterable, NamedTuple
+from itertools import chain
+from typing import Any, Callable, Iterable, Iterator, NamedTuple
 
 import about
 from drawn import on_form
@@ -28,6 +29,10 @@ FREE_GAP = 60
 """How far from other objects a free place keeps."""
 NOT_OBJECTS = ("grid", "palette", about.ID)
 """The entries of a board that are settings of it and nothing on it (web/src/engine/grid.ts)."""
+RUN = 256
+"""How many ids a run of `_Runs` holds at first; one that grows past twice as many is cut in two."""
+FEW = 16
+"""Up to how many adds and removes a plain list of the ids is quicker than making `_Runs` of them."""
 LONGEST = 80
 """The most characters of a name or text that says which object is meant."""
 MOST_NAMED = 20
@@ -76,11 +81,52 @@ def with_props(obj: Object, props: dict[str, Any]) -> Object:
     return {k: v for k, v in merged.items() if v is not None or k not in props}
 
 
+class _Runs:
+    """The ids of a board in order, for many changes: `insert` and `remove` do what they do in a list.
+
+    The ids are in short runs, one after the other, and `run_of` says which run an id is in. So a
+    remove searches one run and not the whole board (as IndexedObjects in web/src/engine/patch.ts)."""
+
+    def __init__(self, ids: list[str]) -> None:
+        self.count = len(ids)
+        self.runs = [ids[start : start + RUN] for start in range(0, len(ids), RUN)] or [[]]
+        self.run_of = {i: run for run in self.runs for i in run}
+
+    def __len__(self) -> int:
+        return self.count
+
+    def __iter__(self) -> Iterator[str]:
+        return chain.from_iterable(self.runs)
+
+    def insert(self, index: int, new: str) -> None:
+        if index >= self.count:
+            at, index = len(self.runs) - 1, len(self.runs[-1])
+        else:
+            at, index = 0, max(0, index + self.count if index < 0 else index)
+            while index > len(self.runs[at]):
+                index -= len(self.runs[at])
+                at += 1
+        run = self.runs[at]
+        run.insert(index, new)
+        self.run_of[new] = run
+        self.count += 1
+        if len(run) > 2 * RUN:
+            rest = run[RUN:]
+            del run[RUN:]
+            self.runs.insert(at + 1, rest)
+            self.run_of.update(dict.fromkeys(rest, rest))
+
+    def remove(self, old: str) -> None:
+        self.run_of.pop(old).remove(old)
+        self.count -= 1
+
+
 def apply_patches(board: list[Object], patches: list[Patch]) -> list[Object]:
     """The board after `patches`, leaving out those that do not apply: an add of an id that is
     there, a set or remove of one that is not."""
-    ids = [o["id"] for o in board]
-    held = {o["id"]: o for o in board}
+    listed = [o["id"] for o in board]
+    held = dict(zip(listed, board))
+    ids = _Runs(listed) if sum("set" not in patch for patch in patches) > FEW else listed
     for patch in patches:
         if "add" in patch:
             obj, index = patch["add"], patch.get("index")
