@@ -8,7 +8,7 @@ import type { Writing } from "./connectorText";
 import { deriveConnectors } from "./connectors";
 import type { Area, Other } from "./engine";
 import { drawObjects } from "./fades";
-import { frameAround, innerFrames, isFrame } from "./frames";
+import { frameAround, isFrame, untitledFrames } from "./frames";
 import { withContents } from "./frameTree";
 import { inOrder } from "./order";
 import { bands, shown, smallestSquares, type LayoutGrid } from "./layoutGrid";
@@ -240,7 +240,7 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
       const moved = all.some((o, i) => o !== board.objects[i]);
       // What someone is drawing lies on top until it is done, but a frame lies where a new one does.
       const drawn = moved || begun.some(isFrame) ? inOrder([...all, ...begun.filter(isFrame)]) : all;
-      const inner = innerFrames(drawn);
+      const untitled = untitledFrames(drawn);
       // How connectors are drawn follows from the objects as drawn, also while they are dragged.
       deriveConnectors(
         [...all, ...begun],
@@ -252,7 +252,7 @@ export function createLayers(container: HTMLElement, context: LayersContext): La
       drawObjects(new CanvasPainter(sceneCtx, 1 / view.zoom, context.diagram, context.picture, shadows, deadLinks(board.objects)), seen, measure, (painter, o) => {
         const pale = isFrame(o) && fading?.has(o.id);
         if (pale) sceneCtx.globalAlpha = FADED;
-        definitionOf(o).draw(painter, o, measure, inner.has(o.id) || (editing.has(o.id) && (context.writing(o.id) ?? true)));
+        definitionOf(o).draw(painter, o, measure, untitled.has(o.id) || (editing.has(o.id) && (context.writing(o.id) ?? true)));
         if (pale) sceneCtx.globalAlpha = 1;
         if (drawsGrids && isFrame(o)) drawFrameGrid(o);
       });

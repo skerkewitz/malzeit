@@ -58,29 +58,33 @@ function withProps(o: BoardEntry, props: Props): BoardEntry {
   return next as unknown as BoardEntry;
 }
 
-/** How many inserts and removals an `IndexedObjects` takes before it numbers its ids again. */
-const RENUMBER = 256;
+/** How many ids a run of an `IndexedObjects` holds at first; one that grows past twice as many
+ * is cut in two. */
+const RUN = 256;
 
 /**
  * The objects of a board in drawing order, found by id without searching the board (issue
- * #36); the server's `Board` in server/malzeit_server/rooms.py works the same way. `at` holds
- * where each id was when it was last numbered; an object moves at most one place for each
- * insert or removal before it, so it is at most `drift` places from there.
+ * #36). The order is kept in short runs of ids, one after the other, and `runOf` says which run
+ * an id is in. So an insert or removal moves the ids of one run and not all those behind it,
+ * and replacing a full board takes no longer for each object than a small change (issue #564).
+ * The server's `Board` in server/malzeit_server/rooms.py follows the same rules and keeps the order the same way.
  */
 export class IndexedObjects {
-  private readonly ids: string[];
+  private readonly runs: string[][] = [];
+  private readonly runOf = new Map<string, string[]>();
   private readonly byId = new Map<string, BoardEntry>();
-  private at = new Map<string, number>();
-  private drift = 0;
 
   constructor(objects: readonly BoardEntry[]) {
-    this.ids = objects.map((o) => o.id);
+    for (let from = 0; from < objects.length; from += RUN) {
+      const run = objects.slice(from, from + RUN).map((o) => o.id);
+      this.runs.push(run);
+      for (const id of run) this.runOf.set(id, run);
+    }
     for (const o of objects) this.byId.set(o.id, o);
-    this.renumber();
   }
 
   get length(): number {
-    return this.ids.length;
+    return this.byId.size;
   }
 
   get(id: string): BoardEntry | undefined {
@@ -89,7 +93,7 @@ export class IndexedObjects {
 
   /** The objects in drawing order, as a new array. */
   list(): BoardEntry[] {
-    return this.ids.map((id) => this.byId.get(id)!);
+    return this.runs.flatMap((run) => run.map((id) => this.byId.get(id)!));
   }
 
   /** The object `set` would leave, or undefined when there is none to set. */
@@ -104,27 +108,21 @@ export class IndexedObjects {
     if ("add" in patch) {
       const { id } = patch.add;
       if (this.byId.has(id)) return null;
-      if (patch.index === undefined || patch.index >= this.ids.length) {
-        this.at.set(id, this.ids.length);
-        this.ids.push(id);
-      } else {
-        const index = Math.max(0, patch.index);
-        this.ids.splice(index, 0, id);
-        this.at.set(id, index);
-        this.moved();
-      }
+      const index = Math.max(0, patch.index ?? this.length);
+      if (index >= this.length) this.append(id);
+      else this.insert(id, index);
       this.byId.set(id, patch.add);
       return { remove: id };
     }
     if ("remove" in patch) {
       const object = this.byId.get(patch.remove);
       if (!object) return null;
-      const at = this.position(patch.remove);
-      this.ids.splice(at, 1);
-      this.at.delete(patch.remove);
+      const { run, before, at } = this.find(patch.remove);
+      run.splice(at, 1);
+      if (run.length === 0) this.runs.splice(this.runs.indexOf(run), 1);
+      this.runOf.delete(patch.remove);
       this.byId.delete(patch.remove);
-      if (at < this.ids.length) this.moved();
-      return { add: object, index: at };
+      return { add: object, index: before + at };
     }
     const before = this.byId.get(patch.set) as unknown as Props | undefined;
     if (!before) return null;
@@ -143,18 +141,39 @@ export class IndexedObjects {
   }
 
   private position(id: string): number {
-    const at = this.at.get(id)!;
-    if (this.ids[at] === id) return at;
-    return this.ids.indexOf(id, Math.max(0, at - this.drift));
+    const { before, at } = this.find(id);
+    return before + at;
   }
 
-  private moved(): void {
-    if (++this.drift > RENUMBER) this.renumber();
+  /** The run an id is in, how many ids lie before that run, and where in it the id is. */
+  private find(id: string): { run: string[]; before: number; at: number } {
+    const run = this.runOf.get(id)!;
+    let before = 0;
+    for (const other of this.runs) {
+      if (other === run) break;
+      before += other.length;
+    }
+    return { run, before, at: run.indexOf(id) };
   }
 
-  private renumber(): void {
-    this.at = new Map(this.ids.map((id, i) => [id, i]));
-    this.drift = 0;
+  private append(id: string): void {
+    let run = this.runs.at(-1);
+    if (!run || run.length >= RUN) this.runs.push((run = []));
+    run.push(id);
+    this.runOf.set(id, run);
+  }
+
+  /** Puts `id` at `index`, which is before the end of the order. */
+  private insert(id: string, index: number): void {
+    let n = 0;
+    while (index > this.runs[n].length) index -= this.runs[n++].length;
+    const run = this.runs[n];
+    run.splice(index, 0, id);
+    this.runOf.set(id, run);
+    if (run.length <= 2 * RUN) return;
+    const rest = run.splice(RUN);
+    this.runs.splice(n + 1, 0, rest);
+    for (const moved of rest) this.runOf.set(moved, rest);
   }
 }
 

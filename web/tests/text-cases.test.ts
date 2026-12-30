@@ -5,16 +5,17 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { geometryOf } from "../src/engine/connectorPath";
 import { deriveConnectors, placeBoundEnds } from "../src/engine/connectors";
+import { piecesOf } from "../src/engine/search";
 import { connectorTexts } from "../src/engine/connectorText";
 import { noteFormatted, noteLayout } from "../src/engine/note";
 import { shapeFormatted, shapeTextLayout } from "../src/engine/shapes";
 import type { FontStyle, Measure } from "../src/engine/text";
 import { blockHeight } from "../src/engine/textLayout";
 import { textBox } from "../src/engine/textObject";
-import type { BoardObject } from "../src/engine/types";
+import type { BoardObject, ShapeObject } from "../src/engine/types";
 
 type Table = number | Record<string, string>;
-type Expected = Record<string, { w?: number; h?: number; size?: number; labels?: Record<string, number[]>; way?: number[] }>;
+type Expected = Record<string, { w?: number; h?: number; size?: number; starts?: number[]; labels?: Record<string, number[]>; way?: number[] }>;
 interface Case {
   name: string;
   objects: BoardObject[];
@@ -71,6 +72,13 @@ const unspaced: Measure = (line, size, style = {}) => {
 
 const round = (v: number) => Math.round(v * 1000) / 1000;
 
+/** Where the lines of the text in `o` start that have words, from its left side. */
+function startsOf(o: ShapeObject): number[] {
+  const starts = new Map<number, number>();
+  for (const { text, x, line } of piecesOf(o, "text", measure, 1)) if (text.trim()) starts.set(line, Math.min(x, starts.get(line) ?? Infinity));
+  return [...starts.values()].map((x) => round(x - o.x));
+}
+
 function measured(objects: BoardObject[]): Expected {
   const board = structuredClone(objects);
   placeBoundEnds(board, measure);
@@ -84,6 +92,7 @@ function measured(objects: BoardObject[]): Expected {
       const formatted = (o.type === "note" ? noteFormatted(o, measure) : shapeFormatted(o, measure))?.layout;
       const typed = o.type === "note" ? noteLayout(o, measure) : shapeTextLayout(o, measure);
       out[o.id] = formatted ? { size: round(formatted.size), h: round(formatted.height) } : { size: round(typed.size), h: round(blockHeight(typed.lines.length, typed.size)) };
+      if (o.type === "shape" && o.textAlign) out[o.id].starts = startsOf(o);
     } else if (o.type === "connector") {
       const { labels } = connectorTexts(o, measure);
       out[o.id] = { way: geometryOf(o).path.map(round), labels: Object.fromEntries(labels.map(({ place, box }) => [place, [box.x, box.y, box.w, box.h].map(round)])) };

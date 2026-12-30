@@ -148,7 +148,7 @@ export type OutlineStyle = DashStyle | "none";
 /** How a shape's text fits (shape-text spec, "How the text fits"). */
 export type TextFit = "shrink" | "grow" | "overflow";
 /** How a shape's text lies in it from left to right (shape-text spec, "Text alignment"). */
-export type TextAlign = "center" | "left";
+export type TextAlign = "left" | "center" | "right";
 
 /** How a gradient runs: along a line, or outwards from a centre. */
 export type GradientKind = "linear" | "radial";
@@ -210,7 +210,7 @@ export interface ShapeObject extends Arranged, Turned, Lettered, Shadowed {
   textColor?: string;
   textSize?: number;
   fit?: "grow" | "overflow";
-  textAlign?: "left";
+  textAlign?: "left" | "right";
   /** Its text is read as Markdown; left out when off. */
   markdown?: true;
   font?: TextFont;
@@ -336,6 +336,8 @@ export interface FrameObject extends Arranged {
   /** It stands in the drawing order with all it holds as one thing; without it, it lies below
    * everything beside it (order.ts). */
   layer?: true;
+  /** Its title is not drawn (ADR-6JE00JZ1); left out while it is. That of a frame in another one never is. */
+  hideTitle?: true;
   /** Its look, by the names a shape has for it (frameLook.ts, which reads them): white when left out, and "none" for no fill. */
   fill?: string;
   gradient?: Gradient;

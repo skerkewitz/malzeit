@@ -171,7 +171,7 @@ export const connector: ObjectDefinition<ConnectorObject> = {
       for (const { place, box, size, lines, formatted } of labels) {
         if (place === writing?.place) continue;
         if (formatted) drawRich(p, formatted, color);
-        else p.text({ lines, x: box.x + box.w / 2, top: box.y, size, family: o.font, color, centred: true });
+        else p.text({ lines, x: box.x + box.w / 2, top: box.y, size, family: o.font, color, align: "center" });
       }
     });
   },
@@ -185,6 +185,6 @@ export const connector: ObjectDefinition<ConnectorObject> = {
   reads: (o) => PLACES.flatMap((place) => (o[place] ? [{ place, text: readsAsMarkdown(o, o[place]) ? readable(o[place]) : o[place] }] : [])),
   laid(o, measure, place) {
     const label = connectorTexts(o, measure).labels.find((l) => l.place === place);
-    return label ? (label.formatted ?? { lines: label.lines, x: label.box.x + label.box.w / 2, top: label.box.y, size: label.size, family: o.font, centred: true }) : null;
+    return label ? (label.formatted ?? { lines: label.lines, x: label.box.x + label.box.w / 2, top: label.box.y, size: label.size, family: o.font, align: "center" }) : null;
   },
 };

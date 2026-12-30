@@ -1,9 +1,9 @@
-// Writing the name of a frame where it stands, above the frame (frames spec). One operation is
+// Writing the name of a frame where it stands, in a field that looks like its tab (frames spec). One operation is
 // recorded when the field closes.
 import { toScreen } from "../camera";
 import { frameLineWidth } from "../frameLook";
 import { isFrame } from "../frames";
-import { FRAME_TEXT_COLOR, MAX_FRAME_NAME, TITLE_HEIGHT, TITLE_SIZE } from "../objects/frame";
+import { MAX_FRAME_NAME, TAB_HEIGHT, TAB_PAD, tabColors, TITLE_SIZE } from "../objects/frame";
 import { LINE_HEIGHT } from "../text";
 import type { FrameObject } from "../types";
 import { EditField, type FieldOwner } from "./field";
@@ -49,14 +49,18 @@ export class FrameNamer implements Tool, FieldOwner {
     const frame = this.editing && this.frame(this.editing.id);
     if (!this.editing || !frame) return;
     const { element, value } = this.editing.field;
-    const [x, y] = toScreen(this.ctx.view(), frame.x, frame.y - frameLineWidth(frame) / 2);
+    const [x, y] = toScreen(this.ctx.view(), frame.x - frameLineWidth(frame) / 2, frame.y - frameLineWidth(frame) / 2);
+    const { fill, ink } = tabColors(frame);
     Object.assign(element.style, {
       left: `${x}px`,
-      top: `${y - TITLE_HEIGHT}px`,
-      width: `${Math.ceil(Math.max(60, this.ctx.measure(value, TITLE_SIZE) + TITLE_SIZE))}px`,
-      height: `${Math.ceil(TITLE_SIZE * LINE_HEIGHT)}px`,
+      top: `${y - TAB_HEIGHT}px`,
+      width: `${Math.ceil(Math.max(60, this.ctx.measure(value, TITLE_SIZE) + TITLE_SIZE) + 2 * TAB_PAD)}px`,
+      height: `${TAB_HEIGHT}px`,
+      boxSizing: "border-box",
+      padding: `${(TAB_HEIGHT - TITLE_SIZE * LINE_HEIGHT) / 2}px ${TAB_PAD}px`,
       fontSize: `${TITLE_SIZE}px`,
-      color: FRAME_TEXT_COLOR,
+      color: ink,
+      background: fill,
     });
   }
 

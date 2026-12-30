@@ -169,10 +169,11 @@ function fontRow(choice: StyleChoice, objects: readonly BoardObject[]): string {
   return [`${font}${size}`, ...weight, ...spacing].join(", ");
 }
 
+const ALIGN_SAYS = { left: "Left", center: "Centred", right: "Right" } as const;
 const FIT_SAYS = { shrink: "shrinks", grow: "grows", overflow: "overflows" } as const;
 
 function layoutRow(objects: readonly BoardObject[]): string {
-  const aligns = distinct(objects.flatMap((o) => ifShape(o, (s) => (s.textAlign === "left" ? "Left" : "Centred"))));
+  const aligns = distinct(objects.flatMap((o) => ifShape(o, (s) => ALIGN_SAYS[s.textAlign ?? "center"])));
   const fits = distinct(objects.flatMap((o) => ifShape(o, (s) => FIT_SAYS[s.fit ?? "shrink"])));
   const widths = distinct(objects.flatMap((o) => (o.type === "text" ? [o.w === undefined ? "Auto width" : `${shownSize(o.w)} wide`] : [])));
   const shapes = aligns.length ? [aligns.join(" and "), fits.length > 2 ? `${fits.length} fits` : fits.join(" and ")] : [];

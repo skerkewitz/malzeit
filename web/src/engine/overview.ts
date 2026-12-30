@@ -4,8 +4,7 @@ import type { Box } from "./box";
 import { drawObjects } from "./fades";
 import type { CanvasSize } from "./layers";
 import { definitionOf } from "./objects";
-import { FRAME_TEXT_COLOR } from "./objects/frame";
-import type { DiagramLook, Paint, Painter, TextBlock, TextRun } from "./painter";
+import { lineLeft, type DiagramLook, type Paint, type Painter, type TextBlock, type TextRun } from "./painter";
 import type { Seg } from "./path";
 import { CanvasPainter, type PictureLook } from "./render";
 import { fontFor, LINE_HEIGHT, type Measure } from "./text";
@@ -28,7 +27,7 @@ const LETTER = 0.5;
 const TEXT_SHADE = 0.45;
 
 /** The names of frames, in pixels: their font, the space around them, and how many letters say something. */
-const LABEL = { size: 10, pad: 3, letters: 4 };
+const LABEL = { size: 10, pad: 3, letters: 4, color: "#495057" };
 
 interface Size {
   w: number;
@@ -100,11 +99,12 @@ class SmallPainter extends CanvasPainter {
   /** Too small to be seen, and the map is to be quick (overview-map spec). */
   override shadows(): void {}
 
-  override text({ lines, x, top, size, color, centred }: TextBlock): void {
+  override text(block: TextBlock): void {
+    const { lines, top, size, color } = block;
     this.shaded(TEXT_SHADE, () =>
       lines.forEach((line, i) => {
         const w = line.length * size * LETTER;
-        this.bar(centred ? x - w / 2 : x, top + i * size * LINE_HEIGHT, w, size, color);
+        this.bar(lineLeft(block, w), top + i * size * LINE_HEIGHT, w, size, color);
       }),
     );
   }
@@ -241,7 +241,7 @@ export function createOverview(container: HTMLElement, context: OverviewContext)
       // Over what lies in the frame's corner.
       ctx.fillStyle = "rgba(255, 255, 255, 0.8)";
       ctx.fillRect(box.x + 1, box.y + 1, box.w - 1, box.h - 1);
-      ctx.fillStyle = FRAME_TEXT_COLOR;
+      ctx.fillStyle = LABEL.color;
       ctx.fillText(text, box.x + LABEL.pad, box.y + LABEL.pad);
     }
   }

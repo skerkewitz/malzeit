@@ -66,7 +66,16 @@ Markdown", and everyone in the room sees what it draws. malzeit itself holds no 
 
 Select something and say "this note" or "what I have selected", and tell the agent your screen name: it then asks your malzeit
 what is selected. To name one exact object, copy the first eight characters of its ID, which the inspector shows
-beside what is selected, and say "make 3f2a91bc green".
+beside what is selected, and say "make 3f2a91bc green". You can also say "look at what I just changed": the agent's tool tells it what others did
+since it last read the board, and who.
+
+Ask for a picture from your project, such as "put the screenshot of the login page on the board and mark what is wrong": the agent adds a PNG or JPEG of up
+to 4 MB from your machine, without what a photo's metadata tells
+([ADR-6JE60WXC](docs/adr/6JE60WXC-the-agent-s-tool-uploads-a-picture-file-as-it-is.md)).
+
+Ask "which box do you mean?", and the agent points: its pointer goes to the object and draws a trail round it that fades, as with
+your laser pointer. It moves nobody's view
+([ADR-6JDZVTSS](docs/adr/6JDZVTSS-an-agent-points-with-its-pointer-and-a-laser-trail.md)).
 
 The folder `agent/malzeit-room` in the unpacked zip is all it needs, with Python 3.9 or later. For Claude Code, copy
 it to your skills:

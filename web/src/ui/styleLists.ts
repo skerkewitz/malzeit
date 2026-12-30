@@ -117,7 +117,8 @@ export type FontChoice = TextFont | typeof SYSTEM_FONT.value;
 export const WEIGHTS: Choice<TextWeight | "regular">[] = TEXT_WEIGHTS.map((w) => ({ ...w, spoken: `${w.name} weight` }));
 /** A letter spacing in percent of the text size, as its controls show it; null for some that differ. */
 export const shownSpacing = (spacing: number | null): number | null => (spacing === null ? null : Math.round(spacing * 1000) / 10);
-export const ALIGNS: Choice<TextAlign>[] = TEXT_ALIGNS.map((a) => ({ ...a, icon: a.value === "left" ? "textLeft" : "textCenter", spoken: `Text ${a.name.toLowerCase()}` }));
+const ALIGN_ICONS: Record<TextAlign, IconName> = { left: "textLeft", center: "textCenter", right: "textRight" };
+export const ALIGNS: Choice<TextAlign>[] = TEXT_ALIGNS.map((a) => ({ ...a, icon: ALIGN_ICONS[a.value], spoken: `Text ${a.name.toLowerCase()}` }));
 export const FITS: readonly Choice<TextFit>[] = TEXT_FITS;
 
 /** The name of the chosen value, for the tooltip of the button that opens a menu. */

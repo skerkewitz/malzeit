@@ -76,10 +76,28 @@ def _got_a_form(step: Step) -> bool:
     return before is not None and after is not None and not (mistakes(before) or mistakes(after)) and _is_bare(before) and not _is_bare(after)
 
 
+def _not_drawn(obj: Object | None) -> list[str]:
+    """What the look of a shape or a frame says and the board does not show, as it has no fill: None as its outline, a shadow
+    and a gradient. A frame is white unless its fill is "none"."""
+    if obj is None or obj.get("type") not in ("shape", "frame") or obj.get("fill", "none" if obj["type"] == "shape" else "") != "none" or mistakes(obj):
+        return []
+    lined = obj.get("outline") == "none" and (obj["type"] == "frame" or outline_width(obj) > 0)
+    return [*(["outline"] if lined else []), *(key for key in ("shadow", "gradient") if key in obj)]
+
+
+def _newly_not_drawn(step: Step) -> list[str]:
+    before = _not_drawn(step.before)
+    return [key for key in _not_drawn(step.after) if key not in before]
+
+
 def warnings(board: list[Object], steps: list[Step], names: dict[str, str]) -> dict[str, Any]:
     """The warnings for `board` after `steps`, for the answer of a change. `names` has the agent's names by id."""
     counted = [s for s in steps if s.after is not None and (s.before is None or any(s.before.get(k) != s.after.get(k) for k in COUNTS) or _got_a_form(s))]
-    found = sorted(_Look(board, counted, names).all(), key=lambda w: -w.weight) if counted else []
+    missing = {s.id: keys for s in steps for keys in [_newly_not_drawn(s)] if keys}
+    found: list[Warned] = []
+    if counted or missing:
+        look = _Look(board, counted, names)
+        found = sorted([*look.all(), *look.without_a_fill(missing)], key=lambda w: -w.weight)
     out: dict[str, Any] = {"warnings": [w.text for w in found[:MOST]]}
     if len(found) > MOST:
         out["more_warnings"] = len(found) - MOST
@@ -207,6 +225,21 @@ class _Look:
             words = " ".join(str(obj.get("name") or obj.get("text") or "").split())
             words = '"%s"' % (words if len(words) <= 24 else words[:23].rstrip() + "…") if words else ""
         return "the %s %s%s" % ("diagram" if kind == "mermaid" else kind, i[:8], " (%s)" % words if words else "")
+
+    # --- looks that do not count -------------------------------------------------------------
+
+    def without_a_fill(self, missing: dict[str, list[str]]) -> Iterator[Warned]:
+        """What `missing` says of each object that is not drawn as it was asked for, in one line."""
+        for i in sorted(missing, key=self.at.__getitem__):
+            obj, name = self.held[i], self.called(i)
+            others = " and ".join("its " + key for key in missing[i] if key != "outline")
+            if "outline" not in missing[i]:
+                yield Warned(0.4, "%s is drawn without %s, as it has no fill: give it one" % (name, others))
+                continue
+            line = "its line" if obj["type"] == "frame" else "a solid outline"
+            lacks = "no fill" if obj["type"] == "frame" or obj["shape"] == "arc" else "neither a fill nor a text"
+            advice = "give it a fill" if obj["type"] == "frame" else "give it a fill, or leave it out"
+            yield Warned(0.75, '%s is drawn with %s despite "outline": "none"%s, as it has %s: %s' % (name, line, " and without " + others if others else "", lacks, advice))
 
     # --- texts in shapes and notes -----------------------------------------------------------
 

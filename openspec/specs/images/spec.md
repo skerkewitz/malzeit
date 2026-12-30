@@ -176,6 +176,14 @@ crop SHALL be saved with the board and shared in a room.
 - **WHEN** an image in Crop is made smaller from its bottom right corner
 - **THEN** the picture stays where it was on the board, and less of it shows
 
+### Requirement: Pictures that a camera turned
+Where an image's picture is a JPEG that says that the camera was held on its side or upside down, the picture SHALL be shown upright, and its proportions SHALL be those
+it then has: on the board, in every mode, while cropping and in exports.
+
+#### Scenario: A photo taken upright
+- **WHEN** a room has an image of a photo whose pixels lie on their side, 60 wide and 40 high, with the note that the camera was held upright
+- **THEN** the image shows the photo upright, 40 wide and 60 high, and does so after a switch to Crop and in an SVG
+
 ### Requirement: Cropping
 Crop in the image's quick bar, a double-click on the image, Enter with only it selected, or choosing Crop as its mode SHALL
 open cropping from what the image showed. While cropping, the whole picture SHALL show,

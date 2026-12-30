@@ -7,11 +7,13 @@ Boards are lists of objects in the order the room holds them, as in the welcome 
 from __future__ import annotations
 
 import uuid
-from typing import Any, Iterable, NamedTuple
+from itertools import chain
+from typing import Any, Callable, Iterable, Iterator, NamedTuple
 
 import about
 from drawn import on_form
 from objects import FLOOR, MIDDLE, TYPES, box_of, decode_points, encode_points, has_numbers, is_number, mistakes, own_middle, turned, with_colours, with_defaults
+from pictures import NoPicture, Picture, read
 
 Object = dict[str, Any]
 Patch = dict[str, Any]
@@ -27,6 +29,14 @@ FREE_GAP = 60
 """How far from other objects a free place keeps."""
 NOT_OBJECTS = ("grid", "palette", about.ID)
 """The entries of a board that are settings of it and nothing on it (web/src/engine/grid.ts)."""
+RUN = 256
+"""How many ids a run of `_Runs` holds at first; one that grows past twice as many is cut in two."""
+FEW = 16
+"""Up to how many adds and removes a plain list of the ids is quicker than making `_Runs` of them."""
+LONGEST = 80
+"""The most characters of a name or text that says which object is meant."""
+MOST_NAMED = 20
+"""How many objects a refusal names; the rest are counted."""
 HOLDS_NO_ENDS = ("connector", "stroke", *NOT_OBJECTS)
 """The types a connector's end cannot stick to."""
 
@@ -43,6 +53,25 @@ def named(name: str, names: dict[str, str], held: dict[str, Object]) -> str | No
     return names.get(name)
 
 
+def words_of(obj: Object) -> tuple[str, str] | None:
+    """The words that tell a reader which object is meant, cut to LONGEST, and the property they are from."""
+    for key in ("name", "text", "source"):
+        words = " ".join(str(obj.get(key) or "").split())
+        if words:
+            return key, words if len(words) <= LONGEST else words[: LONGEST - 1].rstrip() + "…"
+    return None
+
+
+def _named_in_lines(objects: list[Object], say: Callable[[Object], str] = lambda obj: "") -> str:
+    """A line for each object, for a refusal."""
+    lines = []
+    for obj in objects[:MOST_NAMED]:
+        words = words_of(obj)
+        lines.append("\n     the %s %s%s%s" % (obj.get("type"), obj["id"][:8], ' ("%s")' % words[1] if words else "", say(obj)))
+    more = len(objects) - MOST_NAMED
+    return "".join(lines) + ("\n     and %d more" % more if more > 0 else "")
+
+
 # --- the room's rules (shared-board spec), as in web/src/engine/patch.ts ----------------------
 
 
@@ -52,11 +81,57 @@ def with_props(obj: Object, props: dict[str, Any]) -> Object:
     return {k: v for k, v in merged.items() if v is not None or k not in props}
 
 
+class _Runs:
+    """The ids of a board in order, for many changes: `insert` and `remove` do what they do in a list.
+
+    The ids are in short runs, one after the other, and `run_of` says which run an id is in. So a
+    remove searches one run and not the whole board (as IndexedObjects in web/src/engine/patch.ts)."""
+
+    def __init__(self, ids: list[str]) -> None:
+        self.count = len(ids)
+        self.runs = [ids[start : start + RUN] for start in range(0, len(ids), RUN)] or [[]]
+        self.run_of = {i: run for run in self.runs for i in run}
+
+    def __len__(self) -> int:
+        return self.count
+
+    def __iter__(self) -> Iterator[str]:
+        return chain.from_iterable(self.runs)
+
+    def insert(self, index: int, new: str) -> None:
+        index = max(0, index + self.count) if index < 0 else min(index, self.count)
+        # Looked for from the nearer end, so that adds on top do not pass all runs.
+        if 2 * index < self.count:
+            at, start = 0, 0
+            while index > start + len(self.runs[at]):
+                start += len(self.runs[at])
+                at += 1
+        else:
+            at, start = len(self.runs) - 1, self.count - len(self.runs[-1])
+            while index < start:
+                at -= 1
+                start -= len(self.runs[at])
+        run = self.runs[at]
+        run.insert(index - start, new)
+        self.run_of[new] = run
+        self.count += 1
+        if len(run) > 2 * RUN:
+            rest = run[RUN:]
+            del run[RUN:]
+            self.runs.insert(at + 1, rest)
+            self.run_of.update(dict.fromkeys(rest, rest))
+
+    def remove(self, old: str) -> None:
+        self.run_of.pop(old).remove(old)
+        self.count -= 1
+
+
 def apply_patches(board: list[Object], patches: list[Patch]) -> list[Object]:
     """The board after `patches`, leaving out those that do not apply: an add of an id that is
     there, a set or remove of one that is not."""
-    ids = [o["id"] for o in board]
-    held = {o["id"]: o for o in board}
+    listed = [o["id"] for o in board]
+    held = dict(zip(listed, board))
+    ids = _Runs(listed) if sum("set" not in patch for patch in patches) > FEW else listed
     for patch in patches:
         if "add" in patch:
             obj, index = patch["add"], patch.get("index")
@@ -301,21 +376,36 @@ def key_on_top(top: str, index: int) -> str:
 # --- what the agent asks for ----------------------------------------------------------------
 
 
+Whose = Callable[[Object], "str | None"]
+
+
 class Prepared(NamedTuple):
     patches: list[Patch]
     """What to send to the room."""
     names: dict[str, str]
     """The id each new object got, by the name the agent gave it."""
+    pictures: dict[str, Picture]
+    """The pictures of the new images that came from files, by the images' ids; they go to the room before `patches`."""
+    together: list[dict[str, Any]]
+    """For each patch that removes a group, or a frame with what it holds: the patch, how many objects go, and those of others."""
+    counted: set[str]
+    """What goes by those patches."""
 
 
 class _Request:
     """One list of the agent, turned into patches (room-agent spec, "Change the board in one step")."""
 
-    def __init__(self, board: list[Object], asked: list[Any], view: dict[str, float] | None, free: bool, known: dict[str, str]):
-        self.board, self.asked, self.view, self.free, self.known = board, asked, view, free, known
+    def __init__(self, board: list[Object], asked: list[Any], view: dict[str, float] | None, free: bool, known: dict[str, str],
+                 read_file: Callable[[str], Picture], whose: Whose):
+        self.whose = whose
+        self.together: list[dict[str, Any]] = []
+        self.counted_only: set[str] = set()
+        self.board, self.asked, self.view, self.free, self.known, self.read_file = board, asked, view, free, known, read_file
         self.held = {o["id"]: o for o in board}
         self.locked = locked_ids(board)
         self.pictures = {o.get("picture") for o in board if o.get("type") == "image"}
+        self.files: dict[str, Picture] = {}
+        """The pictures of files, by the ids of the new images."""
         self.wrong: list[tuple[int, str]] = []
         self.names: dict[str, str] = {}
         self.added: set[str] = set()
@@ -342,7 +432,10 @@ class _Request:
             # In the order of the list, each once: several patches can meet on one object.
             lines = dict.fromkeys("  %d: %s" % mistake for mistake in sorted(self.wrong, key=lambda m: m[0]))
             raise Refused("nothing was changed; counting the list from 0:\n" + "\n".join(lines))
-        return Prepared(self.patches(), self.names)
+        patches = self.patches()
+        shown = {p["add"]["id"]: p["add"].get("picture") for p in patches if "add" in p}
+        # Not of an image that the list removes again or gives another picture.
+        return Prepared(patches, self.names, {i: picture for i, picture in self.files.items() if shown.get(i) == picture.name}, self.together, self.counted_only)
 
     def name_new(self) -> None:
         for at, patch in enumerate(self.asked):
@@ -464,6 +557,8 @@ class _Request:
                 raise Refused("the id %r is taken, or no text" % (name,))
             self.added.add(name)
             new = {**with_defaults(obj), "id": self.names[name]}
+            if new.get("type") == "image" and "file" in new:
+                new = self.with_picture(at, new)
             if relative:
                 new = self.on_board(new["id"], {}, new)
             self.give_place(new["id"], new, relative)
@@ -480,6 +575,8 @@ class _Request:
                 raise Refused("an object's id and type cannot be changed")
             if old.get("type") not in TYPES:
                 raise Refused("a %s cannot be changed" % old.get("type"))
+            if old["type"] == "image" and "file" in props:
+                raise Refused("only a new image takes a file; add one and remove this one")
             unlocks = "locked" in props and not props["locked"] and old.get("locked")
             self.refuse_locked(object_id, patch["set"], bool(unlocks))
             props = {**props, **place_kept(old, props)}
@@ -498,8 +595,92 @@ class _Request:
             self.move_out(at, object_id)
             del self.held[object_id]
             self.plan.append((at, "remove", object_id, {}))
+        elif keys <= {"remove", "contents", "others"} and "remove" in keys or keys <= {"remove_group", "frame", "contents", "others"} and "remove_group" in keys:
+            self.remove_together(at, patch)
         else:
-            raise Refused('a patch is {"add": object}, {"set": id, "props": {...}}, {"remove": id} or {"about": {...}}; "relative": true may stand beside add and set')
+            raise Refused(
+                'a patch is {"add": object}, {"set": id, "props": {...}}, {"remove": id}, {"remove": id, "contents": true}, {"remove_group": name} or {"about": {...}}; '
+                '"relative": true may stand beside add and set, "frame": id and "contents": true beside remove_group'
+            )
+
+    def remove_together(self, at: int, patch: Patch) -> None:
+        """Removes a frame with all it holds, or a group (room-agent spec, "Remove a group, or a frame with all it holds")."""
+        for key in ("contents", "others"):
+            if not isinstance(patch.get(key, False), bool):
+                raise Refused('"%s" has to be true or false' % key)
+        board = list(self.held.values())
+        if "remove" in patch:
+            what = "the frame %r" % patch["remove"]
+            if not patch.get("contents"):
+                if "others" in patch:
+                    raise Refused('"others" stands beside "contents": true or remove_group only')
+                return self.take(at, {"remove": patch["remove"]})
+            frame = self.frame_meant(patch["remove"], '"contents": true removes a frame with what it holds')
+            gone = {frame} | contents(board, frame)
+        else:
+            group = patch["remove_group"]
+            if not isinstance(group, str) or not group:
+                raise Refused("a group goes by its name, as text")
+            what = "the group %r" % group
+            inside = contents(board, self.frame_meant(patch["frame"], '"frame" limits remove_group to a frame')) if "frame" in patch else self.held.keys()
+            gone = {o["id"] for o in board if group in (o.get("groups") or ()) and o["id"] in inside}
+            if not gone:
+                raise Refused("no object %s is in a group named %r" % ("in the frame %r" % patch["frame"] if "frame" in patch else "on the board", group))
+            if patch.get("contents"):
+                frames = [i for i in gone if self.held[i].get("type") == "frame"]
+                if not frames:
+                    raise Refused('%s has no frame in it, so leave "contents" out' % what)
+                for frame in frames:
+                    gone |= contents(board, frame)
+        locked = [o for o in board if o["id"] in gone & self.locked]
+        if locked:
+            self.wrong.append((at, "%s cannot be removed; locked, or grouped with an object that is:%s" % (what, _named_in_lines(locked))))
+        on_board = [o for o in self.board if o["id"] in gone]
+        theirs = {o["id"]: why for o in on_board for why in [self.whose(o)] if why}
+        if theirs and not patch.get("others"):
+            self.wrong.append((at, '%s has %d of %d objects that are not only yours:%s\n     If your user says that they may go too, add "others": true to the patch. Yours is what you added since you joined.' % (
+                what, len(theirs), len(on_board), _named_in_lines([o for o in on_board if o["id"] in theirs], lambda o: ": " + theirs[o["id"]]))))
+        if locked or theirs and not patch.get("others"):
+            return
+        for moved_out in out_of_frames(board, gone):
+            object_id, props = moved_out["set"], moved_out["props"]
+            self.held[object_id] = {**self.held[object_id], **props}
+            self.plan.append((at, "set", object_id, props))
+        for object_id in [o["id"] for o in board if o["id"] in gone]:
+            del self.held[object_id]
+            self.plan.append((at, "remove", object_id, {}))
+        told = {**{k: v for k, v in patch.items() if k != "others"}, "objects": len(on_board)}
+        if theirs:
+            told["of_others"] = [{"id": o["id"], "type": o.get("type"), **dict([words_of(o)] if words_of(o) else []), "why": theirs[o["id"]]} for o in on_board if o["id"] in theirs]
+        self.together.append(told)
+        self.counted_only |= gone
+
+    def frame_meant(self, name: Any, what_for: str) -> str:
+        """The id of the frame `name` stands for, which has to be on the board at this place of the list."""
+        object_id = self.target(name)
+        if object_id not in self.held:
+            raise Refused("%r is not on the board at this place of the list" % name)
+        if self.held[object_id].get("type") != "frame":
+            raise Refused("%s, and %r is a %s" % (what_for, name, self.held[object_id].get("type")))
+        return object_id
+
+    def with_picture(self, at: int, image: Object) -> Object:
+        """The new `image` with the picture of its `file`, and the size it leaves out. It keeps its proportions, as an
+        image that a person pastes (images spec, "New images keep their proportions")."""
+        image = {"keepRatio": True, **image}
+        file = image.pop("file")
+        if "picture" in image:
+            raise Refused("an image has a file or a picture, not both")
+        if not isinstance(file, str) or not file:
+            raise Refused("file has to be the path of a PNG or JPEG file")
+        try:
+            picture = self.read_file(file)
+        except NoPicture as error:
+            self.wrong.append((at, str(error)))
+            picture = Picture(file, "", b"", 1, 1)  # stands in, so that what refers to the image is no mistake too
+        self.files[image["id"]] = picture
+        self.pictures.add(picture.name)
+        return {**picture.sized(image), "picture": picture.name}
 
     def move_out(self, at: int, removed: str) -> None:
         """Puts what the frame `removed` holds into the frame around it, as Remove frame does."""
@@ -562,7 +743,7 @@ class _Request:
         if frame and frame.get("type") != "frame":
             out.append("frame is the id of a %s, not of a frame" % frame.get("type"))
         if obj.get("type") == "image" and "picture" not in mistakes(obj) and obj["picture"] not in self.pictures:
-            out.append("the room does not have this picture; only pictures of images on the board can be used")
+            out.append("the room does not have this picture; only pictures of images on the board can be used, or a file: {\"file\": path} in place of the picture")
         return out
 
     def free_to_move(self, added: list[str]) -> list[str]:
@@ -624,14 +805,16 @@ class _Request:
         return [*add, {"set": about.ID, "props": props}] if props else []
 
 
-def prepare(board: list[Object], asked: Any, view: dict[str, float] | None = None, free: bool = False, known: dict[str, str] | None = None) -> Prepared:
+def prepare(board: list[Object], asked: Any, view: dict[str, float] | None = None, free: bool = False, known: dict[str, str] | None = None,
+            read_file: Callable[[str], Picture] = read, whose: Whose = lambda obj: None) -> Prepared:
     """The patches that do what the agent asks for on `board`, whole and valid. `view` is what
     somebody sees, for `free`, which moves all new objects to a free place. `known` has the ids of
-    objects by the names the agent gave them in earlier changes. Raises Refused with
+    objects by the names the agent gave them in earlier changes. `read_file` gives the picture of a file.
+    `whose` says why an object is not the agent's alone, None when it is. Raises Refused with
     every mistake in the list (room-agent spec, "Refuse what malzeit cannot draw")."""
     if not isinstance(asked, list) or not asked:
         raise Refused("a change is a list of patches, with at least one")
-    return _Request(board, asked, view, free, known or {}).result()
+    return _Request(board, asked, view, free, known or {}, read_file, whose).result()
 
 
 # --- taking back ----------------------------------------------------------------------------
@@ -689,15 +872,22 @@ def left_after_undo(own: dict[str, Object], earlier: dict[str, Object], patches:
     return out
 
 
+def follows_others(was: Object, obj: Object) -> set[str]:
+    """The properties of `obj` that follow other objects, so that a difference from `was` is no change of `obj` itself:
+    the places of a connector's stuck ends, and the frame they lead it into."""
+    out: set[str] = set()
+    if obj.get("type") == "connector":
+        for end, place in (("start", ("x1", "y1")), ("end", ("x2", "y2"))):
+            if obj.get(end) and obj.get(end) == was.get(end):
+                out.update(place, ("frame",))
+    return out
+
+
 def changed_by_others(own: Object, obj: Object) -> list[str]:
     """The properties of `obj` that are not as the agent left them in `own`. What changes by itself when
     somebody changes another object is not told: the drawing order, and a connector's stuck ends with
     the frame they lead it into."""
-    ignored = {"order"}
-    if obj.get("type") == "connector":
-        for end, place in (("start", ("x1", "y1")), ("end", ("x2", "y2"))):
-            if obj.get(end) and obj.get(end) == own.get(end):
-                ignored.update(place, ("frame",))
+    ignored = {"order", *follows_others(own, obj)}
     return [k for k in {**own, **obj} if k not in ignored and own.get(k) != obj.get(k)]
 
 

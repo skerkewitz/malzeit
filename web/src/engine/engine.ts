@@ -16,8 +16,7 @@ import { connected, ConnectedCheck } from "./connected";
 import { deriveConnectors, followUps, placeBoundEnds } from "./connectors";
 import { EditSession } from "./editSession";
 import { flowchartOf, hasFlowchart, type LeftOut } from "./flowchartSource";
-import { frameLineWidth } from "./frameLook";
-import { deletedWith, innerFrames, isFrame, joins } from "./frames";
+import { deletedWith, innerFrames, isFrame, joins, untitledFrames } from "./frames";
 import type { Grid } from "./grid";
 import { FONTS_WAIT, fontsReady, onFontsReady, whenFontsReady } from "./fontsReady";
 import { Groups } from "./groups";
@@ -34,7 +33,7 @@ import { canRotate, rotate, type RotateCommand } from "./rotate";
 import { scale } from "./scale";
 import { place, placeOf, type Place, type PlaceField } from "./place";
 import { clampZoom, panBy, type ScreenPoint, toCanvas, toScreen, viewUnderFingers, wheelPixels, wheelZoomFactor, zoomAt, zoomTo } from "./camera";
-import { TITLE_HEIGHT } from "./objects/frame";
+import { titleBox } from "./objects/frame";
 import { besideOf } from "./beside";
 import { lookOf, type Look } from "./diagramLooks";
 import { flowchartObjects, type DrawnFlowchart, type FlowchartLosses } from "./flowchart";
@@ -151,7 +150,7 @@ export interface EngineState {
   diagramLook: Look | "mixed" | null;
   /** The frame when it is the only selected object: its name, its grids and
    * whether it is in another frame, so that the board does not draw its name (frames spec). */
-  frame: { id: string; name: string; grids: readonly LayoutGrid[]; inner: boolean } | null;
+  frame: { id: string; name: string; grids: readonly LayoutGrid[]; inner: boolean; hideTitle: boolean } | null;
   /** The image when it is the only selected object, with its picture's size, format and bytes
    * once the picture is there (inspector spec, "Image details"). */
   image: ImageInfo | null;
@@ -1022,7 +1021,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       diagram: only?.type === "mermaid" ? diagrams.info(only) : null,
       diagramLook: otherLooks.length ? "mixed" : look,
       image: only?.type === "image" ? images.info(only) : null,
-      frame: only?.type === "frame" ? { id: only.id, name: only.name, grids: only.grids ?? [], inner: innerFrames(board.objects).has(only.id) } : null,
+      frame: only?.type === "frame" ? { id: only.id, name: only.name, grids: only.grids ?? [], inner: innerFrames(board.objects).has(only.id), hideTitle: only.hideTitle ?? false } : null,
     };
   }
 
@@ -2259,9 +2258,9 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       const objects = board.objects.filter((o) => wanted.has(o.id));
       const box = boundsOf(objects, measure);
       if (!box) return null;
-      // A frame's title is above its box, where the board draws it.
-      const inner = innerFrames(board.objects);
-      const title = Math.max(0, ...objects.flatMap((o) => (isFrame(o) && o.y === box.y && !inner.has(o.id) ? [TITLE_HEIGHT + (frameLineWidth(o) / 2) * view.zoom] : [])));
+      // A frame's tab is above its box, where the board draws it.
+      const untitled = untitledFrames(board.objects);
+      const title = view.zoom * Math.max(0, ...objects.map((o) => (isFrame(o) && !untitled.has(o.id) ? box.y - (titleBox(o, measure, view.zoom)?.y ?? box.y) : 0)));
       return { x: (box.x - view.x) * view.zoom, y: (box.y - view.y) * view.zoom - title, w: box.w * view.zoom, h: box.h * view.zoom + title };
     },
     opacitiesOf: (ids) => opacitiesOf(board.objects, new Set(ids)),
@@ -2351,7 +2350,7 @@ export function createEngine(container: HTMLElement, settings: Partial<PenSettin
       endEdit();
       const objects = selection.size ? clipboard.wholeObjects(selection) : [...board.objects];
       if (objects.length === 0) return null;
-      const untitled = innerFrames(board.objects);
+      const untitled = untitledFrames(board.objects);
       // Every diagram is drawn, or has failed, and every picture is there or missing, before
       // the image is made.
       const drawn = Promise.all([whenFontsReady(FONTS_WAIT), ...objects.flatMap((o) => (o.type === "mermaid" || o.type === "image" ? [doneDrawing(o)] : []))]);

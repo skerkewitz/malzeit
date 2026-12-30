@@ -127,11 +127,17 @@ def _scaled(laid: Laid, size: float) -> Laid:
     return Laid(size, laid.w * size, laid.h * size, [Line(*(v * size for v in line)) for line in laid.lines], laid.tight)
 
 
+def _shift(align: str, room: float, w: float) -> float:
+    """How far from the left a line lies that is `w` wide in an area `room` wide."""
+    return 0 if align == "left" else (room - w) * (0.5 if align == "center" else 1)
+
+
 # --- text as typed ---------------------------------------------------------------------------
 
 
-def _wrap(text: str, room: float, face: Face, in_words: bool) -> list[float]:
-    """The widths of the lines `text` breaks into where `room` is the width of the area."""
+def _wrap(text: str, room: float, face: Face, in_words: bool, hang: bool) -> list[float]:
+    """The widths of the lines `text` breaks into where `room` is the width of the area. With `hang` the blanks at which a
+    line wraps do not count."""
     out: list[float] = []
     blank = _way(" ", face)
 
@@ -143,16 +149,17 @@ def _wrap(text: str, room: float, face: Face, in_words: bool) -> list[float]:
         if room == math.inf:
             out.append(width(paragraph, face))
             continue
-        used, started = 0.0, False
+        used, inked, started = 0.0, 0.0, False
         for word in paragraph.split(" "):
             for n, part in enumerate(IN_WORD.split(word) if in_words else [word]):
                 w = _way(part, face)
                 joint = 0 if n else blank
                 if started and alone(used + joint + w) <= room:
                     used += joint + w
+                    inked = used if part else inked
                     continue
                 if started:
-                    out.append(alone(used))
+                    out.append(alone(inked if hang else used))
                 started, used = True, w
                 rest = part
                 while alone(used) > room and len(rest) > 1:
@@ -163,14 +170,14 @@ def _wrap(text: str, room: float, face: Face, in_words: bool) -> list[float]:
                         at += 1
                     out.append(alone(before))
                     rest, used = rest[at:], used - before
+                inked = used
         out.append(alone(used))
     return out
 
 
-def _typed(text: str, room: float, face: Face, centred: bool, in_words: bool) -> Laid:
-    widths = _wrap(text, room, face, in_words)
-    area = room if centred else 0
-    lines = [Line((area - w) / 2 if centred else 0, n * LINE_HEIGHT, w, LINE_HEIGHT) for n, w in enumerate(widths)]
+def _typed(text: str, room: float, face: Face, align: str, in_words: bool) -> Laid:
+    widths = _wrap(text, room, face, in_words, hang=align == "right")
+    lines = [Line(_shift(align, room, w), n * LINE_HEIGHT, w, LINE_HEIGHT) for n, w in enumerate(widths)]
     return Laid(1, max(widths), len(widths) * LINE_HEIGHT, lines)
 
 
@@ -290,7 +297,7 @@ def _code(block: Block, room: float, cut: bool) -> Laid:
     return Laid(1, min(room, widest + 2 * CODE_PADDING), top + CODE_PADDING, lines)
 
 
-def _rich(blocks: list[Block], room: float, face: Face, centred: bool, cut: bool, in_words: bool) -> Laid:
+def _rich(blocks: list[Block], room: float, face: Face, align: str, cut: bool, in_words: bool) -> Laid:
     lines: list[Line] = []
     items: list[Line] = []
     top = widest = items_width = 0.0
@@ -298,7 +305,7 @@ def _rich(blocks: list[Block], room: float, face: Face, centred: bool, cut: bool
 
     def close_list() -> None:
         nonlocal widest, items, items_width
-        by = (room - items_width) / 2 if centred else 0
+        by = 0 if align == "left" else (room - items_width) / 2
         lines.extend(line._replace(x=line.x + by) for line in items)
         if items:
             widest = max(widest, by + items_width)
@@ -311,7 +318,7 @@ def _rich(blocks: list[Block], room: float, face: Face, centred: bool, cut: bool
             gap = CODE_GAP if block.kind == "code" else TABLE_GAP
             laid = _code(block, room, cut) if block.kind == "code" else _table(block, room, face)
             top += gap if n else 0
-            left = (room - laid.w) / 2 if centred and block.kind == "table" else 0
+            left = (room - laid.w) / 2 if align != "left" and block.kind == "table" else 0
             lines.extend(line._replace(x=line.x + left, top=line.top + top) for line in laid.lines)
             widest = max(widest, left + laid.w)
             tight = tight or laid.tight
@@ -328,12 +335,10 @@ def _rich(blocks: list[Block], room: float, face: Face, centred: bool, cut: bool
             if block.kind == "item":
                 items.append(line)
                 items_width = max(items_width, right)
-            elif centred:
-                lines.append(line._replace(x=indent + (room - right) / 2))
-                widest = max(widest, (room + right) / 2)
             else:
-                lines.append(line)
-                widest = max(widest, right)
+                by = _shift(align, room, right)
+                lines.append(line._replace(x=by))
+                widest = max(widest, by + right)
             top += line.h
     close_list()
     return Laid(1, widest, top, lines, tight)
@@ -345,18 +350,18 @@ def _rich(blocks: list[Block], room: float, face: Face, centred: bool, cut: bool
 @lru_cache(maxsize=5000)
 def lay_out(
     text: str, font: str | None, size: float, w: float = math.inf, h: float = math.inf, *,
-    markdown: bool = False, always: bool = False, shrink: bool = False, centred: bool = False, cut: bool = False, in_words: bool = False,
+    markdown: bool = False, always: bool = False, shrink: bool = False, align: str = "left", cut: bool = False, in_words: bool = False,
     weight: str | None = None, spacing: float = 0.0,
 ) -> Laid:  # fmt: skip
     """`text` in an area `w` by `h`, at `size` or with `shrink` at the largest size up to it at which it fits.
-    With `always` Markdown counts as formatted also where it has no mark, as in a note. `centred` as the
-    app has it: for lines as typed, and for formatted ones. `spacing` is the room between letters, in font sizes."""
+    With `always` Markdown counts as formatted also where it has no mark, as in a note. `align` is
+    "left", "center" or "right"; at the right lists and tables are centred. `spacing` is the room between letters, in font sizes."""
     face = Face(font or "sans", weight=weight, spacing=0.0 if JOINED.search(text) else spacing)
     blocks = (parse(text) if always else formatted(text)) if markdown else None
 
     def at(s: float) -> Laid:
         room = max(1.0, w) / s
-        laid = _typed(text, room, face, centred, in_words) if blocks is None else _rich(blocks, room, face, centred, cut, in_words)
+        laid = _typed(text, room, face, align, in_words) if blocks is None else _rich(blocks, room, face, align, cut, in_words)
         return _scaled(laid, s)
 
     def fits(laid: Laid) -> bool:

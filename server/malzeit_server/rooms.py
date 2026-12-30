@@ -475,19 +475,20 @@ def check_message(msg: Any, max_patches: int = MAX_PATCHES, max_objects: int = M
 
 class Board:
     """The objects of a room in their drawing order, found by id without searching the board
-    (issue #36). `_at` holds where each id was when it was last numbered; an object moves at
-    most one place for each insert or removal before it, so it is at most `_drift` places from
-    there, and only that stretch is searched. After RENUMBER such moves every id is numbered
-    again."""
+    (issue #36). The order is kept in short runs of ids, one after the other, and `_run_of` holds
+    the run each id is in. So an insert or removal moves the ids of one run and not all those behind
+    it, and replacing a full board takes no longer for each object than a small change (issue #571).
+    `IndexedObjects` in web/src/engine/patch.ts does the same."""
 
     def __init__(self, objects: List[Dict[str, Any]]):
-        self._ids = [o["id"] for o in objects]
-        self._by_id = {o["id"]: o for o in objects}
-        self._at = dict(zip(self._ids, range(len(self._ids))))
-        self._drift = 0
+        ids = [o["id"] for o in objects]
+        self._by_id = dict(zip(ids, objects))
+        # No run is empty.
+        self._runs = [ids[at : at + RUN] for at in range(0, len(ids), RUN)]
+        self._run_of = {i: run for run in self._runs for i in run}
 
     def __len__(self) -> int:
-        return len(self._ids)
+        return len(self._by_id)
 
     def get(self, object_id: str) -> Optional[Dict[str, Any]]:
         return self._by_id.get(object_id)
@@ -495,36 +496,37 @@ class Board:
     def objects(self) -> List[Dict[str, Any]]:
         """The objects in drawing order, as a new list."""
         by_id = self._by_id
-        return [by_id[i] for i in self._ids]
-
-    def _position(self, object_id: str) -> int:
-        at, ids = self._at[object_id], self._ids
-        if at < len(ids) and ids[at] == object_id:
-            return at
-        return ids.index(object_id, max(0, at - self._drift), at + self._drift + 1)
-
-    def _moved(self) -> None:
-        self._drift += 1
-        if self._drift > RENUMBER:
-            self._at = dict(zip(self._ids, range(len(self._ids))))
-            self._drift = 0
+        return [by_id[i] for run in self._runs for i in run]
 
     def _add(self, object_id: str, index: Optional[int]) -> None:
-        ids = self._ids
-        if index is None or index >= len(ids):
-            self._at[object_id] = len(ids)
-            ids.append(object_id)
-        else:
-            ids.insert(index, object_id)
-            self._at[object_id] = index
-            self._moved()
+        runs = self._runs
+        # `_run_of` holds the ids in the order now; `_by_id` follows at the end of `commit`.
+        if index is not None and index < len(self._run_of):
+            for n, run in enumerate(runs):
+                if index <= len(run):
+                    run.insert(index, object_id)
+                    self._run_of[object_id] = run
+                    if len(run) > 2 * RUN:
+                        rest = run[RUN:]
+                        del run[RUN:]
+                        runs.insert(n + 1, rest)
+                        self._run_of.update(dict.fromkeys(rest, rest))
+                    return
+                index -= len(run)
+        # On top: without an index, or with one that is not before the end.
+        if not runs or len(runs[-1]) >= RUN:
+            runs.append([])
+        runs[-1].append(object_id)
+        self._run_of[object_id] = runs[-1]
 
     def _remove(self, object_id: str) -> None:
-        at = self._position(object_id)
-        del self._ids[at]
-        del self._at[object_id]
-        if at < len(self._ids):
-            self._moved()
+        run = self._run_of.pop(object_id)
+        if run[-1] == object_id:  # as when a board is cleared from the top down
+            run.pop()
+        else:
+            run.remove(object_id)
+        if not run:
+            self._runs.remove(run)
 
     def plan(self, patches: List[Dict[str, Any]]) -> "Plan":
         """What `patches` would do, applied in order and leaving out those that do not apply,
@@ -580,9 +582,8 @@ class Board:
 
 
 _REMOVE = object()
-RENUMBER = 256
-"""How many inserts and removals a Board takes before it numbers its ids again: then each
-look-up searches at most 513 ids, and numbering again costs about as much as 256 of them."""
+RUN = 256
+"""How many ids a run of a Board holds at first; one that grows past twice as many is cut in two."""
 
 
 class Plan:

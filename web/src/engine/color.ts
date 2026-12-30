@@ -36,6 +36,20 @@ export function isDark(color: string): boolean {
   return 0.299 * r + 0.587 * g + 0.114 * b < 128;
 }
 
+/** `color` as it looks on white, opaque. */
+export function onWhite(color: string): string {
+  const alpha = opacityOf(color);
+  return `#${channelsOf(color).map((c) => Math.round(c * alpha + 255 * (1 - alpha)).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** The colour of a text that can be read on the opaque `color`: white on a dark one, but black where white has a contrast below
+ * 3 to 1, as on a bright green. */
+export function readableOn(color: string): string {
+  const [r, g, b] = channelsOf(color).map((c) => (c <= 10 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
+  const light = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return isDark(color) && 1.05 / (light + 0.05) >= 3 ? "#ffffff" : "#1e1e1e";
+}
+
 /** Reads colours as CSS writes them, such as "red" or "#f00", with the canvas `ctx`, which keeps a
  * colour in one of two ways and ignores what is none; null for that. */
 export function cssColors(ctx: CanvasRenderingContext2D): (css: string) => string | null {

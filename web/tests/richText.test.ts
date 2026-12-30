@@ -59,7 +59,18 @@ describe("layoutRich", () => {
     expect([a.marker!.x, long.marker!.x, a.runs[0].x, long.runs[0].x]).toEqual([34, 34, 46, 46]);
     // The empty line ends the block: "b" is 12 + 5 wide.
     expect(b.marker!.x).toBe(41.5);
-    expect([heading.centred, body.centred, a.centred]).toEqual([true, true, undefined]);
+    expect([heading.align, body.align, a.align]).toEqual(["center", "center", undefined]);
+  });
+
+  it("aligns paragraphs and headings right line by line, and leaves lists, code and tables as in centred text", () => {
+    const source = "# Hi\nab\n- a\n- [x] long\n```\nx\n```\n|aaaa|\n|--|\n|b|";
+    const [l, centred] = (["right", "center"] as const).map((align) => layoutRich(parseMarkdown(source), 100, 1000, 10, "grow", measure, align));
+    const [heading, body, ...rest] = l.lines;
+    expect(heading.runs[0].x).toBeCloseTo(80.8);
+    expect(body.runs[0].x).toBe(90);
+    expect([heading.align, body.align]).toEqual(["right", "right"]);
+    expect([rest, l.panels, l.rules]).toEqual([centred.lines.slice(2), centred.panels, centred.rules]);
+    expect(l.width).toBe(100);
   });
 
   it("gives the right end of the widest line, a marker without text included", () => {
@@ -152,7 +163,7 @@ describe("code blocks", () => {
 
   it("stay aligned left where the text is centred", () => {
     const l = layoutRich(parseMarkdown("ab\n```\nx\n```"), 100, 1000, 10, "grow", measure, "center");
-    expect(l.lines.map((line) => [line.runs[0].x, line.centred])).toEqual([[45, true], [4, undefined]]);
+    expect(l.lines.map((line) => [line.runs[0].x, line.align])).toEqual([[45, "center"], [4, undefined]]);
     expect(l.panels[0]).toMatchObject({ x: 0, w: 100 });
   });
 
@@ -186,7 +197,8 @@ describe("code blocks", () => {
     const json = "[" + '"a":1,'.repeat(100_000) + "]";
     const l = layoutRich(parseMarkdown("```json\n" + json + "\n```"), 100, Infinity, 10, "grow", measure, "left", true);
     expect(texts(l)).toEqual([json]);
-  });
+    // The size is the point: 600,000 characters take a busy machine seconds (issue #561).
+  }, 30_000);
 
   it("lay out 2000 lines in a note in a moment", () => {
     const text = parseMarkdown("```ts\n" + 'export const a = `x ${b}` + "c"; // d\n'.repeat(2000) + "```");
@@ -241,7 +253,7 @@ describe("tables", () => {
     const l = layoutRich(parseMarkdown("|aaaa|\n|:-:|\n|b|"), 100, 1000, 10, "grow", measure, "center");
     expect(l.lines[0].runs[0].x).toBe(38);
     expect(l.lines[1].runs[0].x).toBe(47.5);
-    expect(l.lines[0].centred).toBeUndefined();
+    expect(l.lines[0].align).toBeUndefined();
   });
 
   it("wraps in the cells when the content is wider than the area, and keeps narrow columns", () => {

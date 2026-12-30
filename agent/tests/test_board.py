@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import random
 import re
 import unittest
 from typing import Any
@@ -12,6 +13,7 @@ from tests.server_cases import expand
 
 from board import Refused, apply_patches, in_order, left_after_undo, left_by_agent, locked_ids, prepare, steps_of, taking_back
 from objects import box_of, encode_points
+from pictures import Picture
 
 ROOMS = ROOT / "testdata" / "rooms" / "changes"
 
@@ -34,7 +36,97 @@ def find(board: list[dict[str, Any]], object_id: str) -> dict[str, Any]:
     return next(o for o in board if o["id"] == object_id)
 
 
+def applied_to_a_list(board: list[dict[str, Any]], patches: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """What `apply_patches` must come to, worked out with one plain list."""
+    out = list(board)
+    for patch in patches:
+        name = patch["add"]["id"] if "add" in patch else patch.get("remove", patch.get("set"))
+        at = next((i for i, o in enumerate(out) if o["id"] == name), None)
+        if "add" in patch:
+            if at is None:
+                out.insert(patch.get("index", len(out)), patch["add"])
+        elif at is None:
+            continue
+        elif "remove" in patch:
+            del out[at]
+        else:
+            left = {k: v for k, v in out[at].items() if k not in patch["props"]}
+            out[at] = {**left, **{k: v for k, v in patch["props"].items() if v is not None}}
+    return out
+
+
+class CountedId(str):
+    """An id that counts how often one is compared with another."""
+
+    compared = 0
+
+    __hash__ = str.__hash__
+
+    def __eq__(self, other: object) -> bool:
+        CountedId.compared += 1
+        return str.__eq__(self, other)
+
+
 class ApplyTest(unittest.TestCase):
+    def test_random_patches_do_what_they_do_to_a_plain_list(self):
+        rnd = random.Random(570)
+        for turn in range(120):
+            size = rnd.choice((0, 1, 5, 300, 1500))
+            board = [note(f"o{i}") for i in range(size)]
+            was = json.loads(json.dumps(board))
+            # More names than objects, so that some patches do not apply and some ids come back.
+            names = [f"o{i}" for i in range(size + 8)]
+            likely = rnd.choice(((6, 2, 1), (2, 6, 1), (1, 1, 1)))
+            patches: list[dict[str, Any]] = []
+            for step in range(rnd.choice((3, 40, 900))):
+                name, kind = rnd.choice(names), rnd.choices(("add", "remove", "set"), likely)[0]
+                if kind == "add":
+                    if rnd.random() < 0.5:
+                        name = f"new{step}"
+                    patch: dict[str, Any] = {"add": note(name, text=str(step))}
+                    where = rnd.choice(("none", "any", "one place"))
+                    if where != "none":
+                        patch["index"] = rnd.randint(-size - 9, size + 9) if where == "any" else size // 2
+                    patches.append(patch)
+                elif kind == "remove":
+                    patches.append({"remove": name})
+                else:
+                    patches.append({"set": name, "props": {"x": step, "color": rnd.choice((None, "#ffffff"))}})
+            with self.subTest(turn=turn, size=size, patches=len(patches)):
+                self.assertEqual(apply_patches(board, patches), applied_to_a_list(board, patches))
+                self.assertEqual(board, was)
+
+    def test_an_index_means_what_it_means_in_a_list(self):
+        for size in (0, 1, 3, 600):
+            board = [note(f"o{i}") for i in range(size)]
+            for index in (-size - 5, -size, -1, 0, 1, size - 1, size, size + 5):
+                # Many patches are applied in another way than a few; these others do not apply.
+                for others in (0, 50):
+                    with self.subTest(size=size, index=index, others=others):
+                        ids = [o["id"] for o in board]
+                        ids.insert(index, "new")
+                        patches = [{"remove": "nobody"}] * others + [{"add": note("new"), "index": index}]
+                        self.assertEqual([o["id"] for o in apply_patches(board, patches)], ids)
+
+    def test_replacing_a_full_board_searches_little_for_each_object(self):
+        """Counted and not timed, so that the speed of the machine does not matter. Searching the
+        whole board takes 1000 to 2000 comparisons for each object, and one when the first always goes."""
+        size = 4000
+        board = [note(CountedId(f"o{i}")) for i in range(size)]
+        forward = list(range(size))
+        mixed = random.Random(570).sample(forward, size)
+        for name, order in (("first to last", forward), ("last to first", forward[::-1]), ("random", mixed)):
+            # Ids made anew, as those of a message are: the same object would be found without comparing.
+            removes = [{"remove": CountedId(f"o{i}")} for i in order]
+            adds = [{"add": note(CountedId(f"new{i}")), "index": i} for i in order]
+            in_place = [patch for pair in zip(removes, adds) for patch in pair]
+            for how, patches in (("all removed, then added", removes + [{"add": a["add"]} for a in adds]), ("each in its place", in_place)):
+                with self.subTest(order=name, how=how):
+                    CountedId.compared = 0
+                    after = apply_patches(board, patches)
+                    self.assertLess(CountedId.compared / size, 520)
+                    self.assertEqual(len(after), size)
+
     def test_ends_with_the_board_of_each_shared_case(self):
         for path in sorted(ROOMS.glob("*.json")):
             for case in expand(json.loads(path.read_text(encoding="utf-8"))):
@@ -475,10 +567,11 @@ class SkillTest(unittest.TestCase):
     def test_every_example_in_the_skill_is_a_change_the_tool_takes(self):
         examples = re.findall(r"```json\n(.*?)```", (TOOL / "SKILL.md").read_text(encoding="utf-8"), re.S)
         self.assertGreater(len(examples), 3)
-        board = [note("3f2a77"), box("91bc02"), {"id": "f00d", "type": "frame", "x": 0, "y": 0, "w": 400, "h": 300, "name": "Lane"}, {"id": "ca5e", "type": "frame", "x": 0, "y": 500, "w": 400, "h": 300, "name": "Below"}]
+        board = [note("3f2a77"), box("91bc02"), {"id": "f00d", "type": "frame", "x": 0, "y": 0, "w": 400, "h": 300, "name": "Lane"}, {"id": "ca5e", "type": "frame", "x": 0, "y": 500, "w": 400, "h": 300, "name": "Below"},
+                 box("part", frame="f00d", groups=["popup"])]
         for example in examples:
             with self.subTest(example=example[:60]):
-                changed(board, json.loads(example))
+                changed(board, json.loads(example), read_file=lambda file: Picture(file, "image/png", b"", 800, 600))
 
 
 if __name__ == "__main__":

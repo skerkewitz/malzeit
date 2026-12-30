@@ -3,6 +3,8 @@ own (room-agent spec)."""
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -15,14 +17,16 @@ import time
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 from tests import TOOL
 
 from malzeit_server.rooms import Rooms
 from malzeit_server.server import AppServer
 
+from board import Refused
 from objects import VERSION, encode_points
-from room import screen_name
+from room import Session, main, screen_name
 
 NOTE = {"id": "note-1", "type": "note", "x": 0, "y": 0, "w": 200, "h": 200, "text": "Lunch", "color": "#ffec99"}
 STROKE = {"id": "ink-1", "type": "stroke", "points": encode_points([10, 40, 30, 20]), "color": "#1e1e1e", "width": 3}
@@ -304,6 +308,117 @@ class CommandTest(RoomCase):
         self.assertEqual(len(made["added"]), 3)
 
 
+class ChangesTest(RoomCase):
+    """`read --changes` (room-agent spec, "Read what others changed")."""
+
+    def read_changes(self, *how: str) -> dict[str, Any]:
+        return self.ok("read", "--changes", *how)
+
+    def back_after_a_cut(self, joined: subprocess.Popen[str], meanwhile: Any) -> None:
+        self.cut()
+        meanwhile()
+        self.assertIn("connection lost", joined.stdout.readline())
+        self.assertIn("in the room", joined.stdout.readline())
+
+    def test_what_stefan_did_and_then_nothing(self):
+        self.join()
+        self.ok("read")
+        added = {**NOTE, "id": "note-2", "text": "Dinner", "x": 300}
+        self.stefan({"add": added}, {"set": "note-1", "props": {"color": "#a5d8ff", "y": 50}}, {"remove": "ink-1"})
+        nothing = {"people": ["Stefan"], "added": [], "changed": [], "removed": []}
+        self.assertEqual(self.read_changes(), {
+            "people": ["Stefan"],
+            "added": [{**added, "by": "Stefan"}],
+            "changed": [{"id": "note-1", "type": "note", "text": "Lunch", "by": "Stefan", "props": {"color": "#a5d8ff", "y": 50}}],
+            "removed": [{"id": "ink-1", "type": "stroke", "by": "Stefan"}],
+        })
+        self.assertEqual(self.read_changes(), nothing)
+        self.stefan({"set": "note-1", "props": {"y": 0}})
+        self.ok("read")
+        self.assertEqual(self.read_changes(), nothing)
+
+    def test_only_a_read_of_the_whole_board_counts(self):
+        self.join()
+        for how in ((), ("--full",), ("--relative",)):
+            self.assertIn("read the whole board first", self.refused("read", "--changes", *how))
+        self.ok("read", "--type", "note")
+        self.assertIn("read the whole board first", self.refused("read", "--changes"))
+        self.ok("read")
+        self.stefan({"set": "note-1", "props": {"text": "Dinner"}})
+        self.ok("read", "--type", "note")
+        self.assertIn("does not go with --type", self.refused("read", "--changes", "--type", "note"))
+        self.assertEqual(self.read_changes()["changed"][0]["props"], {"text": "Dinner"})
+
+    def test_what_the_agent_did_is_left_out(self):
+        self.join()
+        self.ok("read")
+        ids = self.ok("change", "-", stdin=[{"add": {"id": "a", "type": "note", "x": 300, "y": 0, "text": "Tea"}}, {"set": "note-1", "props": {"x": 20}}])["added"]
+        self.assertEqual(self.read_changes()["added"], [])
+        self.ok("change", "-", stdin=[{"set": "a", "props": {"x": 400}}])
+        self.stefan({"set": ids["a"], "props": {"text": "Coffee"}})
+        self.ok("undo")
+        self.assertEqual(self.read_changes()["changed"], [{"id": ids["a"], "goes_by": "a", "type": "note", "text": "Coffee", "by": "Stefan", "props": {"text": "Coffee"}}])
+
+    def test_change_says_how_many_others_changed(self):
+        self.join()
+        step = [{"set": "note-1", "props": {"x": 20}}]
+        self.stefan({"set": "note-1", "props": {"text": "Dinner"}})
+        self.assertNotIn("others_changed", self.ok("change", "-", stdin=step))
+        self.ok("read")
+        self.assertNotIn("others_changed", self.ok("change", "-", stdin=step))
+        self.stefan({"set": "note-1", "props": {"text": "Tea", "y": 5}}, {"remove": "ink-1"}, {"add": {"id": "about", "type": "about", "description": "Login"}})
+        self.assertEqual(self.ok("change", "-", stdin=step)["others_changed"], 3)
+        self.assertEqual(self.read_changes()["about"], [{"by": "Stefan", "description": "Login"}])
+        self.assertNotIn("others_changed", self.ok("change", "-", stdin=step))
+
+    def test_after_a_lost_connection(self):
+        joined = self.join()
+        self.ok("read")
+        self.stefan({"set": "note-1", "props": {"x": 5}})
+        self.until(lambda: "others_changed" in self.ok("change", "-", stdin=[{"set": "ink-1", "props": {"color": "red"}}]))
+        self.back_after_a_cut(joined, lambda: self.stefan({"set": "note-1", "props": {"text": "Dinner"}}))
+        told = self.read_changes()
+        self.assertEqual([(c["by"], c["props"]) for c in told["changed"]], [("Stefan", {"x": 5}), (None, {"text": "Dinner"})])
+        self.assertIn("who did it is not known", told["not_known_who"])
+        self.back_after_a_cut(joined, lambda: None)
+        self.assertNotIn("not_known_who", self.read_changes())
+
+    def test_a_person_who_left_is_still_named(self):
+        self.join()
+        stream = self.room.join("anna", "Anna", VERSION)
+        self.ok("read")
+        self.room.handle("anna", [{"type": "change", "id": "c1", "patches": [{"set": "note-1", "props": {"x": 5}}]}, {"type": "leave"}], VERSION)
+        stream.end()
+        self.until(lambda: self.ok("read", "--type", "note")["people"] == ["Stefan"])
+        self.assertEqual(self.read_changes()["changed"][0]["by"], "Anna")
+
+
+class DropTest(unittest.TestCase):
+    """What a drop hides, without a room."""
+
+    def test_a_change_of_the_agent_that_arrived_while_it_was_away(self):
+        session = Session("http://localhost/r/" + "0" * 8 + "-0000-0000-0000-" + "0" * 12, "Claude")
+        welcome = {"type": "welcome", "people": [], "applied": [], "objects": [dict(NOTE), dict(STROKE)]}
+        with contextlib.redirect_stdout(io.StringIO()):
+            session.take(welcome)
+            session.read({})
+            session.sent["c1"] = [{"set": "note-1", "props": {"x": 7}}]
+            session.take({**welcome, "applied": ["c1"], "objects": [{**NOTE, "x": 7, "text": "Dinner"}, dict(STROKE)]})
+        self.assertEqual([(c["by"], c["props"]) for c in session.changes({})["changed"]], [(None, {"text": "Dinner"})])
+
+
+class OlderJoinTest(unittest.TestCase):
+    def test_a_join_from_before_refuses_it(self):
+        # Such a `join` refuses a command it does not know, and would answer `read` with the whole board.
+        with mock.patch("room.ask", return_value={}) as asked, contextlib.redirect_stdout(io.StringIO()):
+            main(["read", "--changes", "--full"])
+        self.assertEqual(asked.call_args[0][0]["do"], "changes")
+        session = Session("http://localhost/r/" + "0" * 8 + "-0000-0000-0000-" + "0" * 12, "Claude")
+        session.connected = True
+        with self.assertRaisesRegex(Refused, "does not know this command; leave and join again"):
+            session.answer({"do": "not-there-yet"})
+
+
 class KeyTest(RoomCase):
     def state(self) -> dict[str, Any]:
         return json.loads((self.folder / "state" / "room.json").read_text(encoding="utf-8"))
@@ -358,6 +473,15 @@ class KeyTest(RoomCase):
         self.assertEqual(len(self.room.objects), 3)
         self.assertNotIn("warnings", self.ok("change", "-", "--no-warnings", stdin=[{"set": "a", "props": {"x": 160}}]))
         self.assertEqual(self.ok("change", "-", stdin=[{"set": "a", "props": {"x": 300}}])["warnings"], [])
+
+    def test_an_outline_that_does_not_count_in_a_try_and_a_change(self):
+        self.join()
+        add = {"add": {"id": "off", "type": "shape", "shape": "rect", "x": 900, "y": 900, "w": 80, "h": 40, "outline": "none"}}
+        tried, made = self.ok("change", "-", "--try", stdin=[add]), self.ok("change", "-", stdin=[add])
+        self.assertIn('"off" is drawn with a solid outline', tried["warnings"][0])
+        self.assertEqual(made["warnings"], tried["warnings"])
+        self.assertEqual(self.ok("change", "-", stdin=[{"set": "off", "props": {"fill": "#a5d8ff"}}])["warnings"], [])
+        self.assertEqual(self.ok("change", "-", "--try", stdin=[{"set": "off", "props": {"fill": None}}])["warnings"], tried["warnings"])
 
     def test_a_moved_frame_in_a_try_and_places_beside_sizes(self):
         self.join()

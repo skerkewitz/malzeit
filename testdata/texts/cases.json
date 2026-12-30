@@ -37,6 +37,7 @@
    {"id":"marks","type":"text","x":0,"y":0,"text":"a*b*c __bold__ ***both*** \\*no\\* 2 * 3 * 4 _in_word_ **open `x` ~~~no~~~ ``a ` b``","size":24,"color":"#1e1e1e","font":"sans","markdown":true},
    {"id":"links","type":"text","x":0,"y":0,"text":"(see https://example.com/a_(b).) [x](javascript:alert(1)) [**b**](mailto:a@b.c) https://","size":24,"color":"#1e1e1e","font":"sans","markdown":true},
    {"id":"links to objects","type":"text","x":0,"y":200,"text":"[Retro](#3f2a91bc) [\\*all\\*](#3F2A91BC-5d1e-4c07-9a3b-0e6f7d8c9b1a) [x](#Retro) [y](#3f2a91b) [z](#3f2a91bc-5d1e)","size":24,"color":"#1e1e1e","font":"sans","markdown":true},
+   {"id":"struck links","type":"text","x":0,"y":0,"text":"~~see [a](https://example.com/a)~~ [~~b~~](https://example.com/b) ~~https://example.com/*c*/d~~","size":24,"color":"#1e1e1e","font":"sans","markdown":true},
    {"id":"nested","type":"text","x":0,"y":0,"text":"- a\n  - b\n    - c\n - d\n12) e\n+ f\n### g ##","size":24,"color":"#1e1e1e","font":"sans","markdown":true}
   ], "expected": {
    "md": {"w":748.608,"h":318},
@@ -51,7 +52,19 @@
    "marks": {"w":673.128,"h":30},
    "links": {"w":729.984,"h":30},
    "links to objects": {"w":647.88,"h":30},
+   "struck links": {"w":392.352,"h":30},
    "nested": {"w":100.104,"h":214.5}
+  }},
+ {"name": "addresses that a browser refuses or takes", "objects": [
+   {"id":"refused","type":"text","x":0,"y":0,"text":"[a](http://x^y) [b](http://x.256) [c](http://x:99999) [d](http://u@) [e](http://%zz) [f](mailto://x)","size":24,"color":"#1e1e1e","font":"sans","markdown":true},
+   {"id":"taken","type":"text","x":0,"y":0,"text":"[a](http:x) [b](http:\\\\\\\\x) [c](mailto:/) [d](http://[::1]:80/) [e](http://é.x) [f](http://u^p@x) [g](http://x.y\\)\\(z)","size":24,"color":"#1e1e1e","font":"sans","markdown":true},
+   {"id":"written","type":"text","x":0,"y":0,"text":"http://x^*y* www.1/*y* http://x:1a/*y* www.x)(/*y* http://x.y)(z*y*","size":24,"color":"#1e1e1e","font":"sans","markdown":true},
+   {"id":"backslashes","type":"text","x":0,"y":0,"text":"[a](http:u@\\[::1]/^) [b](ht\\\ttp:\\\t//x) [c](mailto://x\\\\y@z/)","size":24,"color":"#1e1e1e","font":"sans","markdown":true}
+  ], "expected": {
+   "refused": {"w":1056.384,"h":30},
+   "taken": {"w":134.616,"h":30},
+   "written": {"w":678.672,"h":30},
+   "backslashes": {"w":55.368,"h":30}
   }},
  {"name": "notes", "objects": [
    {"id":"short","type":"note","x":0,"y":0,"w":200,"h":200,"text":"Lunch","color":"#ffec99","font":"sans"},
@@ -121,8 +134,13 @@
    {"id":"grow","type":"shape","shape":"rect","x":0,"y":0,"w":200,"h":40,"color":"#1e1e1e","width":2,"font":"sans","text":"The server orders the changes, and the last value of a property wins.","fit":"grow"},
    {"id":"overflow","type":"shape","shape":"rect","x":0,"y":0,"w":200,"h":40,"color":"#1e1e1e","width":2,"font":"sans","text":"The server orders the changes, and the last value of a property wins.","fit":"overflow","textSize":36},
    {"id":"left","type":"shape","shape":"rect","x":0,"y":0,"w":200,"h":100,"color":"#1e1e1e","width":2,"font":"sans","text":"The server orders the changes, and the last value of a property wins.","textAlign":"left"},
+   {"id":"right","type":"shape","shape":"rect","x":0,"y":0,"w":200,"h":100,"color":"#1e1e1e","width":2,"font":"sans","text":"The server orders the changes, and the last value of a property wins.","textAlign":"right"},
+   {"id":"right, blanks","type":"shape","shape":"rect","x":0,"y":0,"w":200,"h":100,"color":"#1e1e1e","width":2,"font":"sans","text":"12.50  \n  7   \n\n1  000 and the    server orders","textAlign":"right"},
+   {"id":"mdright, blanks","type":"shape","shape":"rect","x":0,"y":0,"w":200,"h":100,"color":"#1e1e1e","width":2,"font":"sans","text":"**12.50**  \n7  *a*   ","markdown":true,"letterSpacing":0.1,"textAlign":"right"},
    {"id":"md","type":"shape","shape":"rect","x":0,"y":0,"w":300,"h":200,"color":"#1e1e1e","width":2,"font":"sans","text":"# Release\n\nSee **bold**, *italic*, ~~gone~~, `code()` and [the plan](https://example.com/a) or www.example.com.\n\n- [x] arrows and their heads on every kind of shape\n- [ ] ask *Tom*\n  1. first\n  10. tenth\n\nEnd","markdown":true},
    {"id":"mdleft","type":"shape","shape":"rect","x":0,"y":0,"w":300,"h":200,"color":"#1e1e1e","width":2,"font":"sans","text":"# Release\n\nSee **bold**, *italic*, ~~gone~~, `code()` and [the plan](https://example.com/a) or www.example.com.\n\n- [x] arrows and their heads on every kind of shape\n- [ ] ask *Tom*\n  1. first\n  10. tenth\n\nEnd","markdown":true,"textAlign":"left"},
+   {"id":"mdright","type":"shape","shape":"rect","x":0,"y":0,"w":300,"h":200,"color":"#1e1e1e","width":2,"font":"sans","text":"# Release\n\nSee **bold**, *italic*, ~~gone~~, `code()` and [the plan](https://example.com/a) or www.example.com.\n\n- [x] arrows and their heads on every kind of shape\n- [ ] ask *Tom*\n  1. first\n  10. tenth\n\nEnd","markdown":true,"textAlign":"right"},
+   {"id":"mdright, table and code","type":"shape","shape":"rect","x":0,"y":0,"w":300,"h":200,"color":"#1e1e1e","width":2,"font":"sans","text":"| Who | Days |\n|---|--:|\n| Tom | 3 |\n\n```\nnpm ci\n```\n\n# Release\n\nSee **bold**, *italic*, ~~gone~~, `code()` and [the plan](https://example.com/a) or www.example.com.\n\n- [x] arrows and their heads on every kind of shape\n- [ ] ask *Tom*\n  1. first\n  10. tenth\n\nEnd","markdown":true,"textAlign":"right"},
    {"id":"tall","type":"shape","shape":"cloud","x":0,"y":0,"w":120,"h":300,"color":"#1e1e1e","width":2,"font":"sans","text":"The server orders the changes, and the last value of a property wins."},
    {"id":"wide","type":"shape","shape":"cloud","x":0,"y":0,"w":500,"h":100,"color":"#1e1e1e","width":2,"font":"sans","text":"The server orders the changes, and the last value of a property wins."}
   ], "expected": {
@@ -132,9 +150,14 @@
    "small": {"size":11.534,"h":14.418},
    "grow": {"size":24,"h":150},
    "overflow": {"size":36,"h":360},
-   "left": {"size":16.79,"h":83.95},
+   "left": {"size":16.79,"h":83.95,"starts":[8,8,8,8]},
+   "right": {"size":16.79,"h":83.95,"starts":[19.952,22.505,41.511,150.579]},
+   "right, blanks": {"size":13.421,"h":83.881,"starts":[150.516,165.547,46.759,150.731]},
+   "mdright, blanks": {"size":24,"h":60,"starts":[99.552,115.56]},
    "md": {"size":12.253,"h":177.667},
-   "mdleft": {"size":12.253,"h":177.667},
+   "mdleft": {"size":12.253,"h":177.667,"starts":[8,8,8,22.704,22.704,37.407,43.852,8]},
+   "mdright": {"size":12.253,"h":177.667,"starts":[216.385,28.047,177.202,22.784,22.784,37.487,43.933,269.896]},
+   "mdright, table and code": {"size":8.592,"h":183.542,"starts":[126.205,126.205,11.437,238.978,24.005,60.796,60.796,71.106,75.625,276.5]},
    "tall": {"size":11.826,"h":177.393},
    "wide": {"size":10.726,"h":13.407}
   }},
@@ -526,7 +549,8 @@
    {"id":"shrinks","type":"shape","shape":"rect","x":0,"y":0,"w":200,"h":120,"color":"#1e1e1e","width":2,"text":"The server orders the changes, and the last value of a property wins.","font":"sans","letterSpacing":0.3},
    {"id":"grows","type":"shape","shape":"rect","x":0,"y":0,"w":200,"h":120,"color":"#1e1e1e","width":2,"text":"The server orders the changes, and the last value of a property wins.","font":"sans","fit":"overflow","weight":"semibold","letterSpacing":0.05},
    {"id":"formatted shape","type":"shape","shape":"rect","x":0,"y":0,"w":200,"h":120,"color":"#1e1e1e","width":2,"text":"**Bold** and The server orders the changes, and the last value of a property wins.","font":"sans","markdown":true,"letterSpacing":0.2},
-   {"id":"left","type":"shape","shape":"rect","x":0,"y":0,"w":200,"h":120,"color":"#1e1e1e","width":2,"text":"a **b** `c` d","font":"sans","markdown":true,"textAlign":"left","letterSpacing":-0.05,"fit":"overflow"}
+   {"id":"left","type":"shape","shape":"rect","x":0,"y":0,"w":200,"h":120,"color":"#1e1e1e","width":2,"text":"a **b** `c` d","font":"sans","markdown":true,"textAlign":"left","letterSpacing":-0.05,"fit":"overflow"},
+   {"id":"right","type":"shape","shape":"rect","x":0,"y":0,"w":200,"h":120,"color":"#1e1e1e","width":2,"text":"a **b** `c` d","font":"sans","markdown":true,"textAlign":"right","letterSpacing":0.2,"fit":"overflow"}
   ], "expected": {
    "sans medium": {"w":300,"h":90},
    "sans semibold": {"w":798.277,"h":30},
@@ -553,7 +577,8 @@
    "shrinks": {"size":14.926,"h":93.286},
    "grows": {"size":24,"h":180},
    "formatted shape": {"size":16.476,"h":102.972},
-   "left": {"size":24,"h":30}
+   "left": {"size":24,"h":30,"starts":[8]},
+   "right": {"size":24,"h":30,"starts":[90.072]}
   }},
  {"name": "low and narrow shapes", "objects": [
    {"id":"44 high","type":"shape","shape":"rect","x":0,"y":0,"w":100,"h":44,"color":"#1e1e1e","width":2,"font":"sans","text":"Gain"},
@@ -607,5 +632,24 @@
    "double-circle": {"size":5.402,"h":6.753},
    "arc": {"size":8.232,"h":10.291},
    "polygon": {"size":15.263,"h":19.078}
+  }},
+ {"name": "blanks and hashes that close a heading, and a heading that ends a table", "objects": [
+   {"id":"blanks","type":"text","x":0,"y":0,"text":"#  a \t b  ","size":24,"color":"#1e1e1e","font":"sans","markdown":true},
+   {"id":"tabs","type":"text","x":0,"y":0,"text":"#\t\tc\t##\t ","size":24,"color":"#1e1e1e","font":"sans","markdown":true},
+   {"id":"twice","type":"text","x":0,"y":0,"text":"# d  # #","size":24,"color":"#1e1e1e","font":"sans","markdown":true},
+   {"id":"inside","type":"text","x":0,"y":0,"text":"# e #f","size":24,"color":"#1e1e1e","font":"sans","markdown":true},
+   {"id":"only","type":"text","x":0,"y":0,"text":"#  ##","size":24,"color":"#1e1e1e","font":"sans","markdown":true},
+   {"id":"both","type":"text","x":0,"y":0,"text":"# # ##","size":24,"color":"#1e1e1e","font":"sans","markdown":true},
+   {"id":"empty","type":"text","x":0,"y":0,"text":"### \t ","size":24,"color":"#1e1e1e","font":"sans","markdown":true},
+   {"id":"table","type":"text","x":0,"y":0,"text":"a|b\n-|-\nc|d\n#  g|h  #","size":24,"color":"#1e1e1e","font":"sans","markdown":true}
+  ], "expected": {
+   "blanks": {"w":87.744,"h":48},
+   "tabs": {"w":22.579,"h":48},
+   "twice": {"w":67.315,"h":48},
+   "inside": {"w":72.192,"h":48},
+   "only": {"w":49.843,"h":48},
+   "both": {"w":24.922,"h":48},
+   "empty": {"w":0,"h":34.5},
+   "table": {"w":67.464,"h":128.4}
   }}
 ]

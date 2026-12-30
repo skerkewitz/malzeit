@@ -7,7 +7,7 @@ import { alignOf, checkedCorners, cornerRadius, cornersOf, dashPattern, DEFAULT_
 import { checkedGradient, fillOf } from "../gradient";
 import { isFlat } from "../lineEnds";
 import { readable } from "../markdown";
-import type { Painter } from "../painter";
+import { LEFT_OF_X, lineLeft, type Painter } from "../painter";
 import { checkedPolygon, checkedSmooth, isCurved } from "../polygon";
 import { drawRich, type PlacedText } from "../richText";
 import type { TypedLines } from "../search";
@@ -42,16 +42,17 @@ function wordsOf(o: ShapeObject, measure: Measure): Box {
     const left = Math.min(width, ...lines.flatMap(({ runs, marker }) => [...runs, ...(marker ? [marker] : [])]).map((r) => r.x), ...panels.map((p) => p.x), ...rules.map((r) => r.x));
     return { x: rich.x + left, y: rich.top, w: width - left, h: height };
   }
-  const { lines, size, top, area } = shapeTextLayout(o, measure);
+  const typed = typedLines(o, shapeTextLayout(o, measure));
+  const { lines, size, top } = typed;
   const wide = measureIn(measure, faceOf(o, o.text ?? ""));
   const w = Math.max(...lines.map((line) => wide(line, size)));
-  return { x: alignOf(o) === "left" ? area.x : area.x + (area.w - w) / 2, y: top, w, h: lines.length * LINE_HEIGHT * size };
+  return { x: lineLeft(typed, w), y: top, w, h: lines.length * LINE_HEIGHT * size };
 }
 
 /** The lines of a text that shows as typed, as `text` lays them out in `o`. */
 function typedLines(o: ShapeObject, { size, lines, top, area }: ShapeTextLayout): TypedLines {
-  const centred = alignOf(o) !== "left";
-  return { lines, x: centred ? area.x + area.w / 2 : area.x, top, size, ...faceOf(o, o.text ?? ""), centred };
+  const align = alignOf(o);
+  return { lines, x: area.x + LEFT_OF_X[align] * area.w, top, size, ...faceOf(o, o.text ?? ""), align };
 }
 
 function drawWords(painter: Painter, o: ShapeObject, text: PlacedText | ShapeTextLayout, color: string): void {
@@ -142,7 +143,7 @@ export const shape = turnable<ShapeObject>({
       shape.fit = fit;
     }
     if (textAlign !== undefined && textAlign !== "center") {
-      if (textAlign !== "left") return null;
+      if (textAlign !== "left" && textAlign !== "right") return null;
       shape.textAlign = textAlign;
     }
     return shape;

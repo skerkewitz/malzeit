@@ -118,15 +118,17 @@ describe("naming", () => {
     expect(rename(source(inner), 0, opens)).toBe(source(inner));
   });
 
-  it("reads a changed name back as it was typed, whatever the source had", () => {
+  // 1200 names in a row from the seed 11, in three tests, each with a limit of its own for a busy machine (issue #561).
+  // The other seeds are where the row stands after every 400 names.
+  it.each([11, 1948506886, 760932308])("reads a changed name back as it was typed, whatever the source had: 400 from the seed %i", (start) => {
     // A fixed sequence of numbers, so that a failure comes again.
-    let seed = 11;
+    let seed = start;
     const next = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
     const written = ["a", "b c", " ", "*", "**", "_", "`", "\\", "<br>", "#copy;", "&mdash;", "&copy", "#foo;", "&", "#", "<", ">", "<b>", "</b>", "#42;", "#lt;", "%", "%%", ";", "copy;", "(", "]", "é", "\\n", "\\*", "#nbsp;", "mindmap", "-", ":"];
     const typed = ["a", " ", "*", "**", "_", "`", "\\", "<", ">", "&", "#", ";", "copy;", "(", '"', "%", "b>", "mindmap", "-", ":"];
     const quotes = [["", ""], ['"', '"'], ['"`', '`"']];
     let tried = 0;
-    for (let k = 0; k < 1200; k++) {
+    for (let k = 0; k < 400; k++) {
       const [open, close] = quotes[next(3)];
       const inner = Array.from({ length: 1 + next(6) }, () => written[next(written.length)]).join("");
       const source = `mindmap\n  r[${open}${inner}${close}]`;
@@ -143,7 +145,7 @@ describe("naming", () => {
       expect(mindmapNodes(setShape(renamed, 0, "default").source).map((n) => n.label), `${source} renamed to ${name}: ${renamed}`).toEqual([expected]);
       tried++;
     }
-    expect(tried).toBeGreaterThan(400);
+    expect(tried).toBeGreaterThan(135);
   });
 
   it("changes nothing but the name, an id before the brackets included", () => {
@@ -176,21 +178,24 @@ describe("blanks between the brackets and the quotes", () => {
           }
   });
 
-  it("reads any changed name back as it was typed", () => {
+  // 1500 names in a row from the seed 17, in three tests as above.
+  it.each([17, 160292961, 570287891])("reads any changed name back as it was typed: 500 from the seed %i", (start) => {
     // A fixed sequence of numbers, so that a failure comes again.
-    let seed = 17;
+    let seed = start;
     const next = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
     const parts = ["a", "b c", " ", "*", "_", "`", "\\", "<br>", "#copy;", "(", ")", "[", "]", "{", "}", "((", "}}", "-", ":", "%", ";", "&", '"', "mindmap"];
     const make = (from: string[]) => Array.from({ length: 1 + next(5) }, () => from[next(from.length)]).join("");
     let tried = 0;
-    for (let k = 0; k < 1500; k++) {
+    for (let k = 0; k < 500; k++) {
       const [shape, [open, close]] = all[next(all.length)];
       const [quote, end] = [['"', '"'], ['"`', '`"'], ["", ""]][next(3)];
       const [before, after] = [[" ", ""], ["", " "], [" ", "\t"]][next(3)];
       const source = map(`b${open}${before}${quote}${make(parts.filter((p) => !/["`]/.test(p)))}${end}${after}${close}`);
       // Apart from the blank behind the quote, Mermaid has to take it.
       const refused = quote && !before ? source.replace(`${end}${after}${close}`, end + close) : source;
-      if (parseMindmap(refused).diagnostics.length || mindmapNodes(refused)[1].shape !== shape || !mindmapNodes(refused)[1].label) continue;
+      if (parseMindmap(refused).diagnostics.length) continue;
+      const node = mindmapNodes(refused)[1];
+      if (node.shape !== shape || !node.label) continue;
       const name = make(parts);
       const expected = mindmapNodes(rename("mindmap\n  r[z]", 0, name))[0].label;
       const renamed = rename(source, 1, name);
@@ -201,7 +206,7 @@ describe("blanks between the brackets and the quotes", () => {
       expect(tree(bare), `${renamed} without brackets: ${bare}`).toEqual(["-1:root", `0:${expected}`, "1:sub", "0:last"]);
       tried++;
     }
-    expect(tried).toBeGreaterThan(700);
+    expect(tried).toBeGreaterThan(235);
   });
 
   // Quotes behind a blank are a part of the name for Mermaid, which draws them.
