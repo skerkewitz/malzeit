@@ -99,15 +99,20 @@ class _Runs:
         return chain.from_iterable(self.runs)
 
     def insert(self, index: int, new: str) -> None:
-        if index >= self.count:
-            at, index = len(self.runs) - 1, len(self.runs[-1])
-        else:
-            at, index = 0, max(0, index + self.count if index < 0 else index)
-            while index > len(self.runs[at]):
-                index -= len(self.runs[at])
+        index = max(0, index + self.count) if index < 0 else min(index, self.count)
+        # Looked for from the nearer end, so that adds on top do not pass all runs.
+        if 2 * index < self.count:
+            at, start = 0, 0
+            while index > start + len(self.runs[at]):
+                start += len(self.runs[at])
                 at += 1
+        else:
+            at, start = len(self.runs) - 1, self.count - len(self.runs[-1])
+            while index < start:
+                at -= 1
+                start -= len(self.runs[at])
         run = self.runs[at]
-        run.insert(index, new)
+        run.insert(index - start, new)
         self.run_of[new] = run
         self.count += 1
         if len(run) > 2 * RUN:
